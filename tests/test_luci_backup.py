@@ -13,6 +13,36 @@ CONTROLLER = WORKER.parents[5] / 'subscription/controller.sh'
 
 
 class LuCIBackupTests(unittest.TestCase):
+    def test_native_recovery_waits_for_handshake_and_keeps_reserve_lease(self):
+        source = WORKER.read_text(encoding='utf-8')
+        function = source[source.index('recover_primary()'):source.index('held_primary()')]
+        fixture = r'''
+primary=awgui1
+can_keep_reserve() { return 0; }
+renew() { echo "lease:$1"; }
+release() { echo release; }
+control_device() { echo "device:$1:$2"; }
+link_active() { return 0; }
+sleep() { :; }
+checks=0
+primary_healthy() { checks=$((checks+1)); [ "$ready" = yes ] && [ "$checks" -ge 3 ]; }
+ready=yes
+recover_primary
+echo "recovered:$checks"
+ready=no
+checks=0
+if recover_primary; then exit 8; fi
+echo "failed:$checks"
+'''
+        result = subprocess.run(['sh', '-eu'], input=function + fixture, text=True,
+                                capture_output=True, timeout=12)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        success, failure = result.stdout.split('recovered:3\n')
+        self.assertIn('lease:primary_lans\nrelease', success)
+        self.assertEqual(success.count('lease:active_lans'), 3)
+        self.assertIn('failed:12', failure)
+        self.assertNotIn('release', failure)
+
     def test_xray_preferred_node_releases_override_and_recovers(self):
         source = CONTROLLER.read_text(encoding='utf-8')
         function = source[source.index('xray_preferred()'):source.index('xray_select()')]
@@ -173,8 +203,8 @@ monitor
                     ]
                     if keep_xray:
                         expected[expected.index('5:active_lans'):] = [
-                            '5:active_lans', f'5:start:{primary}', f'5:stop:{primary}', '5:active_lans', '5:active',
-                            '6:active_lans', f'6:start:{primary}', f'6:stop:{primary}', '6:active_lans', '6:active',
+                            '5:active_lans', f'5:start:{primary}', *(['5:active_lans'] * 11), f'5:stop:{primary}', '5:active_lans', '5:active',
+                            '6:active_lans', f'6:start:{primary}', *(['6:active_lans'] * 11), f'6:stop:{primary}', '6:active_lans', '6:active',
                             '7:active_lans', f'7:start:{primary}', '7:primary_lans', f'7:stop:{backup}', '7:waiting',
                         ]
                     self.assertEqual(result.stdout.splitlines(), expected)

@@ -112,7 +112,7 @@ can_keep_reserve() {
 }
 
 recover_primary() {
-    local attempt keep_reserve=no
+    local attempt keep_reserve=no deadline
     if can_keep_reserve && renew active_lans; then
         keep_reserve=yes
     else
@@ -120,15 +120,21 @@ recover_primary() {
         status checking
     fi
     control_device "$primary" start >/dev/null 2>&1 || return 1
+    deadline=$(($(cut -d. -f1 /proc/uptime)+25))
     for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        [ "$(cut -d. -f1 /proc/uptime)" -lt "$deadline" ] || break
         if link_active "$primary"; then
             if primary_healthy; then
                 [ "$primary" = rwsub0 ] || renew primary_lans || return 1
                 [ "$keep_reserve" != yes ] || release || :
                 return 0
             fi
-            [ "$primary" = rwsub0 ] || return 1
+            # netifd reports UP before WireGuard completes its handshake.
+            # One failed request must not immediately cancel recovery.
         fi
+        [ "$attempt" -lt 12 ] || break
+        # A recovery probe can outlive the reserve's 24-second traffic lease.
+        if [ "$keep_reserve" = yes ]; then renew active_lans || return 1; fi
         sleep 1
     done
     return 1
