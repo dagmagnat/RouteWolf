@@ -11,6 +11,8 @@ primary_mark=0x02000000
 watchdog_lock=/tmp/routewolf-watchdog.lock
 held_file=$watchdog_lock/routewolf-ui-primary
 retry_primary_seconds=120
+primary_failure_seconds=12
+primary_recovery_seconds=12
 subscription_schedule=/usr/libexec/routewolf-ui/subscription-refresh.sh
 
 setting() { uci -q get "routewolf_ui.ui.$1" || :; }
@@ -111,8 +113,22 @@ can_keep_reserve() {
         nft get element inet "$table" active_lans "{ \"$lan\" }" >/dev/null 2>&1
 }
 
+primary_failure_pending() {
+    local checked_at
+    checked_at=$(cut -d. -f1 /proc/uptime)
+    [ -n "$failed_since" ] || failed_since=$checked_at
+    [ "$((checked_at-failed_since))" -lt "$primary_failure_seconds" ]
+}
+
+primary_recovery_ready() {
+    local checked_at
+    checked_at=$(cut -d. -f1 /proc/uptime)
+    [ -n "$healthy_since" ] || healthy_since=$checked_at
+    [ "$((checked_at-healthy_since))" -ge "$primary_recovery_seconds" ]
+}
+
 recover_primary() {
-    local attempt keep_reserve=no deadline
+    local attempt=0 keep_reserve=no deadline healthy_since=
     if can_keep_reserve && renew active_lans; then
         keep_reserve=yes
     else
@@ -120,19 +136,24 @@ recover_primary() {
         status checking
     fi
     control_device "$primary" start >/dev/null 2>&1 || return 1
-    deadline=$(($(cut -d. -f1 /proc/uptime)+25))
-    for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    deadline=$(($(cut -d. -f1 /proc/uptime)+45))
+    while [ "$attempt" -lt 45 ]; do
+        attempt=$((attempt+1))
         [ "$(cut -d. -f1 /proc/uptime)" -lt "$deadline" ] || break
         if link_active "$primary"; then
             if primary_healthy; then
-                [ "$primary" = rwsub0 ] || renew primary_lans || return 1
-                [ "$keep_reserve" != yes ] || release || :
-                return 0
+                if primary_recovery_ready; then
+                    [ "$primary" = rwsub0 ] || renew primary_lans || return 1
+                    [ "$keep_reserve" != yes ] || release || :
+                    return 0
+                fi
+            else
+                healthy_since=
             fi
             # netifd reports UP before WireGuard completes its handshake.
             # One failed request must not immediately cancel recovery.
         fi
-        [ "$attempt" -lt 12 ] || break
+        [ "$attempt" -lt 45 ] || break
         # A recovery probe can outlive the reserve's 24-second traffic lease.
         if [ "$keep_reserve" = yes ]; then renew active_lans || return 1; fi
         sleep 1
@@ -353,7 +374,7 @@ monitor() {
     mkdir -p "$run"
     last_policy=
     trap 'teardown; rm -f "$run/busy"; exit' HUP INT TERM
-    misses=0
+    failed_since=
     next_start=0
     last_refresh=-1
     refresh_pid=
@@ -376,12 +397,12 @@ monitor() {
         if ! read_settings; then
             teardown
             status idle
-            misses=0
+            failed_since=
             next_recovery=0
         elif ! ensure_policy; then
             teardown
             status wan
-            misses=0
+            failed_since=
             next_recovery=0
         else
             now=$(cut -d. -f1 /proc/uptime)
@@ -394,10 +415,9 @@ monitor() {
             elif [ -z "$held" ] && primary_healthy; then
                 if [ "$primary" != rwsub0 ]; then renew primary_lans || :; fi
                 status waiting
-                misses=0
+                failed_since=
                 next_start=0
-            elif [ -z "$held" ] && [ "$misses" -lt 2 ]; then
-                misses=$((misses+1))
+            elif [ -z "$held" ] && primary_failure_pending; then
                 status checking
             elif [ -z "$held" ] && ! suspend_primary; then
                 status conflict
@@ -407,7 +427,7 @@ monitor() {
             elif [ "$next_recovery" -gt 0 ] && [ "$now" -ge "$next_recovery" ] && recover_primary; then
                 unlock_primary
                 status waiting
-                misses=0
+                failed_since=
                 next_start=0
                 next_recovery=0
             elif link_active "$primary" && ! suspend_primary; then

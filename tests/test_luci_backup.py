@@ -13,17 +13,46 @@ CONTROLLER = WORKER.parents[5] / 'subscription/controller.sh'
 
 
 class LuCIBackupTests(unittest.TestCase):
+    def test_failure_requires_twelve_seconds_and_restarts_after_success(self):
+        source = WORKER.read_text(encoding='utf-8')
+        function = source[source.index('primary_failure_pending()'):source.index('primary_recovery_ready()')]
+        fixture = r'''
+primary_failure_seconds=12
+failed_since=
+clock=100
+cut() { echo "$clock"; }
+primary_failure_pending
+clock=111
+primary_failure_pending
+clock=112
+if primary_failure_pending; then exit 4; fi
+# A successful primary check clears the previous failure window in monitor().
+failed_since=
+clock=200
+primary_failure_pending
+clock=211
+primary_failure_pending
+clock=212
+if primary_failure_pending; then exit 5; fi
+'''
+        result = subprocess.run(['sh', '-eu'], input=function + fixture, text=True,
+                                capture_output=True, timeout=12)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_native_recovery_waits_for_handshake_and_keeps_reserve_lease(self):
         source = WORKER.read_text(encoding='utf-8')
-        function = source[source.index('recover_primary()'):source.index('held_primary()')]
+        function = source[source.index('primary_recovery_ready()'):source.index('held_primary()')]
         fixture = r'''
 primary=awgui1
+primary_recovery_seconds=12
+clock=100
+cut() { echo "$clock"; }
 can_keep_reserve() { return 0; }
 renew() { echo "lease:$1"; }
 release() { echo release; }
 control_device() { echo "device:$1:$2"; }
 link_active() { return 0; }
-sleep() { :; }
+sleep() { clock=$((clock+1)); }
 checks=0
 primary_healthy() { checks=$((checks+1)); [ "$ready" = yes ] && [ "$checks" -ge 3 ]; }
 ready=yes
@@ -37,10 +66,10 @@ echo "failed:$checks"
         result = subprocess.run(['sh', '-eu'], input=function + fixture, text=True,
                                 capture_output=True, timeout=12)
         self.assertEqual(result.returncode, 0, result.stderr)
-        success, failure = result.stdout.split('recovered:3\n')
+        success, failure = result.stdout.split('recovered:15\n')
         self.assertIn('lease:primary_lans\nrelease', success)
-        self.assertEqual(success.count('lease:active_lans'), 3)
-        self.assertIn('failed:12', failure)
+        self.assertEqual(success.count('lease:active_lans'), 15)
+        self.assertIn('failed:45', failure)
         self.assertNotIn('release', failure)
 
     def test_xray_preferred_node_releases_override_and_recovers(self):
@@ -139,6 +168,8 @@ mkdir -p "$fixture/net/$fixture_primary"
 read_settings() { dev="$fixture_device"; primary="$fixture_primary"; mode=routewolf; lan=lan; }
 ensure_policy() { return 0; }
 primary_healthy() { [ "$cycle" -eq 1 ] || [ "$cycle" -eq 7 ]; }
+primary_failure_pending() { [ "$cycle" -le 3 ]; }
+primary_recovery_ready() { return 0; }
 duplicate_interface() { return 1; }
 status() { printf '%s:%s\n' "$cycle" "$1"; }
 setting() { :; }
@@ -203,8 +234,8 @@ monitor
                     ]
                     if keep_xray:
                         expected[expected.index('5:active_lans'):] = [
-                            '5:active_lans', f'5:start:{primary}', *(['5:active_lans'] * 11), f'5:stop:{primary}', '5:active_lans', '5:active',
-                            '6:active_lans', f'6:start:{primary}', *(['6:active_lans'] * 11), f'6:stop:{primary}', '6:active_lans', '6:active',
+                            '5:active_lans', f'5:start:{primary}', *(['5:active_lans'] * 44), f'5:stop:{primary}', '5:active_lans', '5:active',
+                            '6:active_lans', f'6:start:{primary}', *(['6:active_lans'] * 44), f'6:stop:{primary}', '6:active_lans', '6:active',
                             '7:active_lans', f'7:start:{primary}', '7:primary_lans', f'7:stop:{backup}', '7:waiting',
                         ]
                     self.assertEqual(result.stdout.splitlines(), expected)
