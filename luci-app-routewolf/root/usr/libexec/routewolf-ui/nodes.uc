@@ -33,26 +33,35 @@ if (ARGV[0] == 'list') {
 let preferred = null;
 for (let node in matches)
     if (node.id == ARGV[2]) { preferred = node; break; }
-if (!preferred)
-    exit(0);
-
 if (ARGV[3] == 'xray') {
     if (length(matches) < 2) exit(0);
     let reserve = ARGV[4] == 'reserve';
+    config.inbounds = filter(config.inbounds, (entry) =>
+        !match(entry.tag || '', /^rw-node-check-[0-9]+$/) && entry.tag != 'rw-preferred-check');
+    config.routing.rules = filter(config.routing.rules, (entry) =>
+        !match(entry.ruleTag || '', /^rw-node-check-[0-9]+$/) && entry.ruleTag != 'rw-preferred');
     let check = config.inbounds[1];
-    push(config.inbounds, {
-        ...check, tag: 'rw-preferred-check', port: reserve ? 18686 : 18685
-    });
+    for (let i = 0; i < length(matches); i++) {
+        let tag = 'rw-node-check-' + (i + 1);
+        push(config.inbounds, { ...check, tag, port: (reserve ? 18900 : 18800) + i + 1 });
+        unshift(config.routing.rules, {
+            type: 'field', ruleTag: tag, inboundTag: [ tag ], outboundTag: matches[i].tag
+        });
+    }
     config.api = {
         tag: 'rw-control', listen: reserve ? '127.0.0.1:18688' : '127.0.0.1:18687',
         services: [ 'RoutingService' ]
     };
-    unshift(config.routing.rules, {
-        type: 'field', ruleTag: 'rw-preferred',
-        inboundTag: [ 'rw-preferred-check' ], outboundTag: preferred.tag
-    });
+    if (preferred) {
+        push(config.inbounds, { ...check, tag: 'rw-preferred-check', port: reserve ? 18686 : 18685 });
+        unshift(config.routing.rules, {
+            type: 'field', ruleTag: 'rw-preferred',
+            inboundTag: [ 'rw-preferred-check' ], outboundTag: preferred.tag
+        });
+    }
 }
 else {
+    if (!preferred) exit(0);
     for (let group in config.outbounds) {
         if (group.type != 'selector' || index(group.outbounds, preferred.tag) < 0)
             continue;

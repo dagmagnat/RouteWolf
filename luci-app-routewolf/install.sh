@@ -94,6 +94,35 @@ if [ -f "$subscription/install.sh" ]; then
     fi
 fi
 /etc/init.d/routewolf-ui-lists enable
+for role in primary reserve; do
+    if [ "$role" = primary ]; then
+        subscription_dir=/etc/routewolf-subscription
+        subscription_profile=$(uci -q get routewolf_ui.ui.active_profile || :)
+        subscription_engine=/etc/init.d/routewolf-subscription-engine
+    else
+        subscription_dir=/etc/routewolf-ui/backup-proxy
+        subscription_profile=$(uci -q get routewolf_ui.ui.backup_profile || :)
+        subscription_engine=/etc/init.d/routewolf-ui-backup-engine
+    fi
+    if grep -qx xray "$subscription_dir/engine" 2>/dev/null &&
+        [ -n "$subscription_profile" ] &&
+        ! grep -q '"rw-node-check-1"' "$subscription_dir/config.json"; then
+        candidate=$(mktemp "$subscription_dir/.selection.XXXXXX")
+        mv "$candidate" "$candidate.json"
+        candidate="$candidate.json"
+        cp "$subscription_dir/config.json" "$candidate"
+        if /usr/libexec/routewolf-ui/nodes.sh apply "$candidate" "$subscription_profile" xray "$role" &&
+            xray run -test -c "$candidate" >/dev/null 2>&1; then
+            if ! cmp -s "$candidate" "$subscription_dir/config.json"; then
+                mv "$candidate" "$subscription_dir/config.json"
+                if "$subscription_engine" running; then "$subscription_engine" restart; fi
+            fi
+        else
+            logger -t routewolf-ui 'Server selection migration failed; retaining existing configuration'
+        fi
+        rm -f "$candidate"
+    fi
+done
 if /etc/init.d/routewolf-ui-backup running; then
     /etc/init.d/routewolf-ui-backup restart
 fi

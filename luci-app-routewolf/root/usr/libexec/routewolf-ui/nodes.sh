@@ -58,7 +58,7 @@ case "${1:-}" in
         config=$2 profile=$3 engine=$4 role=$5
         [ -n "$profile" ] || exit 0
         id=$(uci -q get "routewolf_ui.$profile.preferred_node" || :)
-        printf '%s\n' "$id" | grep -Eq '^[a-f0-9]{64}$' || exit 0
+        if ! printf '%s\n' "$id" | grep -Eq '^[a-f0-9]{64}$'; then id=; fi
         ucode "$lib/nodes.uc" apply "$config" "$id" "$engine" "$role" "$config.preferred"
         if [ -s "$config.preferred" ]; then mv "$config.preferred" "$config"; fi
         ;;

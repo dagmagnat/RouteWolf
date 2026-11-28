@@ -117,6 +117,10 @@ xray_health() {
     local token code url
     token=$(cat "$1") || return 11
     printf '%s\n' "$token" | grep -Eq '^[0-9a-f]{48}$' || return 11
+    if grep -q '"rw-node-check-1"' "${1%/*}/config.json"; then
+        xray_select "$1" "$2" "$token"
+        return
+    fi
     if xray_preferred "$1" "$2" "$token"; then return 0; fi
     for url in https://cp.cloudflare.com/generate_204 https://connectivitycheck.gstatic.com/generate_204; do
         code=$(printf 'proxy-user = "routewolf:%s"\n' "$token" |
@@ -143,7 +147,9 @@ xray_preferred() {
     current=$(cat "$marker" 2>/dev/null || :)
     desired=auto
     code=$(printf 'proxy-user = "routewolf:%s"\n' "$3" |
-        curl --config - --proxy "socks5h://127.0.0.1:$probe" --noproxy '' +            --silent --max-time 3 --output /dev/null --write-out '%{http_code}' +            https://cp.cloudflare.com/generate_204) || code=
+        curl --config - --proxy "socks5h://127.0.0.1:$probe" --noproxy '' \
+            --silent --max-time 3 --output /dev/null --write-out '%{http_code}' \
+            https://cp.cloudflare.com/generate_204) || code=
     [ "$code" != 204 ] || desired=$tag
     if [ "$current" != "$pid:$desired" ]; then
         local override=$desired
@@ -153,6 +159,72 @@ xray_preferred() {
     fi
     [ "$desired" != auto ]
 }
+
+xray_select() (
+    local config api marker pid current preferred tag port selected tests pids count order secret
+    secret=$3
+    config="${1%/*}/config.json"
+    case "$2" in
+        18683) api=18687; marker="$runtime/selected-node" ;;
+        18684) api=18688; marker=/var/run/routewolf-ui-backup/selected-node ;;
+        *) return 11 ;;
+    esac
+    pid=$(pidof xray) || return 11
+    current=$(cat "$marker" 2>/dev/null || :)
+    if [ "${current%%:*}" = "$pid" ]; then
+        current=${current#*:}
+    else
+        current=
+    fi
+    preferred=$(jsonfilter -i "$config" -e '@.routing.rules[@.ruleTag="rw-preferred"].outboundTag')
+    order=$(jsonfilter -i "$config" -e '@.outbounds[*].tag' | grep -E '^rw-vless-[0-9]+$')
+    [ -n "$order" ] || return 11
+    selected=
+    probe_node() {
+        local target=$1 rule endpoint response
+        rule=$(jsonfilter -i "$config" -e "@.routing.rules[@.outboundTag='$target'].ruleTag" | grep '^rw-node-check-' | head -n1)
+        [ -n "$rule" ] || return 1
+        endpoint=$(jsonfilter -i "$config" -e "@.inbounds[@.tag='$rule'].port")
+        case "$endpoint" in 188[0-9][0-9]|189[0-9][0-9]) ;; *) return 1 ;; esac
+        for target in https://cp.cloudflare.com/generate_204 https://connectivitycheck.gstatic.com/generate_204; do
+            response=$(printf 'proxy-user = "routewolf:%s"\n' "$2" |
+                curl --config - --proxy "socks5h://127.0.0.1:$endpoint" --noproxy '' \
+                    --silent --max-time 2 --output /dev/null --write-out '%{http_code}' "$target") || continue
+            [ "$response" != 204 ] || return 0
+        done
+        return 1
+    }
+    # Keep a healthy selection. Probe the preferred node first for recovery.
+    for tag in $preferred $current; do
+        printf '%s\n' "$order" | grep -Fxq "$tag" || continue
+        if probe_node "$tag" "$secret"; then selected=$tag; break; fi
+    done
+    if [ -z "$selected" ]; then
+        tests=$(mktemp -d /tmp/routewolf-node-probe.XXXXXX) || return 11
+        trap 'rm -rf "$tests"' EXIT
+        pids=
+        count=0
+        for tag in $order; do
+            (if probe_node "$tag" "$secret"; then touch "$tests/$tag"; fi) &
+            pids="$pids $!"
+            count=$((count+1))
+            if [ "$count" -ge 8 ]; then
+                for port in $pids; do wait "$port" || :; done
+                for tag in $order; do [ ! -f "$tests/$tag" ] || { selected=$tag; break; }; done
+                [ -z "$selected" ] || break
+                pids=
+                count=0
+            fi
+        done
+        for port in $pids; do wait "$port" || :; done
+        for tag in $order; do [ ! -f "$tests/$tag" ] || { selected=$tag; break; }; done
+    fi
+    [ -n "$selected" ] || return 10
+    if [ "$current" != "$selected" ]; then
+        xray api bo --server="127.0.0.1:$api" --timeout=2 -b rw-vless "$selected" >/dev/null 2>&1 || return 11
+        printf '%s\n' "$pid:$selected" > "$marker"
+    fi
+)
 
 wait_ready() {
     attempts=0

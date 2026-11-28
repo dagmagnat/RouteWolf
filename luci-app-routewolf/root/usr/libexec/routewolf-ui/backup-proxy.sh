@@ -30,7 +30,7 @@ prepare_config() {
 apply_preference() {
     local id
     id=$(uci -q get "routewolf_ui.$2.preferred_node" || :)
-    [ -n "$id" ] || return 0
+    [ "$3" = xray ] || [ -n "$id" ] || return 0
     /usr/libexec/routewolf-ui/nodes.sh apply "$1" "$2" "$3" reserve || return 1
     if [ "$3" = xray ]; then
         xray run -test -c "$1" >/dev/null 2>&1

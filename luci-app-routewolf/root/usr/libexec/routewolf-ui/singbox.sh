@@ -161,7 +161,7 @@ if [ "$reserve" = yes ]; then
     completed=yes
     exit 0
 fi
-if [ -n "$(uci -q get "routewolf_ui.$profile.preferred_node" || :)" ]; then
+if [ "$protocol" = vless ] || [ -n "$(uci -q get "routewolf_ui.$profile.preferred_node" || :)" ]; then
     "$lib/nodes.sh" apply "$stage/config.json" "$profile" "$(cat "$stage/engine")" primary
     if [ "$protocol" = vless ]; then
         reason xray-config

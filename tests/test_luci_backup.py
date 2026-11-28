@@ -15,13 +15,16 @@ CONTROLLER = WORKER.parents[5] / 'subscription/controller.sh'
 class LuCIBackupTests(unittest.TestCase):
     def test_xray_preferred_node_releases_override_and_recovers(self):
         source = CONTROLLER.read_text(encoding='utf-8')
-        function = source[source.index('xray_preferred()'):source.index('wait_ready()')]
+        function = source[source.index('xray_preferred()'):source.index('xray_select()')]
         script = function + r'''
 runtime=.
 printf '"rw-preferred-check"\n' > config.json
 jsonfilter() { echo rw-vless-2; }
 pidof() { echo 42; }
-curl() { printf '%s' "$response"; }
+curl() {
+    for arg; do [ "$arg" != + ] || exit 2; done
+    printf '%s' "$response"
+}
 xray() { printf '%s\n' "$7" >> overrides; }
 response=204
 xray_preferred ./token 18683 example
@@ -37,6 +40,55 @@ cat overrides
                                     text=True, capture_output=True, timeout=12)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), ['rw-vless-2', '-r', 'rw-vless-2'])
+
+    def test_auto_keeps_current_until_failure_and_returns_to_preferred(self):
+        source = CONTROLLER.read_text(encoding='utf-8')
+        function = source[source.index('xray_select()'):source.index('wait_ready()')]
+        script = function + r'''
+runtime=.
+mkdir healthy
+pidof() { echo 42; }
+jsonfilter() {
+    case "$4" in
+        '@.outbounds[*].tag') printf 'rw-vless-1\nrw-vless-2\n' ;;
+        *rw-preferred*) printf '%s' "$configured_preferred" ;;
+        *outboundTag*) case "$4" in *vless-1*) echo rw-node-check-1 ;; *) echo rw-node-check-2 ;; esac ;;
+        *inbounds*) case "$4" in *check-1*) echo 18801 ;; *) echo 18802 ;; esac ;;
+    esac
+}
+curl() {
+    input=$(cat)
+    [ "$input" = 'proxy-user = "routewolf:secret"' ] || exit 8
+    port=
+    for arg; do
+        case "$arg" in
+            *18801) port=1 ;;
+            *18802) port=2 ;;
+            +) exit 9 ;;
+        esac
+    done
+    [ -n "$port" ] && [ -f "healthy/$port" ] && printf 204
+}
+xray() { printf '%s\n' "$7" >> overrides; }
+configured_preferred=
+touch healthy/2
+xray_select ./token 18683 secret
+touch healthy/1
+xray_select ./token 18683 secret
+rm healthy/2
+xray_select ./token 18683 secret
+configured_preferred=rw-vless-2
+touch healthy/2
+xray_select ./token 18683 secret
+rm healthy/1 healthy/2
+if xray_select ./token 18683 secret; then exit 1; fi
+cat overrides
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(['sh', '-eu'], input=script, cwd=directory,
+                                    text=True, capture_output=True, timeout=12)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ['rw-vless-2', 'rw-vless-1', 'rw-vless-2'])
 
     def test_failover_and_primary_recovery(self):
         with tempfile.TemporaryDirectory(prefix='routewolf-backup-') as directory:
