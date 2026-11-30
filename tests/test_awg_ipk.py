@@ -220,5 +220,35 @@ curl() { while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then shift; printf fixture >
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(out.read_bytes(), b'fixture')
 
+    def test_asset_header_skips_old_native_client(self):
+        start = SOURCE.index('download_url_to_file() (')
+        downloader = SOURCE[start:SOURCE.index('\n# Colors', start)]
+        with tempfile.TemporaryDirectory(prefix='rw-fetch-') as directory:
+            base = Path(directory)
+            downloader = downloader.replace('/bin/uclient-fetch', (base/'absent').as_posix())
+            script = base/'case.sh'
+            script.write_text(r'''
+uclient-fetch() {
+    if [ "$1" = --help ]; then echo '-O output'; return; fi
+    echo 'unsupported header was passed' >&2
+    return 1
+}
+curl() {
+    header=
+    while [ "$#" -gt 0 ]; do
+        case "$1" in -H) shift; header=$1 ;; -o) shift; out=$1 ;; esac
+        shift
+    done
+    [ "$header" = 'Accept: application/octet-stream' ] || return 1
+    printf fixture > "$out"
+}
+''' + downloader + '\ndownload_url_to_file https://example.invalid/package.ipk "$1" "Accept: application/octet-stream"\n',
+                              encoding='utf-8', newline='\n')
+            out = base/'result.ipk'
+            result = subprocess.run(['sh', script.as_posix(), out.as_posix()], capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('unsupported header was passed', result.stderr)
+            self.assertEqual(out.read_bytes(), b'fixture')
+
 if __name__ == '__main__':
     unittest.main()

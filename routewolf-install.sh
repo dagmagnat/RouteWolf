@@ -60,7 +60,8 @@ download_url_to_file() (
 
     _rw_native="$(command -v uclient-fetch 2>/dev/null)"
     [ ! -x /bin/uclient-fetch ] || _rw_native="/bin/uclient-fetch"
-    if [ -n "$_rw_native" ]; then
+    if [ -n "$_rw_native" ] &&
+        { [ -z "$_rw_header" ] || "$_rw_native" --help 2>&1 | grep -q -- '--header'; }; then
         set -- -T 30 -O "$_rw_out"
         [ -z "$_rw_header" ] || set -- "$@" "--header=$_rw_header"
         "$_rw_native" "$@" "$_rw_url" && [ -s "$_rw_out" ] && return 0
@@ -72,7 +73,8 @@ download_url_to_file() (
         curl "$@" "$_rw_url" -o "$_rw_out" && [ -s "$_rw_out" ] && return 0
         rm -f "$_rw_out"
     fi
-    if command -v wget >/dev/null 2>&1; then
+    if command -v wget >/dev/null 2>&1 &&
+        { [ -z "$_rw_header" ] || wget --help 2>&1 | grep -q -- '--header'; }; then
         set -- -T 30 -O "$_rw_out"
         [ -z "$_rw_header" ] || set -- "$@" "--header=$_rw_header"
         wget "$@" "$_rw_url" && [ -s "$_rw_out" ] && return 0
@@ -5684,6 +5686,13 @@ install_awg_packages() {
         esac
         AWG_API_URL="https://api.github.com/repos/Slava-Shchipunov/awg-openwrt/releases/assets/$AWG_ASSET_ID?download=1"
         printf 'API download: %s\n' "$AWG_API_URL" >> "$AWG_LOG"
+        # Older OpenWrt native clients cannot send the Accept header required
+        # by GitHub's binary asset API. Install a capable client on demand.
+        if ! command -v curl >/dev/null 2>&1 &&
+            ! /bin/uclient-fetch --help 2>&1 | grep -q -- '--header' &&
+            ! wget --help 2>&1 | grep -q -- '--header'; then
+            pkg_install curl >> "$AWG_LOG" 2>&1 || return 1
+        fi
         if ! download_url_to_file "$AWG_API_URL" "$AWG_IPK_FILE" 'Accept: application/octet-stream' >> "$AWG_LOG" 2>&1 ||
            ! awg_valid_ipk "$AWG_IPK_FILE"; then
             rm -f "$AWG_IPK_FILE"
