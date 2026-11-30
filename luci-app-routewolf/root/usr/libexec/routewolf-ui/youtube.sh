@@ -26,9 +26,29 @@ dns=$(uci -q get network.lan.ipaddr || :)
 dns=${dns%/*}
 device=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device')
 case "$dns" in ''|*[!0-9.]*) dns=127.0.0.1 ;; esac
+rules=$(ip -4 rule show 2>/dev/null)
+mark=0x1
+policy='list mark'
+subscription_inactive=no
+if printf '%s\n' "$rules" | grep -Eq '^92:.* fwmark 0x2000000/0x2000000 lookup 190[[:space:]]*$'; then
+    if [ -n "$device" ] &&
+        nft get element inet routewolf_subscription active_lans "{ \"$device\" }" >/dev/null 2>&1; then
+        mark=0x02000000
+        policy='subscription policy mark'
+        if [ "$(cat /etc/routewolf-subscription/mode 2>/dev/null)" = routewolf ]; then
+            mark=0x02000001
+        fi
+    else
+        subscription_inactive=yes
+    fi
+fi
 echo "RouteWolf YouTube diagnostic. Router DNS=$dns TV=${tv:-unspecified}"
 echo 'Router DNS queries confirm router-side resolution. Client DNS and video transport require a client traffic check.'
 echo 'An HTTP health check does not test QUIC/UDP playback or video throughput.'
+echo 'Marked lookups simulate forwarding after classification.'
+if [ "$subscription_inactive" = yes ]; then
+    echo 'The subscription rule has no active routing lease for this LAN.'
+fi
 for host in www.youtube.com youtubei.googleapis.com i.ytimg.com yt3.ggpht.com redirector.googlevideo.com manifest.googlevideo.com; do
     addresses=$(nslookup "$host" "$dns" 2>/dev/null | answer_addresses)
     printf '\n%s\n' "$host"
@@ -40,11 +60,11 @@ for host in www.youtube.com youtubei.googleapis.com i.ytimg.com yt3.ggpht.com re
         done
         echo
         if [ -n "$tv" ] && [ -n "$device" ]; then
-            printf '  Client lookup with list mark 0x1: '
-            ip -4 route get "$address" from "$tv" iif "$device" mark 0x1 2>/dev/null || :
+            printf '  Client lookup with %s %s: ' "$policy" "$mark"
+            ip -4 route get "$address" from "$tv" iif "$device" mark "$mark" 2>/dev/null || echo unavailable
         else
-            printf '  Router lookup with list mark 0x1: '
-            ip -4 route get "$address" mark 0x1 2>/dev/null || :
+            printf '  Router lookup with %s %s: ' "$policy" "$mark"
+            ip -4 route get "$address" mark "$mark" 2>/dev/null || echo unavailable
         fi
     done
 done
@@ -56,7 +76,7 @@ fi
 for file in /var/run/routewolf-subscription/status /var/run/routewolf-ui-backup/status; do
     [ ! -r "$file" ] || { printf '%s: ' "$file"; cat "$file"; }
 done
-ip -4 rule show 2>/dev/null
+printf '%s\n' "$rules"
 echo
 echo 'DNS interception, IPv6 answer filtering, offloading:'
 uci -q show firewall | grep -E "\.name='routewolf_force_dns'|\.(flow_offloading|flow_offloading_hw)=" || :

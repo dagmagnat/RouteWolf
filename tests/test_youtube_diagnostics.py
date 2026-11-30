@@ -34,20 +34,37 @@ nslookup() {
 }
 nft() {
     printf '%s\n' "$*" >> nft.log
+    if [ "$*" = 'get element inet routewolf_subscription active_lans { "br-lan" }' ]; then
+        [ "$fixture" = subscription ]
+        return
+    fi
     [ "$*" = 'get element inet fw4 vpn_domains { 203.0.113.7 }' ]
 }
-ip() { printf 'IP %s\n' "$*"; }
+ip() {
+    if [ "$*" = '-4 rule show' ]; then
+        [ "$fixture" = native ] || echo '92: from all fwmark 0x2000000/0x2000000 lookup 190'
+    else
+        printf 'IP %s\n' "$*"
+    fi
+}
+cat() {
+    [ "$*" != /etc/routewolf-subscription/mode ] || { echo routewolf; return; }
+    command cat "$@"
+}
 '''
         with tempfile.TemporaryDirectory() as directory:
             source = SCRIPT.read_text(encoding='utf-8')
-            result = subprocess.run(['sh', '-s', '--', '192.168.31.99'],
-                                    input=fixture + source, cwd=directory, text=True,
-                                    capture_output=True, timeout=10)
-            calls = Path(directory, 'nft.log').read_text()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('-4 route get 203.0.113.7 from 192.168.31.99 iif br-lan mark 0x1', result.stdout)
-        self.assertIn('membership: vpn_domains', result.stdout)
-        self.assertNotIn('192.168.31.1 }', calls)
+            for name, mark in (('native', '0x1'), ('subscription', '0x02000001'), ('inactive', '0x1')):
+                with self.subTest(policy=name):
+                    result = subprocess.run(['sh', '-s', '--', '192.168.31.99'],
+                                            input=f'fixture={name}\n' + fixture + source,
+                                            cwd=directory, text=True, capture_output=True, timeout=10)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    lookup = f'-4 route get 203.0.113.7 from 192.168.31.99 iif br-lan mark {mark}'
+                    self.assertIn(lookup, result.stdout)
+                    self.assertIn('membership: vpn_domains', result.stdout)
+                    self.assertEqual('no active routing lease' in result.stdout, name == 'inactive')
+            self.assertNotIn('192.168.31.1 }', Path(directory, 'nft.log').read_text())
 
     def test_rejects_invalid_client_address(self):
         result = subprocess.run(['sh', str(SCRIPT), '192.168.31.999'],

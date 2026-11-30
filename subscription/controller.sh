@@ -303,6 +303,7 @@ monitor() {
     last_refresh=$now
     next_restart=$now
     failures=0
+    leased=no
     while :; do
         if [ ! -x /etc/init.d/routewolf ]; then
             remove_routing
@@ -333,10 +334,16 @@ monitor() {
             status=$?
         fi
         if [ "$status" -eq 0 ] && renew_lease; then
+            leased=yes
             failures=0
             result "Proxy available"
+        elif [ "$status" -eq 10 ] && [ "$leased" = yes ] && [ "$failures" -eq 0 ]; then
+            # A single remote HTTPS probe failure can be transient. Keep only
+            # the existing timed lease, so a stalled monitor still fails open.
+            failures=1
         else
             clear_lease
+            leased=no
             case "$status" in
                 10)
                     result "WAN fallback: no reachable proxy"
