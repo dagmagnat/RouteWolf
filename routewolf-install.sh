@@ -3084,19 +3084,21 @@ dnsmasqfull() {
     fi
 }
 dnsmasqconfdir() {
-    if [ "${VERSION_ID:-0}" -ge 24 ] 2>/dev/null; then
-        if ! uci -q show dhcp.@dnsmasq[0] >/dev/null 2>&1; then
-            msgc "$C_RED" "dnsmasq section was not found in /etc/config/dhcp" "Секция dnsmasq не найдена в /etc/config/dhcp"
-            return 1
-        fi
+    if ! uci -q show dhcp.@dnsmasq[0] >/dev/null 2>&1; then
+        msgc "$C_RED" "dnsmasq section was not found in /etc/config/dhcp" "Секция dnsmasq не найдена в /etc/config/dhcp"
+        return 1
+    fi
 
-        if uci -q get dhcp.@dnsmasq[0].confdir 2>/dev/null | grep -q /tmp/dnsmasq.d; then
-            msgc "$C_GREEN" "dnsmasq confdir is already set" "dnsmasq confdir уже настроен"
-        else
-            msgc "$C_BLUE" "Setting dnsmasq confdir" "Настройка dnsmasq confdir"
-            uci set dhcp.@dnsmasq[0].confdir='/tmp/dnsmasq.d' || return 1
-            uci commit dhcp || return 1
-        fi
+    if uci -q get dhcp.@dnsmasq[0].confdir 2>/dev/null | grep -q /tmp/dnsmasq.d; then
+        msgc "$C_GREEN" "dnsmasq confdir is already set" "dnsmasq confdir уже настроен"
+    else
+        [ -z "$(uci changes dhcp)" ] || {
+            msg "Save pending DNS changes first." "Сначала сохраните ожидающие изменения DNS."
+            return 1
+        }
+        msgc "$C_BLUE" "Setting dnsmasq confdir" "Настройка dnsmasq confdir"
+        uci set dhcp.@dnsmasq[0].confdir='/tmp/dnsmasq.d' || return 1
+        uci commit dhcp || return 1
     fi
 }
 remove_forwarding() {
@@ -5836,6 +5838,11 @@ install_luci_panel() {
         dnsmasqfull || return 1
     fi
     sh "$SCRIPT_DIR/runtime/routewolf-migrate.sh" || return 1
+    if [ "$(uci -q get dhcp.@dnsmasq[0].confdir)" != /tmp/dnsmasq.d ]; then
+        dnsmasqconfdir || return 1
+        dnsmasq --test --conf-file=/dev/null --conf-dir=/tmp/dnsmasq.d || return 1
+        /etc/init.d/dnsmasq restart || return 1
+    fi
     sh "$SCRIPT_DIR/luci-app-routewolf/install.sh" || return 1
     install_project_entrypoints || return 1
     msg "Open LuCI → Services → RouteWolf." "Откройте LuCI → Службы → RouteWolf."

@@ -14,6 +14,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CurrentLuCITests(unittest.TestCase):
+    def test_dns_configuration_includes_supported_23_and_24_releases(self):
+        source = (ROOT/'routewolf-install.sh').read_text(encoding='utf-8')
+        function = source.split('dnsmasqconfdir() {', 1)[1].split('remove_forwarding()', 1)[0]
+        fixture = """
+msgc() { :; }
+msg() { :; }
+uci() {
+    case "$*" in
+        '-q show '*|changes*) return 0 ;;
+        '-q get '*) return 1 ;;
+        *) printf '%s\\n' "$*" ;;
+    esac
+}
+"""
+        for version in ('23', '23.05.6', '24', '24.10.8'):
+            result = subprocess.run(['sh', '-s'], input=fixture + 'dnsmasqconfdir() {' + function +
+                                    '\nVERSION_ID=' + version + '\ndnsmasqconfdir\n',
+                                    text=True, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("set dhcp.@dnsmasq[0].confdir=/tmp/dnsmasq.d", result.stdout)
+
     def test_manual_update_loads_panel_even_when_runtime_is_already_v60(self):
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory)
