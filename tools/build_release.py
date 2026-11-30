@@ -14,9 +14,9 @@ NAME = re.search(r'^PROJECT_VERSION="([a-zA-Z0-9._-]+)"$', (ROOT / 'routewolf-in
 RELEASES = ROOT / 'releases'
 MANIFEST = RELEASES / (f'v{VERSION}.manifest' if VERSION >= 60 else 'stable.manifest')
 PANEL = RELEASES / f'routewolf-luci-v{VERSION}.tar.gz'
-PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r43.tar.gz' if VERSION == 60 else None
-PANEL_MANIFEST = RELEASES / 'luci-v60-r43.manifest' if VERSION == 60 else None
-MAINTENANCE = RELEASES / 'runtime-v60-r43.tar.gz'
+PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r44.tar.gz' if VERSION == 60 else None
+PANEL_MANIFEST = RELEASES / 'luci-v60-r44.manifest' if VERSION == 60 else None
+MAINTENANCE = RELEASES / 'runtime-v60-r44.tar.gz'
 PANEL_CURRENT = RELEASES / 'luci-current.manifest'
 MIGRATION_AGENT = RELEASES / 'routewolf-migrate-v60-r3.sh' if VERSION == 60 else None
 AGENT_PATH = 'usr/sbin/routewolf-stable-update.sh'
@@ -93,7 +93,7 @@ def published_runtime_files(archive_path):
         # These v60 files were published before the separately revisioned LuCI update.
         with tarfile.open(archive_path, 'r:gz') as archive:
             for path in (AGENT_PATH, 'usr/sbin/routewolf-uninstall.sh', 'usr/sbin/routewolf-watchdog.sh',
-                         'usr/sbin/routewolf-healthcheck.sh'):
+                         'usr/sbin/routewolf-healthcheck.sh', 'etc/init.d/routewolf'):
                 expected[path] = archive.extractfile('payload/' + path).read()
     return expected
 

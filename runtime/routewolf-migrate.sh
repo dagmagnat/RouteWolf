@@ -2,7 +2,7 @@
 # Replace project-owned executables in place and carry forward the list cache.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-archive="$here/../releases/runtime-v60-r43.tar.gz"
+archive="$here/../releases/runtime-v60-r44.tar.gz"
 [ -f "$archive" ] || exit 1
 stage=$(mktemp -d /tmp/routewolf-migrate.XXXXXX)
 complete=no
@@ -79,6 +79,14 @@ CONFIG
     fi
     touch /etc/routewolf/lists-restore-pending
 fi
+# Interrupted older refreshes left downloaded plain text in dnsmasq's
+# configuration directory. Keep it for diagnosis outside the active conf-dir.
+for name in domains.raw domains.lst.new; do
+    if [ -f "/tmp/dnsmasq.d/$name" ]; then
+        mkdir -p /tmp/routewolf-list-recovery
+        mv "/tmp/dnsmasq.d/$name" "/tmp/routewolf-list-recovery/$name"
+    fi
+done
 # Legacy names are replaced above with forwarding wrappers. Remove their
 # duplicate scheduled executions after all replacement scripts are installed.
 if [ -f /etc/crontabs/root ]; then

@@ -5041,25 +5041,25 @@ refresh_native () {
     restore_cache "$CACHE_DIR/ipv6.lst" "$TMP_LIST_DIR/ipv6.lst" ipv6
 
     if [ -n "$DOMAINS_URL" ]; then
-        if download_file "$DOMAINS_URL" "$TMP_DNSMASQ_DIR/domains.raw" domains; then
-            if normalize_domain_list "$TMP_DNSMASQ_DIR/domains.raw" "$TMP_DNSMASQ_DIR/domains.lst.new" && validate_domain_list "$TMP_DNSMASQ_DIR/domains.lst.new"; then
-                if [ ! -s "$TMP_DNSMASQ_DIR/domains.lst.new" ] && grep -qE '^[[:space:]]*[^#[:space:]]' "$TMP_DNSMASQ_DIR/domains.raw"; then
+        if download_file "$DOMAINS_URL" "$TMP_LIST_DIR/domains.raw" domains; then
+            if normalize_domain_list "$TMP_LIST_DIR/domains.raw" "$TMP_LIST_DIR/domains.lst.new" && validate_domain_list "$TMP_LIST_DIR/domains.lst.new"; then
+                if [ ! -s "$TMP_LIST_DIR/domains.lst.new" ] && grep -qE '^[[:space:]]*[^#[:space:]]' "$TMP_LIST_DIR/domains.raw"; then
                     echo "Invalid domain list: non-comment content produced no valid entries"
                     return 1
                 fi
-                mv "$TMP_DNSMASQ_DIR/domains.lst.new" "$TMP_DNSMASQ_DIR/domains.lst"
+                mv "$TMP_LIST_DIR/domains.lst.new" "$TMP_DNSMASQ_DIR/domains.lst"
                 cmp -s "$TMP_DNSMASQ_DIR/domains.lst" "$CACHE_DIR/domains.lst" || cp "$TMP_DNSMASQ_DIR/domains.lst" "$CACHE_DIR/domains.lst" || return 1
                 echo "Domain list is ready: $(wc -l < "$TMP_DNSMASQ_DIR/domains.lst") entries"
             else
                 echo "Warning: downloaded domain list is invalid after conversion"
                 return 1
-                rm -f "$TMP_DNSMASQ_DIR/domains.lst.new"
+                rm -f "$TMP_LIST_DIR/domains.lst.new"
             fi
-            rm -f "$TMP_DNSMASQ_DIR/domains.raw"
+            rm -f "$TMP_LIST_DIR/domains.raw"
         else
             echo "Warning: failed to download domain list; retaining previous transaction"
             return 1
-            rm -f "$TMP_DNSMASQ_DIR/domains.raw" "$TMP_DNSMASQ_DIR/domains.lst.new"
+            rm -f "$TMP_LIST_DIR/domains.raw" "$TMP_LIST_DIR/domains.lst.new"
         fi
     fi
 
