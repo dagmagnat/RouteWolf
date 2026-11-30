@@ -5831,6 +5831,10 @@ install_luci_panel() {
         check_repo || return 1
         pkg_install luci || return 1
     fi
+    if dnsmasq --version 2>/dev/null | grep -q ' no-nftset'; then
+        check_repo || return 1
+        dnsmasqfull || return 1
+    fi
     sh "$SCRIPT_DIR/runtime/routewolf-migrate.sh" || return 1
     sh "$SCRIPT_DIR/luci-app-routewolf/install.sh" || return 1
     install_project_entrypoints || return 1
