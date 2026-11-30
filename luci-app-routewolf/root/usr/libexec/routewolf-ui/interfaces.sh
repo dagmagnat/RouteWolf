@@ -93,10 +93,13 @@ lookup() {
 }
 
 associated() {
-    uci -q show routewolf_ui | awk -F= -v ref="'$1'" '
-        /^routewolf_ui\.[a-zA-Z0-9_]+\.existing_ref=/ && $2 == ref {
-            split($1, parts, "."); print parts[2]; exit
-        }'
+    local profile
+    for profile in $(uci -q -X show routewolf_ui | sed -n 's/^routewolf_ui\.\([a-zA-Z0-9_]*\)=profile$/\1/p'); do
+        if [ "$(uci -q get "routewolf_ui.$profile.existing_ref" || :)" = "$1" ]; then
+            printf '%s\n' "$profile"
+            return 0
+        fi
+    done
 }
 
 list_interfaces() (

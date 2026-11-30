@@ -84,3 +84,29 @@ inventory
             'net_tunnel|openvpn|tun7|tunnel|provider',
             'net_outline_isp|outline|outline7|outline_isp|',
         ])
+
+    def test_library_accepts_plain_and_dnsmasq_domains(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'domains.lst')
+            path.write_text('# list\nyoutube.com\nnftset=/googlevideo.com/4#inet#fw4#vpn_domains\nyoutube.com\n', encoding='utf-8')
+            result = subprocess.run(['awk', '-v', 'group=all', '-v', 'limit=35', '-f',
+                                     str(ROOT/'luci-app-routewolf/root/usr/libexec/routewolf-ui/library.awk'), path.name],
+                                    cwd=directory, capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout.splitlines(), ['domains youtube.com', 'domains googlevideo.com', '2'])
+
+    def test_adopted_interface_has_one_stable_profile_association(self):
+        source = (ROOT/'luci-app-routewolf/root/usr/libexec/routewolf-ui/interfaces.sh').read_text(encoding='utf-8')
+        functions = source.split('\ncase "${1:-}" in', 1)[0]
+        fixture = """
+uci() {
+    case "$*" in
+        '-q -X show routewolf_ui') printf '%s\\n' 'routewolf_ui.ui=routewolf' 'routewolf_ui.cfg01234=profile' ;;
+        '-q get routewolf_ui.cfg01234.existing_ref') echo net_awg0 ;;
+        *) return 1 ;;
+    esac
+}
+associated net_awg0
+associated net_wg0
+"""
+        result = subprocess.run(['sh', '-s'], input=functions+fixture, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.splitlines(), ['cfg01234'])

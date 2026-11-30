@@ -5831,6 +5831,7 @@ install_luci_panel() {
         check_repo || return 1
         pkg_install luci || return 1
     fi
+    sh "$SCRIPT_DIR/runtime/routewolf-migrate.sh" || return 1
     sh "$SCRIPT_DIR/luci-app-routewolf/install.sh" || return 1
     install_project_entrypoints || return 1
     msg "Open LuCI → Services → RouteWolf." "Откройте LuCI → Службы → RouteWolf."

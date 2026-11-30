@@ -26,10 +26,13 @@ BEGIN {
     sub(/\.lst$/,"",kind)
     item=tolower($0)
     if(kind=="domains") {
-        if(item !~ /^nftset=\//) next
-        sub(/^nftset=\//,"",item)
-        sub(/\/.*/,"",item)
-        if(item !~ /^[a-z0-9.-]+$/ || length(item)>253) next
+        if(item ~ /^nftset=\//) {
+            sub(/^nftset=\//,"",item)
+            sub(/\/.*/,"",item)
+        }
+        sub(/#.*/, "", item)
+        gsub(/^[ \t\r]+|[ \t\r]+$/, "", item)
+        if(item !~ /^[a-z0-9.-]+$/ || length(item)>253 || item !~ /\./) next
     } else if(item !~ /^[a-f0-9.:\/]+$/ || length(item)>50) next
 
     if(query!="" && !index(item,query)) next

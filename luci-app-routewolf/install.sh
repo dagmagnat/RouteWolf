@@ -24,6 +24,12 @@ if [ ! -e "$config" ]; then
 fi
 chmod 600 "$config"
 
+mkdir -p /usr/share/routewolf/library
+for pair in domains:domains-dnsmasq-nfset.lst ipv4:ipv4.lst ipv6:ipv6.lst; do
+    kind=${pair%%:*}; source=${pair#*:}
+    put_file "/usr/share/routewolf/library/$kind.lst" 644 "$here/../lists/$source"
+done
+
 put_file /usr/libexec/rpcd/routewolf_ui 755 "$here/root/usr/libexec/rpcd/routewolf_ui"
 put_file /usr/share/rpcd/acl.d/luci-app-routewolf.json 644 "$here/root/usr/share/rpcd/acl.d/luci-app-routewolf.json"
 view_dir=/www/luci-static/resources/view/routewolf
@@ -137,6 +143,13 @@ if [ -L /tmp/dnsmasq.d/routewolf-ui.conf ]; then
     /usr/libexec/routewolf-ui/lists.sh boot
     if ! /etc/init.d/dnsmasq running; then
         /etc/init.d/dnsmasq restart
+    fi
+fi
+if [ -f /etc/routewolf/lists-restore-pending ]; then
+    if /etc/init.d/routewolf start >/tmp/routewolf-migration-lists.log 2>&1; then
+        rm -f /etc/routewolf/lists-restore-pending
+    else
+        logger -t routewolf-ui 'List migration needs a retry. See /tmp/routewolf-migration-lists.log'
     fi
 fi
 rpc_object_id() {

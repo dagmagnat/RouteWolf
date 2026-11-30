@@ -1076,7 +1076,30 @@ function profileForm(openNodes, removeProfile) {
     section.addremove = true;
     section.addbtntitle = _('Добавить профиль');
     section.modaltitle = _('Профиль туннеля');
-    section.filter = id => !uci.get(settings, id, 'existing_ref');
+    const editProfile = section.handleEdit;
+    section.handleEdit = function(id, ...args) {
+        if (!uci.get(settings, id, 'existing_ref'))
+            return editProfile.call(this, id, ...args);
+        const name = E('input', { type: 'text', maxlength: 64, value: uci.get(settings, id, 'name') || id });
+        const routing = E('select', {}, ['routewolf', 'inverse', 'full'].map(key =>
+            E('option', { value: key, selected: key === uci.get(settings, id, 'routing') || null }, [routeNames[key]])));
+        ui.showModal(_('Профиль туннеля'), [
+            E('label', {}, [_('Название'), name]),
+            E('label', {}, [_('Маршрутизация'), routing]),
+            E('div', { class: 'rw-actions' }, [
+                button(_('Закрыть'), () => ui.hideModal()),
+                button(_('Сохранить'), ui.createHandlerFn(this, async () => {
+                    if (!name.value.trim()) return;
+                    uci.set(settings, id, 'name', name.value.trim());
+                    uci.set(settings, id, 'routing', routing.value);
+                    await uci.save();
+                    await commitProfiles(settings);
+                    ui.hideModal();
+                    await this.map.render();
+                }), true)
+            ])
+        ]);
+    };
     section.handleRemove = async function(id) {
         const name = uci.get(settings, id, 'name') || id;
         if (!window.confirm(_('Удалить профиль «%s»?').format(name))) return;
@@ -1159,6 +1182,7 @@ function profileForm(openNodes, removeProfile) {
     option.rmempty = false;
     ['amneziawg', 'wireguard', 'openvpn'].forEach(protocol => option.depends('protocol', protocol));
     option.validate = function(sectionId, value) {
+        if (uci.get(settings, sectionId, 'existing_ref')) return true;
         if (value.length > 65536)
             return _('Максимальный размер конфигурации 64 КБ.');
         const protocol = this.section.getOption('protocol').formvalue(sectionId);
@@ -1510,31 +1534,13 @@ return view.extend({
         async function refreshExisting() {
             try {
                 const { interfaces } = await installedInterfaces();
-                const refs = new Set(interfaces.map(item => item.profile));
-                for (const profile of availableProfiles().filter(item => item.existing_ref && !refs.has(item['.name']))) {
-                    interfaces.push({ id: profile.existing_ref, label: profile.name, protocol: profile.protocol,
-                        profile: profile['.name'], missing: true });
-                }
-                existing.replaceChildren(...interfaces.map(item => {
-                    const description = item.missing ? _('Интерфейс удалён в OpenWrt') :
-                        item.up ? _('Поднят в OpenWrt') : _('Остановлен в OpenWrt');
-                    const routing = item.profile ? uci.get(settings, item.profile, 'routing') : item.routing;
+                const linked = new Set(availableProfiles().map(item => item.existing_ref).filter(Boolean));
+                const candidates = interfaces.filter(item => !item.profile && !linked.has(item.id));
+                existing.replaceChildren(...candidates.map(item => {
+                    const description = item.up ? _('Поднят в OpenWrt') : _('Остановлен в OpenWrt');
+                    const routing = item.routing;
                     const actions = [];
-                    if (current.project_auth && item.profile) {
-                        const select = E('select', { 'aria-label': _('Маршрутизация') },
-                            ['full', 'routewolf', 'inverse'].map(key =>
-                                E('option', { value: key, selected: key === routing || null }, [routeNames[key]])));
-                        select.addEventListener('change', ui.createHandlerFn(null, async () => {
-                            uci.set(settings, item.profile, 'routing', select.value);
-                            await save();
-                        }));
-                        if (!item.missing) actions.push(select);
-                        actions.push(button(_('Удалить профиль'), ui.createHandlerFn(null, async () => {
-                            const question = item.missing ? _('Удалить профиль «%s»?') :
-                                _('Удалить профиль «%s» и связанный интерфейс OpenWrt?');
-                            if (window.confirm(question.format(item.label))) await deleteProfile(item.profile);
-                        })));
-                    } else if (current.project_auth && !item.protected && !item.missing) {
+                    if (current.project_auth && !item.protected) {
                         actions.push(button(_('Добавить в профили'), ui.createHandlerFn(null, async () => {
                             if (!window.confirm(_('Передать «%s» в управление RouteWolf? При удалении профиля будет удалён и связанный интерфейс.').format(item.label))) return;
                             await save();
@@ -1548,13 +1554,14 @@ return view.extend({
                         ...(actions.length ? [E('div', { class: 'rw-actions' }, actions)] : [])
                     ]);
                 }));
-                if (!interfaces.length) existing.appendChild(E('p', {}, [_('Поддерживаемые интерфейсы OpenWrt отсутствуют.')]));
+                if (!candidates.length) existing.appendChild(E('p', {}, [_('Поддерживаемые интерфейсы OpenWrt отсутствуют.')]));
             } catch {
                 existing.replaceChildren(E('p', { role: 'alert' }, [_('Не удалось загрузить интерфейсы OpenWrt.')]));
             }
         }
         async function reloadProfiles() {
             uci.unload(settings);
+            await uci.load(settings);
             await project.map.render();
             current = await status();
             preferred = uci.get(settings, 'ui', 'preferred_profile');

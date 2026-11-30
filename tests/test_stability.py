@@ -409,6 +409,20 @@ class StabilityTests(unittest.TestCase):
         self.assertNotIn('https://lists.example/', self.actions())
         self.assertNotIn('ifdown awg0', self.actions())
 
+    def test_current_revision_replaces_stale_v60_scripts_and_restores_cache(self):
+        write('/etc/routewolf/runtime_version', '60\n')
+        write('/tmp/dnsmasq.d/domains.lst', 'nftset=/youtube.com/4#inet#fw4#vpn_domains\n')
+        write('/etc/routewolf/route.conf', "VPN_ROUTE_DEV='awg0'\n")
+        network = Path('/etc/config/network').read_bytes()
+        for attempt in range(2):
+            result = call('sh', str(ROOT/'runtime/routewolf-migrate.sh'))
+            self.assertEqual(result.returncode, 0, result.stdout)
+            for name, content in runtime_files().items():
+                self.assertEqual(Path('/'+name).read_bytes(), content, name)
+            self.assertEqual(Path('/etc/config/network').read_bytes(), network)
+            self.assertEqual(Path('/etc/routewolf/route.conf').read_text(), "VPN_ROUTE_DEV='awg0'\n")
+            self.assertIn('youtube.com', Path('/etc/routewolf/lists/domains.lst').read_text())
+
     def test_console_update_installs_current_health_and_diagnostics_without_panel(self):
         for name in (f'v{VERSION}.manifest', 'luci-current.manifest', PANEL_UPDATE.name):
             shutil.copyfile(ROOT/'releases'/name, '/tmp/rw-downloads/'+name)

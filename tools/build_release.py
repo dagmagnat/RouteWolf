@@ -14,8 +14,9 @@ NAME = re.search(r'^PROJECT_VERSION="([a-zA-Z0-9._-]+)"$', (ROOT / 'routewolf-in
 RELEASES = ROOT / 'releases'
 MANIFEST = RELEASES / (f'v{VERSION}.manifest' if VERSION >= 60 else 'stable.manifest')
 PANEL = RELEASES / f'routewolf-luci-v{VERSION}.tar.gz'
-PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r41.tar.gz' if VERSION == 60 else None
-PANEL_MANIFEST = RELEASES / 'luci-v60-r41.manifest' if VERSION == 60 else None
+PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r42.tar.gz' if VERSION == 60 else None
+PANEL_MANIFEST = RELEASES / 'luci-v60-r42.manifest' if VERSION == 60 else None
+MAINTENANCE = RELEASES / 'runtime-v60-r42.tar.gz'
 PANEL_CURRENT = RELEASES / 'luci-current.manifest'
 MIGRATION_AGENT = RELEASES / 'routewolf-migrate-v60-r3.sh' if VERSION == 60 else None
 AGENT_PATH = 'usr/sbin/routewolf-stable-update.sh'
@@ -61,7 +62,9 @@ def panel_files():
              ROOT / 'update.sh', ROOT / 'project-entrypoint.sh',
              ROOT / 'runtime/routewolf-stable-update.sh', ROOT / 'runtime/routewolf-watchdog.sh',
              ROOT / 'runtime/routewolf-healthcheck.sh',
+             ROOT / 'runtime/routewolf-migrate.sh', MAINTENANCE,
              app / 'install.sh', app / 'uninstall.sh']
+    paths.extend(ROOT / 'lists' / name for name in ('domains-dnsmasq-nfset.lst', 'ipv4.lst', 'ipv6.lst'))
     paths.extend(p for directory in ('root', 'htdocs') for p in (app / directory).rglob('*') if p.is_file())
     paths.extend(ROOT / 'subscription' / p for p in ('install.sh', 'controller.sh', 'engine.init', 'monitor.init',
                                                      'assets.txt', 'assets-vless.txt', 'assets-names.txt'))
@@ -118,6 +121,7 @@ def verify_existing():
             bridge = MIGRATION_AGENT.read_bytes()
             assert ui['upgrade_agent_sha256'] == hashlib.sha256(bridge).hexdigest()
             assert bridge == (ROOT / 'runtime/routewolf-stable-update.sh').read_bytes()
+            verify_archive(MAINTENANCE, runtime_files())
             verify_archive(PANEL_UPDATE, panel_files())
     print(f'Verified immutable v{VERSION}: manifest, archive and {len(expected)} source files agree')
 
@@ -165,6 +169,7 @@ def build():
 def build_panel_update():
     if PANEL_UPDATE is None:
         raise SystemExit('This source has no separate LuCI update.')
+    MAINTENANCE.write_bytes(archive_content(runtime_files()))
     content = archive_content(panel_files())
     PANEL_UPDATE.write_bytes(content)
     bridge = (ROOT / 'runtime/routewolf-stable-update.sh').read_bytes()

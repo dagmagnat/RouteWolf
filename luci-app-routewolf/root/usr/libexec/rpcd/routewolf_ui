@@ -241,6 +241,9 @@ library() (
     for source in domains ipv4 ipv6; do
         [ "$kind" = all ] || [ "$kind" = "$source" ] || continue
         file="$state/lists/$source.lst"
+        if [ ! -f "$file" ]; then
+            file="/usr/share/routewolf/library/$source.lst"
+        fi
         [ -s "$file" ] || continue
         set -- "$@" "$file"
         mtime=$(date -r "$file" +%s 2>/dev/null || echo 0)
