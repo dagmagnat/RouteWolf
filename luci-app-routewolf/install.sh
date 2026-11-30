@@ -55,10 +55,12 @@ fi
 if [ -f "$here/../runtime/routewolf-stable-update.sh" ]; then
     put_file /usr/sbin/routewolf-stable-update.sh 755 "$here/../runtime/routewolf-stable-update.sh"
 fi
-if [ -f "$here/../runtime/routewolf-watchdog.sh" ]; then
-    sh -n "$here/../runtime/routewolf-watchdog.sh"
-    put_file /usr/sbin/routewolf-watchdog.sh 755 "$here/../runtime/routewolf-watchdog.sh"
-fi
+for script in routewolf-watchdog.sh routewolf-healthcheck.sh; do
+    if [ -f "$here/../runtime/$script" ]; then
+        sh -n "$here/../runtime/$script"
+        put_file "/usr/sbin/$script" 755 "$here/../runtime/$script"
+    fi
+done
 for script in dependencies jobs lists profiles singbox schedule backup backup-proxy dns geodata subscription-refresh nodes components interfaces youtube; do
     put_file "/usr/libexec/routewolf-ui/$script.sh" 755 "$here/root/usr/libexec/routewolf-ui/$script.sh"
 done

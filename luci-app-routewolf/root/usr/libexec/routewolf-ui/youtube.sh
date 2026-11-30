@@ -22,6 +22,53 @@ answer_addresses() {
         }'
 }
 
+# Use the first (original) tuple for the client and service, and the reply
+# destination for the source address selected by masquerade on this connection.
+tv_connections() {
+    awk -v tv="$1" '
+        $1=="ipv4" && ($3=="udp" || $3=="tcp") {
+            src=""; dst=""; port=""; reply=""; ndst=0
+            for(i=1;i<=NF;i++) {
+                if($i~/^src=/ && src=="") src=substr($i,5)
+                if($i~/^dst=/) {
+                    ndst++
+                    if(ndst==1) dst=substr($i,5)
+                    if(ndst==2) reply=substr($i,5)
+                }
+                if($i~/^dport=/ && port=="") port=substr($i,7)
+            }
+            if(src!=tv || port!="443" || reply=="") next
+            if(!seen[$3,dst,reply]++) {
+                print $3, dst, reply
+                if(++count>=16) exit
+            }
+        }' "$2"
+}
+
+show_tv_connections() {
+    local table=/proc/net/nf_conntrack dev addrs connections proto dest reply result set
+    [ -r "$table" ] || { echo 'IPv4 connection tracking snapshot unavailable.'; return; }
+    dev=$(sed -n "s/^VPN_ROUTE_DEV='\\([A-Za-z0-9_.-]*\\)'$/\\1/p" /etc/routewolf/route.conf 2>/dev/null)
+    addrs=
+    if [ -n "$dev" ]; then
+        addrs=$(ip -4 -o addr show dev "$dev" 2>/dev/null | awk '{split($4,a,"/"); print a[1]}')
+    fi
+    connections=$(tv_connections "$tv" "$table")
+    echo 'TV IPv4 TCP/UDP 443 connections before DNS probes (up to 16, any service):'
+    [ -n "$connections" ] || { echo 'No matching IPv4 connections in this snapshot.'; return; }
+    printf '%s\n' "$connections" | while read -r proto dest reply; do
+        result='egress unconfirmed'
+        if [ -n "$addrs" ] && printf '%s\n' "$addrs" | grep -Fxq "$reply"; then
+            result="SNAT matches $dev"
+        fi
+        printf '  %s dst=%s reply-dst=%s (%s)' "$proto" "$dest" "$reply" "$result"
+        for set in vpn_domains vpn_subnets; do
+            if nft get element inet fw4 "$set" "{ $dest }" >/dev/null 2>&1; then printf ' %s' "$set"; fi
+        done
+        echo
+    done
+}
+
 dns=$(uci -q get network.lan.ipaddr || :)
 dns=${dns%/*}
 device=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device')
@@ -49,6 +96,23 @@ echo 'Marked lookups simulate forwarding after classification.'
 if [ "$subscription_inactive" = yes ]; then
     echo 'The subscription rule has no active routing lease for this LAN.'
 fi
+[ -z "$tv" ] || show_tv_connections
+awk '/^MemAvailable:/ {print "Available RAM: " $2 " KiB"}' /proc/meminfo 2>/dev/null || :
+if [ -r /proc/sys/net/netfilter/nf_conntrack_count ] && [ -r /proc/sys/net/netfilter/nf_conntrack_max ]; then
+    printf 'Tracked connections: %s / %s\n' "$(cat /proc/sys/net/netfilter/nf_conntrack_count)" "$(cat /proc/sys/net/netfilter/nf_conntrack_max)"
+fi
+# DNS host sets can outlive individual CDN DNS replies. Count entries without
+# retaining or printing the address list, so snapshots can be compared by uptime.
+printf 'Uptime seconds: '; cut -d. -f1 /proc/uptime 2>/dev/null || :
+nft -n list set inet fw4 vpn_domains 2>/dev/null | awk '
+    /set vpn_domains[[:space:]]*\{/ {found=1}
+    /elements[[:space:]]*=/ {active=1; sub(/^.*elements[[:space:]]*=[[:space:]]*\{/, "")}
+    active {
+        last=index($0,"}"); if(last) $0=substr($0,1,last-1)
+        n=split($0,items,","); for(i=1;i<=n;i++) if(items[i] ~ /[0-9]/) count++
+        if(last) active=0
+    }
+    END {if(found) print "vpn_domains IPv4 entries:", count+0}'
 for host in www.youtube.com youtubei.googleapis.com i.ytimg.com yt3.ggpht.com redirector.googlevideo.com manifest.googlevideo.com; do
     addresses=$(nslookup "$host" "$dns" 2>/dev/null | answer_addresses)
     printf '\n%s\n' "$host"

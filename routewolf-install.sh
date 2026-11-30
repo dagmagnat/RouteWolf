@@ -2392,7 +2392,7 @@ WATCHDOG_INTERVAL_MIN='30'
 EOF
     chmod 600 /etc/routewolf/watchdog.conf 2>/dev/null || true
 
-    install_runtime_watchdog || return 1
+    install_runtime_script routewolf-watchdog.sh || return 1
 
     cat << 'EOF' > /etc/init.d/routewolf-watchdog
 #!/bin/sh /etc/rc.common
@@ -2716,74 +2716,7 @@ echo "If mark counters stay at 0 while opening a site from LAN, the client is pr
 EOF
     chmod +x /usr/sbin/routewolf-status.sh
 
-    cat << 'EOF' > /usr/sbin/routewolf-healthcheck.sh
-#!/bin/sh
-
-# Daily self-healing check. It must never break ordinary WAN internet.
-# It only restarts local services and reapplies the separate vpn table.
-
-LOG_TAG="RouteWolf-healthcheck"
-log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || echo "$LOG_TAG: $*"; }
-
-[ -f /etc/routewolf/route.conf ] && . /etc/routewolf/route.conf
-[ -f /etc/routewolf/user.conf ] && . /etc/routewolf/user.conf
-
-# Sing-box safety: if sbtun0 is selected but sing-box is stopped, try to restart it.
-# If it still does not create sbtun0, routewolf-route.sh will keep table vpn empty
-# and normal WAN internet will continue to work.
-if [ "$VPN_ROUTE_DEV" = "sbtun0" ]; then
-    if ! pidof sing-box >/dev/null 2>&1 || ! ip link show sbtun0 >/dev/null 2>&1; then
-        log "sing-box missing or sbtun0 missing; restarting sing-box"
-        /etc/init.d/sing-box restart >/dev/null 2>&1 || true
-        sleep 5
-    fi
-fi
-
-# Remove stale fail-closed leftovers from old builds.
-ip route del blackhole default table vpn metric 42767 >/dev/null 2>&1 || true
-ip -6 route del blackhole default table vpn metric 42767 >/dev/null 2>&1 || true
-
-# If OpenVPN is selected, never allow server-pushed full-tunnel /1 routes to remain in main table.
-case "$VPN_ROUTE_DEV" in
-    tun*)
-        ip route show 2>/dev/null | grep -E "^(0\.0\.0\.0/1|128\.0\.0\.0/1).* dev ${VPN_ROUTE_DEV}( |$)" | while IFS= read -r route_line; do
-            ip route del $route_line >/dev/null 2>&1 || true
-        done
-    ;;
-esac
-
-# Make sure only the helper owns the vpn table.
-ip route flush table vpn >/dev/null 2>&1 || true
-/usr/sbin/routewolf-route.sh >/dev/null 2>&1 || true
-
-# Keep healthcheck light for weak routers: do not download lists here.
-# Daily list refresh is handled by cron /etc/init.d/routewolf start.
-# Restart dnsmasq only if its syntax test fails or working lists are missing.
-if ! dnsmasq --test >/dev/null 2>&1; then
-    log "dnsmasq test failed; restarting dnsmasq"
-    /etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
-elif [ ! -s /tmp/dnsmasq.d/domains.lst ]; then
-    log "domain list missing; refreshing lists and restarting dnsmasq"
-    /etc/init.d/routewolf start >/dev/null 2>&1 || true
-    /etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
-fi
-
-# Reapply route after possible service changes.
-/usr/sbin/routewolf-route.sh >/dev/null 2>&1 || true
-
-# Run the universal tunnel watchdog. It restarts only the selected tunnel and keeps WAN fail-open.
-if [ -x /usr/sbin/routewolf-watchdog.sh ]; then
-    /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1 || true
-fi
-
-# Basic AWG/WG visibility log; no blocking actions.
-if [ -n "$VPN_ROUTE_DEV" ] && ip link show "$VPN_ROUTE_DEV" >/dev/null 2>&1; then
-    log "ok: $VPN_ROUTE_DEV exists; vpn table: $(ip route show table vpn 2>/dev/null | tr '\n' ' ')"
-else
-    log "vpn interface missing/down; fail-open keeps WAN unaffected"
-fi
-EOF
-    chmod +x /usr/sbin/routewolf-healthcheck.sh
+    install_runtime_script routewolf-healthcheck.sh || return 1
 
     cat << 'EOF' > /etc/init.d/routewolf-route
 #!/bin/sh /etc/rc.common
@@ -4589,13 +4522,13 @@ EOF
 
 
 
-install_runtime_watchdog() (
-    watchdog_source="$SCRIPT_DIR/runtime/routewolf-watchdog.sh"
-    sh -n "$watchdog_source" || exit 1
-    watchdog_stage=$(mktemp /usr/sbin/routewolf-watchdog.sh.XXXXXX) || exit 1
-    trap 'rm -f "$watchdog_stage"' EXIT
-    cp "$watchdog_source" "$watchdog_stage" && chmod 755 "$watchdog_stage" &&
-        mv -f "$watchdog_stage" /usr/sbin/routewolf-watchdog.sh
+install_runtime_script() (
+    source_file="${2:-$SCRIPT_DIR/runtime/$1}"
+    destination="/usr/sbin/$1"
+    sh -n "$source_file" || exit 1
+    stage=$(mktemp "$destination.XXXXXX") || exit 1
+    trap 'rm -f "$stage"' EXIT
+    cp "$source_file" "$stage" && chmod 755 "$stage" && mv -f "$stage" "$destination"
 )
 
 install_stable_runtime() {
@@ -4614,7 +4547,8 @@ install_stable_runtime() {
     case "$release_archive" in routewolf-v[0-9]*.tar.gz) ;; *) return 1 ;; esac
     case "$release_archive" in *[!a-zA-Z0-9.-]*) return 1 ;; esac
     /usr/sbin/routewolf-stable-update.sh --local "$SCRIPT_DIR/releases/$release_archive" "$release_manifest" || return 1
-    install_runtime_watchdog
+    install_runtime_script routewolf-watchdog.sh && install_runtime_script routewolf-healthcheck.sh &&
+        install_runtime_script routewolf-youtube.sh "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh"
 }
 
 

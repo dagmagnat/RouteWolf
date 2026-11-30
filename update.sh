@@ -9,15 +9,16 @@ state=/etc/routewolf
 mode=check
 requested=
 panel=0
+console=0
 
 case "${1:-}" in
     '') requested=60; panel=1 ;;
     check|--luci) requested=60; panel=1; shift ;;
-    --console) requested=60; shift ;;
+    --console) requested=60; console=1; shift ;;
     --version) requested=${2:-}; [ -n "$requested" ] || exit 2; shift 2 ;;
     --auto|--lists-auto|--code-auto) mode=$1; shift ;;
 esac
-[ "$#" -eq 0 ] || { echo 'Usage: update.sh [--luci|--version VERSION|--lists-auto|--code-auto]' >&2; exit 2; }
+[ "$#" -eq 0 ] || { echo 'Usage: update.sh [--luci|--console|--version VERSION|--lists-auto|--code-auto]' >&2; exit 2; }
 if [ -n "$requested" ]; then
     case "$requested" in 0*|*[!0-9]*) exit 2 ;; esac
     [ "${#requested}" -le 6 ] && [ "$requested" -ge 60 ] || exit 2
@@ -77,7 +78,7 @@ case "$version" in ''|0*|*[!0-9]*) exit 1 ;; esac
 [ "${#version}" -le 6 ] && [ "${requested:-$version}" = "$version" ] || exit 1
 release="$base/download/v$version"
 current=$(cat "$state/runtime_version" 2>/dev/null || :)
-if [ "$requested" = 60 ] && { [ "$panel" = 1 ] || [ "$current" != "$version" ]; }; then
+if [ "$requested" = 60 ] && { [ "$panel" = 1 ] || [ "$console" = 1 ] || [ "$current" != "$version" ]; }; then
     fetch "$mirrors/luci-current.manifest" "$work/luci.manifest" 4096 &&
         [ "$(field format "$work/luci.manifest")" = 1 ] &&
         [ "$(field version "$work/luci.manifest")" = "$version" ] &&
@@ -110,13 +111,21 @@ if [ -z "$requested" ]; then
     exit "$?"
 fi
 
-if [ "$panel" = 1 ]; then
+if [ "$panel" = 1 ] || [ "$console" = 1 ]; then
     fetch "$mirrors/$archive" "$work/luci.tar.gz" 1048576 &&
         verify luci_sha256 "$work/luci.tar.gz" "$work/luci.manifest" ||
         { echo 'Could not download or verify the LuCI panel; existing project retained.' >&2; exit 1; }
     mkdir "$work/luci"
-    tar -xzf "$work/luci.tar.gz" -C "$work/luci"
-    sh -n "$work/luci/routewolf-install.sh"
+    if [ "$console" = 1 ]; then
+        # This revisioned archive also carries fixes for the console runtime.
+        tar -xzf "$work/luci.tar.gz" -C "$work/luci" runtime/routewolf-watchdog.sh runtime/routewolf-healthcheck.sh luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh
+        for script in "$work/luci"/runtime/*.sh "$work/luci/luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh"; do
+            sh -n "$script"
+        done
+    else
+        tar -xzf "$work/luci.tar.gz" -C "$work/luci"
+        sh -n "$work/luci/routewolf-install.sh"
+    fi
 fi
 if [ "$current" != "$version" ]; then
     if [ "$requested" = 60 ]; then
@@ -132,4 +141,18 @@ if [ "$panel" = 1 ]; then
     printf '%s\n' "$panel_sha" > "$state/luci_revision.new"
     mv "$state/luci_revision.new" "$state/luci_revision"
     echo "RouteWolf обновлён: $archive"
+fi
+if [ "$console" = 1 ]; then
+    for script in "$work/luci"/runtime/*.sh "$work/luci/luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh"; do
+        name=${script##*/}
+        [ "$name" != youtube.sh ] || name=routewolf-youtube.sh
+        dest="/usr/sbin/$name"
+        cmp -s "$script" "$dest" && [ -x "$dest" ] && continue
+        staged=$(mktemp "$dest.XXXXXX")
+        if ! cp "$script" "$staged" || ! chmod 755 "$staged" || ! mv -f "$staged" "$dest"; then
+            rm -f "$staged"
+            exit 1
+        fi
+    done
+    echo "RouteWolf console scripts updated from $archive"
 fi

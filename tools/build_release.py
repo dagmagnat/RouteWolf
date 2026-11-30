@@ -14,8 +14,8 @@ NAME = re.search(r'^PROJECT_VERSION="([a-zA-Z0-9._-]+)"$', (ROOT / 'routewolf-in
 RELEASES = ROOT / 'releases'
 MANIFEST = RELEASES / (f'v{VERSION}.manifest' if VERSION >= 60 else 'stable.manifest')
 PANEL = RELEASES / f'routewolf-luci-v{VERSION}.tar.gz'
-PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r40.tar.gz' if VERSION == 60 else None
-PANEL_MANIFEST = RELEASES / 'luci-v60-r40.manifest' if VERSION == 60 else None
+PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r41.tar.gz' if VERSION == 60 else None
+PANEL_MANIFEST = RELEASES / 'luci-v60-r41.manifest' if VERSION == 60 else None
 PANEL_CURRENT = RELEASES / 'luci-current.manifest'
 MIGRATION_AGENT = RELEASES / 'routewolf-migrate-v60-r3.sh' if VERSION == 60 else None
 AGENT_PATH = 'usr/sbin/routewolf-stable-update.sh'
@@ -60,6 +60,7 @@ def panel_files():
     paths = [ROOT / 'routewolf-install.sh', ROOT / 'routewolf-uninstall.sh',
              ROOT / 'update.sh', ROOT / 'project-entrypoint.sh',
              ROOT / 'runtime/routewolf-stable-update.sh', ROOT / 'runtime/routewolf-watchdog.sh',
+             ROOT / 'runtime/routewolf-healthcheck.sh',
              app / 'install.sh', app / 'uninstall.sh']
     paths.extend(p for directory in ('root', 'htdocs') for p in (app / directory).rglob('*') if p.is_file())
     paths.extend(ROOT / 'subscription' / p for p in ('install.sh', 'controller.sh', 'engine.init', 'monitor.init',
@@ -88,7 +89,8 @@ def published_runtime_files(archive_path):
     if MIGRATION_AGENT is not None:
         # These v60 files were published before the separately revisioned LuCI update.
         with tarfile.open(archive_path, 'r:gz') as archive:
-            for path in (AGENT_PATH, 'usr/sbin/routewolf-uninstall.sh', 'usr/sbin/routewolf-watchdog.sh'):
+            for path in (AGENT_PATH, 'usr/sbin/routewolf-uninstall.sh', 'usr/sbin/routewolf-watchdog.sh',
+                         'usr/sbin/routewolf-healthcheck.sh'):
                 expected[path] = archive.extractfile('payload/' + path).read()
     return expected
 

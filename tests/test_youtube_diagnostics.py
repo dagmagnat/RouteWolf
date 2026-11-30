@@ -66,6 +66,42 @@ cat() {
                     self.assertEqual('no active routing lease' in result.stdout, name == 'inactive')
             self.assertNotIn('192.168.31.1 }', Path(directory, 'nft.log').read_text())
 
+    def test_snapshot_matches_only_original_client_https_and_nat_reply(self):
+        source = SCRIPT.read_text(encoding='utf-8')
+        functions = source[source.index('tv_connections()'):source.index('show_tv_connections()')]
+        def flow(proto, client, destination, port, nat):
+            return (f'ipv4 2 {proto} 17 30 src={client} dst={destination} sport=50000 dport={port} '
+                    f'src={destination} dst={nat} sport={port} dport=50000 [ASSURED] mark=0\n')
+        tv = '192.168.1.15'
+        video = '203.0.113.8'
+        tunnel = '10.77.2.12'
+        session = flow('udp', tv, video, 443, tunnel)
+        data = (session * 2 + flow('tcp', tv, video, 443, '192.0.2.2') +
+                flow('udp', tv, video, 53, tunnel) + flow('tcp', '192.168.1.150', video, 443, tv))
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, 'connections').write_text(data, encoding='ascii')
+            result = subprocess.run(['sh', '-c', functions + f'\ntv_connections {tv} connections'],
+                                    cwd=directory, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.splitlines(), [f'udp {video} {tunnel}', f'tcp {video} 192.0.2.2'])
+
+    def test_disabled_watchdog_is_idle_and_boot_checks_once(self):
+        source = (ROOT / 'runtime/routewolf-watchdog.sh').read_text(encoding='utf-8')
+        functions, dispatch = source.rsplit('\ncase "$1" in\n', 1)
+        fixture = """
+lock_or_exit() { echo lock; }
+sleep() { echo sleep "$@"; }
+ensure_boot_enabled() { :; }
+route_repair() { echo repair; }
+check_or_defer() { echo probe; }
+UNHEALTHY=unused
+"""
+        for kind, action, expected in [('none', 'check', []), ('awg', 'boot', ['lock', 'sleep 30', 'repair', 'probe', 'repair'])]:
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as directory:
+                script = functions + fixture + f'TYPE={kind}\nDEV=awgui0\ncase "$1" in\n' + dispatch
+                result = subprocess.run(['sh', '-s', '--', action], input=script, cwd=directory,
+                                        text=True, capture_output=True, timeout=5, check=True)
+                self.assertEqual(result.stdout.splitlines(), expected)
+
     def test_rejects_invalid_client_address(self):
         result = subprocess.run(['sh', str(SCRIPT), '192.168.31.999'],
                                 text=True, capture_output=True, timeout=5)

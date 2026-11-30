@@ -409,6 +409,19 @@ class StabilityTests(unittest.TestCase):
         self.assertNotIn('https://lists.example/', self.actions())
         self.assertNotIn('ifdown awg0', self.actions())
 
+    def test_console_update_installs_current_health_and_diagnostics_without_panel(self):
+        for name in (f'v{VERSION}.manifest', 'luci-current.manifest', PANEL_UPDATE.name):
+            shutil.copyfile(ROOT/'releases'/name, '/tmp/rw-downloads/'+name)
+        write('/etc/routewolf/runtime_version', f'{VERSION}\n')
+        for attempt in range(2):
+            result = call('sh', str(ROOT/'update.sh'), '--console')
+            self.assertEqual(result.returncode, 0, result.stdout)
+            for name in ('routewolf-healthcheck.sh', 'routewolf-watchdog.sh', 'routewolf-youtube.sh'):
+                source = (ROOT/'runtime'/name if name != 'routewolf-youtube.sh' else
+                          ROOT/'luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh')
+                self.assertEqual(Path('/usr/sbin', name).read_bytes(), source.read_bytes())
+        self.assertFalse(Path('/etc/routewolf/luci_revision').exists())
+
     def test_public_nightly_update_uses_legacy_channel_without_luci(self):
         shutil.copyfile(ROOT/'releases/stable.manifest', '/tmp/rw-downloads/stable.manifest')
         with tarfile.open(ROOT/'releases/routewolf-v59.tar.gz', 'r:gz') as release:
@@ -554,6 +567,24 @@ class RoutingTests(unittest.TestCase):
         # A hotplug/list refresh cannot undo the verified fail-open state.
         call('/usr/sbin/routewolf-route.sh',check=True)
         self.assertIn('dev rw_wan',call('ip','route','get','8.8.8.8','mark','1').stdout)
+
+    def test_daily_check_preserves_live_table_and_other_routes(self):
+        write('/etc/routewolf/watchdog.conf', "WATCHDOG_TYPE='none'\n")
+        write('/tmp/dnsmasq.d/domains.lst', '# present\n')
+        call('/usr/sbin/routewolf-route.sh', check=True)
+        call('ip', 'route', 'add', '203.0.113.12/32', 'dev', 'wg0', 'table', '99', check=True)
+        before = call('ip', 'route', 'show', 'table', '99', check=True).stdout
+        self.assertIn('default dev wg0', before)
+        self.assertIn('203.0.113.12', before)
+        call('sh', str(ROOT/'runtime/routewolf-healthcheck.sh'), check=True)
+        self.assertEqual(call('ip', 'route', 'show', 'table', '99', check=True).stdout, before)
+        self.assertIn('dev rw_wan', call('ip', 'route', 'get', '8.8.8.8', check=True).stdout)
+
+    def test_daily_check_keeps_resolver_after_failed_syntax_check(self):
+        write('/etc/routewolf/watchdog.conf', "WATCHDOG_TYPE='none'\n")
+        write('/mockbin/dnsmasq', '#!/bin/sh\nexit 1\n', True)
+        call('sh', str(ROOT/'runtime/routewolf-healthcheck.sh'), check=True)
+        self.assertNotIn('dnsmasq restart', self.actions())
 
     def test_healthy_tunnel_recovery_restores_only_policy_route(self):
         write('/tmp/routewolf-tunnel-unhealthy','wg0\n')

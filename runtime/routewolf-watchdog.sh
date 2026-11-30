@@ -169,8 +169,16 @@ status() {
     logread 2>/dev/null | grep "$LOG_TAG" | tail -n 40 || true
 }
 
+configured() {
+    case "$TYPE" in awg|wg|ovpn|singbox|outline) ;; *) return 1 ;; esac
+    [ -n "$DEV" ]
+}
+
 run_check() {
+    # Cron also runs for manual profiles which have no watchdog.
+    configured || return 0
     lock_or_exit
+    [ "${1:-}" != boot ] || sleep 30
     ensure_boot_enabled
     route_repair
 
@@ -198,16 +206,13 @@ run_check() {
 case "$1" in
     status) status ;;
     restart)
+        configured || exit 0
         lock_or_exit
         restart_selected 'manual request'
         status
     ;;
     boot)
-        lock_or_exit
-        ensure_boot_enabled
-        sleep 30
-        # Boot must not restart a healthy tunnel just because the timer fired.
-        run_check
+        run_check boot
     ;;
     check|test|"") run_check ;;
     *) echo "Usage: $0 [check|status|restart|boot]"; exit 1 ;;
