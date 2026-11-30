@@ -70,3 +70,41 @@ cat() {
         result = subprocess.run(['sh', str(SCRIPT), '192.168.31.999'],
                                 text=True, capture_output=True, timeout=5)
         self.assertEqual(result.returncode, 2, result.stderr)
+
+    def test_awg_probe_uses_and_removes_an_isolated_ipv4_route(self):
+        source = (ROOT / 'runtime/routewolf-watchdog.sh').read_text(encoding='utf-8')
+        functions = source.split('\ncase "$1" in\n', 1)[0]
+        fixture = r'''
+DEV=awgui0
+ip() {
+    printf '%s\n' "$*" >> ip.log
+    case "$*" in
+        '-4 rule show')
+            if [ "$scenario" = collision ]; then echo '96: from all lookup 196'; fi
+            ;;
+        '-4 rule add '*)
+            [ "$scenario" != unsupported ]
+            ;;
+    esac
+}
+curl() { [ "$scenario" = healthy ]; }
+ping() { return 1; }
+'''
+        route_add = '-4 route add default dev awgui0 table 196'
+        route_delete = '-4 route del default dev awgui0 table 196'
+        rule_add = '-4 rule add priority 96 oif awgui0 table 196'
+        rule_delete = '-4 rule del priority 96 oif awgui0 table 196'
+        scenarios = (
+            ('healthy', 0, [route_add, rule_add, rule_delete, route_delete]),
+            ('unreachable', 1, [route_add, rule_add, rule_delete, route_delete]),
+            ('unsupported', 2, [route_add, rule_add, route_delete]),
+            ('collision', 2, []),
+        )
+        for name, code, changes in scenarios:
+            with self.subTest(probe=name), tempfile.TemporaryDirectory() as directory:
+                result = subprocess.run(['sh', '-s'], input=functions + fixture +
+                                        f'\nscenario={name}\ncheck_awg_connectivity\n',
+                                        cwd=directory, text=True, capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, code, result.stderr)
+                operations = Path(directory, 'ip.log').read_text().splitlines()
+                self.assertEqual([op for op in operations if ' show' not in op], changes)

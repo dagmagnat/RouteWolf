@@ -562,6 +562,23 @@ class RoutingTests(unittest.TestCase):
         self.assertIn('dev rw_wan',call('ip','route','get','8.8.8.8').stdout)
         self.assertFalse(Path('/tmp/routewolf-tunnel-unhealthy').exists())
 
+    def test_awg_health_probe_uses_its_own_table_and_preserves_wan(self):
+        call('ip', '-4', 'addr', 'add', '198.51.100.4/32', 'dev', 'wg0', check=True)
+        write('/etc/routewolf/watchdog.conf', "WATCHDOG_TYPE='awg'\nWATCHDOG_DEVICE='wg0'\n")
+        write('/mockbin/curl', '''#!/bin/sh
+ip -4 route get 203.0.113.10 oif wg0 | grep -q 'dev wg0 table 196' || exit 1
+ip -4 route get 203.0.113.10 | grep -q 'dev rw_wan' || exit 1
+touch /tmp/rw-awg-probe-tested
+''', True)
+        try:
+            result = call('/usr/sbin/routewolf-watchdog.sh', 'check')
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertTrue(Path('/tmp/rw-awg-probe-tested').exists())
+            self.assertNotIn('96:', call('ip', '-4', 'rule', 'show').stdout)
+            self.assertIn('dev rw_wan', call('ip', '-4', 'route', 'get', '203.0.113.10').stdout)
+        finally:
+            Path('/tmp/rw-awg-probe-tested').unlink(missing_ok=True)
+
     def test_missing_interface_keeps_wan(self):
         call('ip','link','del','wg0')
         call('/usr/sbin/routewolf-route.sh',check=True)
