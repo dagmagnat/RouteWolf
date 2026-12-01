@@ -101,8 +101,8 @@ quiet_cmd() {
 opkg_update_with_mirrors
 '''
         for host, attempts, success in (
-            ('downloads.openwrt.org', 1, True),
-            ('archive.openwrt.org', 2, True),
+            ('downloads.openwrt.org', 2, True),
+            ('archive.openwrt.org', 1, True),
             ('mirror-03.infra.openwrt.org', 3, True),
             ('none', 3, False),
         ):
@@ -117,7 +117,7 @@ opkg_update_with_mirrors
                 self.assertEqual(result.returncode == 0, success, result.stderr)
                 self.assertEqual(len((root/'attempts').read_text().splitlines()), attempts)
                 expected = original
-                if success and attempts > 1:
+                if success and host != 'downloads.openwrt.org':
                     expected = original.replace('https://downloads.openwrt.org/releases/',
                                                 'https://'+host+'/releases/')
                     self.assertEqual((root/'distfeeds.conf.before-routewolf-mirror').read_text(), original)
@@ -150,6 +150,41 @@ case "$TEST_ACTION" in update) opkg_update_with_mirrors ;; install) opkg_package
                 self.assertEqual(completed.returncode == 0, result == '0', completed.stderr)
                 self.assertIn('raw.githubusercontent.com', (root/'attempts').read_text())
                 self.assertEqual((root/'distfeeds.conf').read_text(), original)
+
+    def test_generic_releases_select_archive_and_recover_without_error_output(self):
+        helper = function('opkg_update_with_mirrors').replace(
+            'feed=/etc/opkg/distfeeds.conf', 'feed="$TEST_ROOT/distfeeds.conf"').replace(
+            '/tmp/routewolf-pkg-update.log', '"$TEST_ROOT/update.log"')
+        fixture = r'''
+routewolf_prepare_snapshot() { :; }
+routewolf_finish_snapshot() { :; }
+msg() { printf '%s\n' "$1"; }
+quiet_cmd() {
+    url=$(awk '$2=="core" {print $3}' "$TEST_ROOT/distfeeds.conf")
+    printf '%s\n' "$url" >> "$TEST_ROOT/attempts"
+    if [ "$TEST_MODE" = fallback ] && [ "$(wc -l < "$TEST_ROOT/attempts")" -eq 1 ]; then
+        echo 'ERROR: failed initial source'; echo 'download failed' > "$1"; return 1
+    fi
+    echo 'Signature check passed.' > "$1"
+}
+opkg_update_with_mirrors
+'''
+        for release in ('23.05.0', '23.05.5', '23.05.6', '24.10.8', '26.12.1'):
+            for mode in ('ready', 'fallback'):
+                with self.subTest(release=release, mode=mode), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    suffix = '/releases/'+release+'/targets/ipq40xx/generic/packages'
+                    (root/'distfeeds.conf').write_text('src/gz core https://downloads.openwrt.org'+suffix+'\n')
+                    result = subprocess.run(['sh', '-s'], input=helper+'\n'+fixture,
+                        encoding='utf-8', capture_output=True, timeout=10,
+                        env=dict(os.environ, TEST_ROOT=root.as_posix(), TEST_MODE=mode))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    attempts = (root/'attempts').read_text().splitlines()
+                    first_host = 'archive.openwrt.org' if release.startswith('23.05.') else 'downloads.openwrt.org'
+                    self.assertEqual(attempts[0], 'https://'+first_host+suffix)
+                    self.assertEqual(len(attempts), 1 if mode == 'ready' else 2)
+                    self.assertNotIn('ERROR', result.stdout+result.stderr)
+                    self.assertTrue(all(url.endswith(suffix) for url in attempts))
 
     def test_luci_restarts_network_only_for_unloaded_protocol(self):
         dependencies = (Path(__file__).resolve().parents[1] /

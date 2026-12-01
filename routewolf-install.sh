@@ -2275,16 +2275,11 @@ routewolf_finish_snapshot() {
 
 opkg_update_with_mirrors() {
     (
-        trap routewolf_finish_snapshot EXIT
-        trap 'exit 1' HUP INT TERM
-        routewolf_prepare_snapshot || exit 1
-        quiet_cmd /tmp/routewolf-pkg-update.log opkg update && exit 0
         feed=/etc/opkg/distfeeds.conf
-        [ -f "$feed" ] || exit 1
+        [ -f "$feed" ] || { quiet_cmd /tmp/routewolf-pkg-update.log opkg update; exit $?; }
         work=$(mktemp -d /tmp/routewolf-opkg-mirror.XXXXXX) || exit 1
         success=0
         cp -p "$feed" "$work/original" || { rmdir "$work"; exit 1; }
-        cp /tmp/routewolf-pkg-update.log "$work/primary.log" 2>/dev/null || : > "$work/primary.log"
         cleanup_mirror() {
             [ "$success" = 1 ] || cp -p "$work/original" "$feed"
             rm -rf "$work"
@@ -2292,33 +2287,52 @@ opkg_update_with_mirrors() {
         }
         trap cleanup_mirror EXIT
         trap 'exit 1' HUP INT TERM
-        for mirror in archive.openwrt.org mirror-03.infra.openwrt.org; do
-            # Keep the exact release, CPU target and kernel ABI. Custom feeds
-            # and snapshot feeds retain their original URLs.
-            awk -v host="$mirror" '
-                $1=="src/gz" && $3 ~ /^https:\/\/(downloads.openwrt.org|archive.openwrt.org|mirror-03.infra.openwrt.org)\/releases\/[0-9]+\.[0-9]+\.[0-9]+\// {
-                    sub(/^https:\/\/[^\/]+\//, "https://"host"/", $3)
-                }
-                $1=="src/gz" && $3 ~ /^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\// {
-                    sub(/^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\//, "https://"host"/releases/23.05.6/", $3)
-                }
-                {print}
-            ' "$work/original" > "$work/candidate" || exit 1
-            cmp -s "$work/original" "$work/candidate" && continue
-            cp "$work/candidate" "$feed" || exit 1
-            msg "Retrying OpenWrt package indexes through $mirror..." \
-                "Повторная загрузка индексов OpenWrt через $mirror..."
-            if quiet_cmd /tmp/routewolf-pkg-update.log opkg update; then
-                backup="$feed.before-routewolf-mirror"
-                [ -f "$backup" ] || cp -p "$work/original" "$backup" || exit 1
+        routewolf_prepare_snapshot || exit 1
+        # The archived 23.05 series must work on any board, not only the
+        # three devices covered by our bounded component snapshot.
+        awk '
+            $1=="src/gz" && $3 ~ /^https:\/\/downloads\.openwrt\.org\/releases\/23\.05\.[0-9]+\// {
+                sub(/^https:\/\/downloads\.openwrt\.org\//, "https://archive.openwrt.org/", $3)
+            }
+            {print}
+        ' "$feed" > "$work/preferred" || exit 1
+        cp "$work/preferred" "$feed" || exit 1
+        : > "$work/attempts.log"
+        for mirror in preferred downloads.openwrt.org archive.openwrt.org mirror-03.infra.openwrt.org; do
+            if [ "$mirror" != preferred ]; then
+                # Keep the exact release, architecture and kernel ABI.
+                # Custom feeds and snapshot feeds retain their original URLs.
+                awk -v host="$mirror" '
+                    $1=="src/gz" && $3 ~ /^https:\/\/(downloads\.openwrt\.org|archive\.openwrt\.org|mirror-03\.infra\.openwrt\.org)\/releases\/[0-9]+\.[0-9]+\.[0-9]+\// {
+                        sub(/^https:\/\/[^\/]+\//, "https://"host"/", $3)
+                    }
+                    $1=="src/gz" && $3 ~ /^https:\/\/raw\.githubusercontent\.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\// {
+                        sub(/^https:\/\/raw\.githubusercontent\.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\//, "https://"host"/releases/23.05.6/", $3)
+                    }
+                    {print}
+                ' "$work/original" > "$work/candidate" || exit 1
+                cmp -s "$work/preferred" "$work/candidate" && continue
+                cp "$work/candidate" "$feed" || exit 1
+                msg "Checking another OpenWrt package source..." "Проверяю другой источник пакетов OpenWrt..."
+            fi
+            # An unavailable source is recoverable while another mirror works.
+            # Keep details in the log; show errors only after all sources fail.
+            if quiet_cmd /tmp/routewolf-pkg-update.log opkg update >/dev/null 2>&1; then
+                if ! cmp -s "$work/original" "$feed"; then
+                    backup="$feed.before-routewolf-mirror"
+                    [ -f "$backup" ] || cp -p "$work/original" "$backup" || exit 1
+                fi
                 success=1
-                msg "OpenWrt package mirror selected: $mirror" \
-                    "Выбрано зеркало пакетов OpenWrt: $mirror"
                 exit 0
             fi
+            cat /tmp/routewolf-pkg-update.log >> "$work/attempts.log" 2>/dev/null || :
         done
-        # Preserve the primary attempt for the existing partial-index check.
-        cp "$work/primary.log" /tmp/routewolf-pkg-update.log
+        cp "$work/attempts.log" /tmp/routewolf-pkg-update.log
+        if ! grep -Fq 'Signature check passed.' /tmp/routewolf-pkg-update.log; then
+            msg "No configured OpenWrt package source is available. See /tmp/routewolf-pkg-update.log." \
+                "Ни один источник пакетов OpenWrt не доступен. Журнал: /tmp/routewolf-pkg-update.log."
+            tail -n 20 /tmp/routewolf-pkg-update.log
+        fi
         exit 1
     )
 }
