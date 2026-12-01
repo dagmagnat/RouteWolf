@@ -15,7 +15,7 @@ def function(name):
     return SOURCE[start:SOURCE.index('\n}\n',start)+3]+'\n'
 
 HELPERS='\n'.join(function(n) for n in [
-    'awg_release_generation','awg_supported_profiles',
+    'awg_release_generation','awg_supported_profiles','awg_can_install_profile',
     'cfg_get_section_value','cfg_get_endpoint_host','cfg_get_endpoint_port',
     'awg_generation_rank','awg_generation_supports','awg_installed_generation',
     'awg_choose_profile_mode','awg_boolean_value','awg_detect_profile_generation',
@@ -57,6 +57,19 @@ uci() {
 '''
 
 class AwgProfileTests(unittest.TestCase):
+    def test_profile_guard_allows_compatible_stack_and_blocks_unavailable_upgrade(self):
+        for required, installed, release, expected in (
+            ('3.1', '2.0', '23.05.6', False),
+            ('3.1', '', '23.05.6', False),
+            ('3.1', '3.1', '23.05.6', True),
+            ('3.1', '2.0', '25.12.4', True),
+            ('1.5', '2.0', '23.05.6', True),
+            ('3.1', '', 'custom-build', True),
+        ):
+            with self.subTest(required=required,installed=installed,release=release):
+                result=self.shell('awg_can_install_profile "'+required+'" "'+installed+'" "'+release+'"')
+                self.assertEqual(result.returncode==0,expected,result.stderr)
+
     def test_catalog_versions_and_supported_profile_lists(self):
         for release, version, profiles in (
             ('23.05.6', '2.0', '1.0, 1.5, 2.0'),

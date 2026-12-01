@@ -329,8 +329,32 @@ preflight() (
     if [ "$role" = backup ]; then
         missing="$missing $(missing_backup_tools "$protocol")"
     fi
+    required= installed= available= release= available_profiles= blocked=0
+    if [ "$protocol" = amneziawg ] &&
+        [ -z "$(uci -q get "routewolf_ui.$profile.existing_ref" || :)" ]; then
+        set -- --luci-profile
+        . /usr/libexec/routewolf-ui/installer-functions.sh
+        candidate=$(mktemp /tmp/routewolf-preflight.XXXXXX) || return 1
+        trap 'rm -f "$candidate"' EXIT
+        uci -q get "routewolf_ui.$profile.config" > "$candidate"
+        AWG_PROFILE_MODE=auto
+        if parse_awg_config_file "$candidate" >/dev/null 2>&1 &&
+            awg_resolve_profile_version >/dev/null 2>&1; then
+            required=$AWG_PROFILE_VERSION
+            installed=$(awg_installed_generation 2>/dev/null || :)
+            release=$(ubus call system board | jsonfilter -e '@.release.version')
+            available=$(awg_release_generation "$release" || :)
+            available_profiles=$(awg_supported_profiles "$available" || :)
+            awg_can_install_profile "$required" "$installed" "$release" || blocked=1
+        fi
+    fi
     json_init
     json_add_string protocol "$protocol"
+    json_add_boolean awg_blocked "$blocked"
+    json_add_string awg_required "$required"
+    json_add_string awg_available "$available"
+    json_add_string awg_available_profiles "$available_profiles"
+    json_add_string openwrt_release "$release"
     restart_required=0
     if [ -z "$missing" ] && ! network_protocol_loaded "$protocol"; then restart_required=1; fi
     json_add_boolean restart_required "$restart_required"

@@ -51,6 +51,7 @@ const jobErrors = {
     'invalid-profile': _('Проверьте адрес, ключи и режим запуска сохранённого профиля.'),
     'package-install': _('Не удалось установить компоненты. Проверьте DNS, доступ к репозиторию OpenWrt и свободное место.'),
     'awg-version': _('Версия AmneziaWG на роутере не поддерживает параметры этого конфига. После обновления модуля может потребоваться перезагрузка роутера.'),
+    'awg-profile-too-new': _('Для этой OpenWrt в подключённых источниках нет нужной версии AWG. Выберите конфиг версии, указанной в подсказке поддержки AmneziaWG.'),
     'source-download': _('Не удалось загрузить подписку или её компоненты. Проверьте ссылку и доступ в интернет.'),
     'config-invalid': _('Профиль не прошёл проверку формата или содержит неподдерживаемые параметры.'),
     'subscription-format': _('Подписка загружена. В ней не удалось найти совместимые серверы или прочитать её правила. Проверьте формат подписки и выбранную маршрутизацию.'),
@@ -1323,6 +1324,16 @@ async function confirmActivation(profile, action, backup = false, quick = false)
     try {
         const role = backup ? 'backup' : 'primary';
         const check = await preflight(profile, role);
+        if (check.awg_blocked) {
+            ui.showModal(_('Несовместимая версия AmneziaWG'), [
+                E('p', {}, [_('Вставленный конфиг требует AWG %s.').format(check.awg_required)]),
+                E('p', {}, [_('Для OpenWrt %s текущий каталог предлагает AWG %s. Поддерживаемые конфиги %s.').format(
+                    check.openwrt_release, check.awg_available, check.awg_available_profiles)]),
+                E('p', {}, [_('Создайте совместимый конфиг в панели VPN и вставьте его в профиль.')]),
+                E('div', { class: 'right' }, [button(_('Закрыть'), () => ui.hideModal())])
+            ]);
+            return false;
+        }
         const missing = check.missing || [];
         if (quick && !missing.length && !check.restart_required)
             return await action('activate', profile, true);

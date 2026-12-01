@@ -1616,6 +1616,13 @@ awg_supported_profiles() {
     esac
 }
 
+awg_can_install_profile() {
+    local catalog
+    awg_generation_supports "$2" "$1" && return 0
+    catalog=$(awg_release_generation "$3") || return 0
+    awg_generation_supports "$catalog" "$1"
+}
+
 print_awg_compatibility() {
     local release installed available versions
     release=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'$/\1/p" /etc/openwrt_release)
@@ -5905,6 +5912,11 @@ install_awg_packages() {
             return 0
         fi
         AWG_UPGRADE_PACKAGES=1
+    fi
+    if ! awg_can_install_profile "${AWG_PROFILE_VERSION:-1.0}" "${AWG_VERSION:-}" "$(awg_openwrt_version)"; then
+        msgc "$C_RED" "The configured package sources have no build for this profile version." \
+            "В подключённых источниках нет сборки для этой версии конфига. Используйте версию из подсказки совместимости."
+        return 1
     fi
     msgc "$C_BLUE" "Installing AmneziaWG packages..." "Установка пакетов AmneziaWG..."
 

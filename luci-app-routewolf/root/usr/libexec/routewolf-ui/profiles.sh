@@ -262,6 +262,11 @@ native_profile() (
             awg_resolve_profile_version
             capability=$(awg_installed_generation || :)
             if ! awg_generation_supports "$capability" "$AWG_PROFILE_VERSION"; then
+                release=$(ubus call system board | jsonfilter -e '@.release.version')
+                if ! awg_can_install_profile "$AWG_PROFILE_VERSION" "$capability" "$release"; then
+                    reason awg-profile-too-new
+                    fail 'This OpenWrt release has no compatible build in the configured AWG package sources.'
+                fi
                 prepare_package_index "$protocol"
                 phase packages
                 reason package-install
