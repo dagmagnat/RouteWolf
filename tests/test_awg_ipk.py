@@ -46,6 +46,9 @@ awg_openwrt_version() { echo "$TEST_VERSION"; }
 awg_openwrt_target() { if [ "$INVALID_TARGET" = 1 ]; then echo 'ramips/../x'; else echo "$TEST_TARGET"; fi; }
 pkg_is_installed() { case " $INSTALLED " in *" $1 "*) return 0 ;; esac; return 1; }
 awg_verify_install() { return 0; }
+routewolf_snapshot_root() { return 1; }
+pkg_update() { opkg update; }
+pkg_install() { opkg install "$@"; }
 opkg() {
     if [ "$1" = print-architecture ]; then
         printf 'arch all 1\narch noarch 1\narch %s 10\n' "$TEST_ARCH"; return 0

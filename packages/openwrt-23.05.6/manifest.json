@@ -1,0 +1,2693 @@
+{
+  "release": "23.05.6",
+  "profiles": {
+    "ramips/mt76x8": {
+      "architecture": "mipsel_24kc",
+      "kernel": "5.15.189-1-eafa93300083631197429f2213697d5b",
+      "devices": {
+        "xiaomi_mi-router-4c": [
+          "xiaomi,mi-router-4c"
+        ]
+      },
+      "packages": [
+        "bzip2",
+        "ca-bundle",
+        "ca-certificates",
+        "ca-certs",
+        "cgi-io",
+        "curl",
+        "dnscrypt-proxy2",
+        "dnsmasq-full",
+        "getdns",
+        "ip-full",
+        "ip-tiny",
+        "jansson4",
+        "jsonfilter",
+        "kmod-crypto-crc32c",
+        "kmod-crypto-hash",
+        "kmod-crypto-kpp",
+        "kmod-crypto-lib-chacha20",
+        "kmod-crypto-lib-chacha20poly1305",
+        "kmod-crypto-lib-curve25519",
+        "kmod-crypto-lib-poly1305",
+        "kmod-inet-diag",
+        "kmod-lib-crc32c",
+        "kmod-nf-conntrack",
+        "kmod-nf-conntrack-netlink",
+        "kmod-nf-conntrack6",
+        "kmod-nf-flow",
+        "kmod-nf-log",
+        "kmod-nf-log6",
+        "kmod-nf-nat",
+        "kmod-nf-reject",
+        "kmod-nf-reject6",
+        "kmod-nfnetlink",
+        "kmod-nft-core",
+        "kmod-nft-fib",
+        "kmod-nft-nat",
+        "kmod-nft-offload",
+        "kmod-tun",
+        "kmod-udptunnel4",
+        "kmod-udptunnel6",
+        "kmod-wireguard",
+        "libatomic1",
+        "libblobmsg-json20230523",
+        "libbpf1",
+        "libbz2-1.0",
+        "libcurl4",
+        "libelf1",
+        "libgcc1",
+        "libgmp10",
+        "libiwinfo",
+        "libiwinfo-data",
+        "libiwinfo20230701",
+        "libjson-c5",
+        "libjson-script20230523",
+        "liblua5.1.5",
+        "liblucihttp-lua",
+        "liblucihttp-ucode",
+        "liblucihttp0",
+        "liblzma",
+        "liblzo2",
+        "libmbedtls12",
+        "libmnl0",
+        "libnetfilter-conntrack3",
+        "libnettle8",
+        "libnfnetlink0",
+        "libnftnl11",
+        "libnghttp2-14",
+        "libnl-tiny1",
+        "libopenssl-conf",
+        "libopenssl3",
+        "libpcre2",
+        "libubox20230523",
+        "libubus-lua",
+        "libubus20230605",
+        "libuci20130104",
+        "libuclient20201210",
+        "libucode20230711",
+        "libyaml",
+        "lua",
+        "luci",
+        "luci-app-firewall",
+        "luci-app-openvpn",
+        "luci-app-opkg",
+        "luci-base",
+        "luci-compat",
+        "luci-i18n-base-ru",
+        "luci-i18n-firewall-ru",
+        "luci-lib-base",
+        "luci-lib-ip",
+        "luci-lib-jsonc",
+        "luci-lib-nixio",
+        "luci-lib-uqr",
+        "luci-light",
+        "luci-lua-runtime",
+        "luci-mod-admin-full",
+        "luci-mod-network",
+        "luci-mod-status",
+        "luci-mod-system",
+        "luci-proto-ipv6",
+        "luci-proto-ppp",
+        "luci-proto-wireguard",
+        "luci-theme-bootstrap",
+        "nftables",
+        "nftables-json",
+        "openssl-util",
+        "openvpn-easy-rsa",
+        "openvpn-openssl",
+        "opkg",
+        "resolveip",
+        "rpcd",
+        "rpcd-mod-file",
+        "rpcd-mod-iwinfo",
+        "rpcd-mod-luci",
+        "rpcd-mod-rrdns",
+        "rpcd-mod-ucode",
+        "sing-box",
+        "stubby",
+        "tar",
+        "uci-firewall",
+        "uclient-fetch",
+        "ucode",
+        "ucode-mod-fs",
+        "ucode-mod-html",
+        "ucode-mod-lua",
+        "ucode-mod-math",
+        "ucode-mod-ubus",
+        "ucode-mod-uci",
+        "uhttpd",
+        "uhttpd-mod-ubus",
+        "unzip",
+        "wget-ssl",
+        "wireguard-tools",
+        "xray-core",
+        "xz",
+        "xz-utils",
+        "zlib"
+      ],
+      "feeds": [
+        "targets/ramips/mt76x8/packages",
+        "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b",
+        "packages/mipsel_24kc/base",
+        "packages/mipsel_24kc/luci",
+        "packages/mipsel_24kc/packages",
+        "packages/mipsel_24kc/routing",
+        "packages/mipsel_24kc/telephony"
+      ]
+    },
+    "ramips/mt7620": {
+      "architecture": "mipsel_24kc",
+      "kernel": "5.15.189-1-e9fedb550049b909ee908c1cb2396775",
+      "devices": {
+        "xiaomi_miwifi-mini": [
+          "xiaomi,miwifi-mini",
+          "miwifi-mini"
+        ]
+      },
+      "packages": [
+        "bzip2",
+        "ca-bundle",
+        "ca-certificates",
+        "ca-certs",
+        "cgi-io",
+        "curl",
+        "dnscrypt-proxy2",
+        "dnsmasq-full",
+        "getdns",
+        "ip-full",
+        "ip-tiny",
+        "jansson4",
+        "jsonfilter",
+        "kmod-crypto-crc32c",
+        "kmod-crypto-hash",
+        "kmod-crypto-kpp",
+        "kmod-crypto-lib-chacha20",
+        "kmod-crypto-lib-chacha20poly1305",
+        "kmod-crypto-lib-curve25519",
+        "kmod-crypto-lib-poly1305",
+        "kmod-inet-diag",
+        "kmod-lib-crc32c",
+        "kmod-nf-conntrack",
+        "kmod-nf-conntrack-netlink",
+        "kmod-nf-conntrack6",
+        "kmod-nf-flow",
+        "kmod-nf-log",
+        "kmod-nf-log6",
+        "kmod-nf-nat",
+        "kmod-nf-reject",
+        "kmod-nf-reject6",
+        "kmod-nfnetlink",
+        "kmod-nft-core",
+        "kmod-nft-fib",
+        "kmod-nft-nat",
+        "kmod-nft-offload",
+        "kmod-tun",
+        "kmod-udptunnel4",
+        "kmod-udptunnel6",
+        "kmod-wireguard",
+        "libatomic1",
+        "libblobmsg-json20230523",
+        "libbpf1",
+        "libbz2-1.0",
+        "libcurl4",
+        "libelf1",
+        "libgcc1",
+        "libgmp10",
+        "libiwinfo",
+        "libiwinfo-data",
+        "libiwinfo20230701",
+        "libjson-c5",
+        "libjson-script20230523",
+        "liblua5.1.5",
+        "liblucihttp-lua",
+        "liblucihttp-ucode",
+        "liblucihttp0",
+        "liblzma",
+        "liblzo2",
+        "libmbedtls12",
+        "libmnl0",
+        "libnetfilter-conntrack3",
+        "libnettle8",
+        "libnfnetlink0",
+        "libnftnl11",
+        "libnghttp2-14",
+        "libnl-tiny1",
+        "libopenssl-conf",
+        "libopenssl3",
+        "libpcre2",
+        "libubox20230523",
+        "libubus-lua",
+        "libubus20230605",
+        "libuci20130104",
+        "libuclient20201210",
+        "libucode20230711",
+        "libyaml",
+        "lua",
+        "luci",
+        "luci-app-firewall",
+        "luci-app-openvpn",
+        "luci-app-opkg",
+        "luci-base",
+        "luci-compat",
+        "luci-i18n-base-ru",
+        "luci-i18n-firewall-ru",
+        "luci-lib-base",
+        "luci-lib-ip",
+        "luci-lib-jsonc",
+        "luci-lib-nixio",
+        "luci-lib-uqr",
+        "luci-light",
+        "luci-lua-runtime",
+        "luci-mod-admin-full",
+        "luci-mod-network",
+        "luci-mod-status",
+        "luci-mod-system",
+        "luci-proto-ipv6",
+        "luci-proto-ppp",
+        "luci-proto-wireguard",
+        "luci-theme-bootstrap",
+        "nftables",
+        "nftables-json",
+        "openssl-util",
+        "openvpn-easy-rsa",
+        "openvpn-openssl",
+        "opkg",
+        "resolveip",
+        "rpcd",
+        "rpcd-mod-file",
+        "rpcd-mod-iwinfo",
+        "rpcd-mod-luci",
+        "rpcd-mod-rrdns",
+        "rpcd-mod-ucode",
+        "sing-box",
+        "stubby",
+        "tar",
+        "uci-firewall",
+        "uclient-fetch",
+        "ucode",
+        "ucode-mod-fs",
+        "ucode-mod-html",
+        "ucode-mod-lua",
+        "ucode-mod-math",
+        "ucode-mod-ubus",
+        "ucode-mod-uci",
+        "uhttpd",
+        "uhttpd-mod-ubus",
+        "unzip",
+        "wget-ssl",
+        "wireguard-tools",
+        "xray-core",
+        "xz",
+        "xz-utils",
+        "zlib"
+      ],
+      "feeds": [
+        "targets/ramips/mt7620/packages",
+        "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775",
+        "packages/mipsel_24kc/base",
+        "packages/mipsel_24kc/luci",
+        "packages/mipsel_24kc/packages",
+        "packages/mipsel_24kc/routing",
+        "packages/mipsel_24kc/telephony"
+      ]
+    },
+    "ath79/generic": {
+      "architecture": "mips_24kc",
+      "kernel": "5.15.189-1-08472e4058c44b683bc720c4c463d58c",
+      "devices": {
+        "xiaomi_aiot-ac2350": [
+          "xiaomi,aiot-ac2350"
+        ]
+      },
+      "packages": [
+        "bzip2",
+        "ca-bundle",
+        "ca-certificates",
+        "ca-certs",
+        "cgi-io",
+        "curl",
+        "dnscrypt-proxy2",
+        "dnsmasq-full",
+        "getdns",
+        "ip-full",
+        "ip-tiny",
+        "jansson4",
+        "jsonfilter",
+        "kmod-crypto-crc32c",
+        "kmod-crypto-hash",
+        "kmod-crypto-kpp",
+        "kmod-crypto-lib-chacha20",
+        "kmod-crypto-lib-chacha20poly1305",
+        "kmod-crypto-lib-curve25519",
+        "kmod-crypto-lib-poly1305",
+        "kmod-inet-diag",
+        "kmod-lib-crc32c",
+        "kmod-nf-conntrack",
+        "kmod-nf-conntrack-netlink",
+        "kmod-nf-conntrack6",
+        "kmod-nf-flow",
+        "kmod-nf-log",
+        "kmod-nf-log6",
+        "kmod-nf-nat",
+        "kmod-nf-reject",
+        "kmod-nf-reject6",
+        "kmod-nfnetlink",
+        "kmod-nft-core",
+        "kmod-nft-fib",
+        "kmod-nft-nat",
+        "kmod-nft-offload",
+        "kmod-tun",
+        "kmod-udptunnel4",
+        "kmod-udptunnel6",
+        "kmod-wireguard",
+        "libatomic1",
+        "libblobmsg-json20230523",
+        "libbpf1",
+        "libbz2-1.0",
+        "libcurl4",
+        "libelf1",
+        "libgcc1",
+        "libgmp10",
+        "libiwinfo",
+        "libiwinfo-data",
+        "libiwinfo20230701",
+        "libjson-c5",
+        "libjson-script20230523",
+        "liblua5.1.5",
+        "liblucihttp-lua",
+        "liblucihttp-ucode",
+        "liblucihttp0",
+        "liblzma",
+        "liblzo2",
+        "libmbedtls12",
+        "libmnl0",
+        "libnetfilter-conntrack3",
+        "libnettle8",
+        "libnfnetlink0",
+        "libnftnl11",
+        "libnghttp2-14",
+        "libnl-tiny1",
+        "libopenssl-conf",
+        "libopenssl3",
+        "libpcre2",
+        "libubox20230523",
+        "libubus-lua",
+        "libubus20230605",
+        "libuci20130104",
+        "libuclient20201210",
+        "libucode20230711",
+        "libyaml",
+        "lua",
+        "luci",
+        "luci-app-firewall",
+        "luci-app-openvpn",
+        "luci-app-opkg",
+        "luci-base",
+        "luci-compat",
+        "luci-i18n-base-ru",
+        "luci-i18n-firewall-ru",
+        "luci-lib-base",
+        "luci-lib-ip",
+        "luci-lib-jsonc",
+        "luci-lib-nixio",
+        "luci-lib-uqr",
+        "luci-light",
+        "luci-lua-runtime",
+        "luci-mod-admin-full",
+        "luci-mod-network",
+        "luci-mod-status",
+        "luci-mod-system",
+        "luci-proto-ipv6",
+        "luci-proto-ppp",
+        "luci-proto-wireguard",
+        "luci-theme-bootstrap",
+        "nftables",
+        "nftables-json",
+        "openssl-util",
+        "openvpn-easy-rsa",
+        "openvpn-openssl",
+        "opkg",
+        "resolveip",
+        "rpcd",
+        "rpcd-mod-file",
+        "rpcd-mod-iwinfo",
+        "rpcd-mod-luci",
+        "rpcd-mod-rrdns",
+        "rpcd-mod-ucode",
+        "sing-box",
+        "stubby",
+        "tar",
+        "uci-firewall",
+        "uclient-fetch",
+        "ucode",
+        "ucode-mod-fs",
+        "ucode-mod-html",
+        "ucode-mod-lua",
+        "ucode-mod-math",
+        "ucode-mod-ubus",
+        "ucode-mod-uci",
+        "uhttpd",
+        "uhttpd-mod-ubus",
+        "unzip",
+        "wget-ssl",
+        "wireguard-tools",
+        "xray-core",
+        "xz",
+        "xz-utils",
+        "zlib"
+      ],
+      "feeds": [
+        "targets/ath79/generic/packages",
+        "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c",
+        "packages/mips_24kc/base",
+        "packages/mips_24kc/luci",
+        "packages/mips_24kc/packages",
+        "packages/mips_24kc/routing",
+        "packages/mips_24kc/telephony"
+      ]
+    }
+  },
+  "packages": [
+    {
+      "path": "packages/mips_24kc/base/bzip2_1.0.8-1_mips_24kc.ipk",
+      "sha256": "ae8fb098919d2147a0c200e84713018e4f44b965d5a7d979d3451b4aa771aa99",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/bzip2_1.0.8-1_mips_24kc.ipk",
+      "package": "bzip2",
+      "version": "1.0.8-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/ca-bundle_20241223-1_all.ipk",
+      "sha256": "9cfd98caa9192855bae5ba271abd11b1e75f902d77ffc7c434d38a78d3a77beb",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ca-bundle_20241223-1_all.ipk",
+      "package": "ca-bundle",
+      "version": "20241223-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/ca-certificates_20241223-1_all.ipk",
+      "sha256": "4e6dd9291d28c0334fe3ed4b23526f4cdf264277413b1045badf623f085b4042",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ca-certificates_20241223-1_all.ipk",
+      "package": "ca-certificates",
+      "version": "20241223-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/dnsmasq-full_2.90-2_mips_24kc.ipk",
+      "sha256": "500918d915ee842f9b5667e3ff9d438225ffdd2538075743e7adb6dbfb555b33",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/dnsmasq-full_2.90-2_mips_24kc.ipk",
+      "package": "dnsmasq-full",
+      "version": "2.90-2"
+    },
+    {
+      "path": "packages/mips_24kc/base/firewall4_2023-09-01-598d9fbb-1_mips_24kc.ipk",
+      "sha256": "e0ba5364304d0619f12cbe94cf0289f3853d24ee7d7c2de5885bdede2badda45",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/firewall4_2023-09-01-598d9fbb-1_mips_24kc.ipk",
+      "package": "firewall4",
+      "version": "2023-09-01-598d9fbb-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/ip-full_6.3.0-1_mips_24kc.ipk",
+      "sha256": "e64fee4d22cbd82aa20f4d0fcf1ba4bb4ed96649f2006f933f1f56e03857c4d7",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ip-full_6.3.0-1_mips_24kc.ipk",
+      "package": "ip-full",
+      "version": "6.3.0-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/ip-tiny_6.3.0-1_mips_24kc.ipk",
+      "sha256": "b21d47ed695af52bb73394adaee9e8c9376d3661aacd8cc75e2cb00ebadb3e4a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ip-tiny_6.3.0-1_mips_24kc.ipk",
+      "package": "ip-tiny",
+      "version": "6.3.0-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/jansson4_2.14-3_mips_24kc.ipk",
+      "sha256": "82eb6b0d033119ac228e942d5baa166b7a8ce60437ee12b43af659cfd1c0932c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/jansson4_2.14-3_mips_24kc.ipk",
+      "package": "jansson4",
+      "version": "2.14-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/jsonfilter_2025-04-18-8a86fb78-1_mips_24kc.ipk",
+      "sha256": "b1b5a5f72b44d3b3d71d17b7b49683b513c42c3ae7146ec947d38cd777e2914d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/jsonfilter_2025-04-18-8a86fb78-1_mips_24kc.ipk",
+      "package": "jsonfilter",
+      "version": "2025-04-18-8a86fb78-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libblobmsg-json20230523_2023-05-23-75a3b870-1_mips_24kc.ipk",
+      "sha256": "f5f3f9d42e5a5ce1dd13b53f8d996631c0bb6c931fe2832b0075f7d9f71870ab",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libblobmsg-json20230523_2023-05-23-75a3b870-1_mips_24kc.ipk",
+      "package": "libblobmsg-json20230523",
+      "version": "2023-05-23-75a3b870-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libbpf1_1.2.2-1_mips_24kc.ipk",
+      "sha256": "6df09560e89f6298a09a7d67b1c5ace746635f747d385175a6b7360c70af71b2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libbpf1_1.2.2-1_mips_24kc.ipk",
+      "package": "libbpf1",
+      "version": "1.2.2-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libbz2-1.0_1.0.8-1_mips_24kc.ipk",
+      "sha256": "b5039f592af2cd1f004e9f50f22f64c3699c920e26bfb7aa81a335b13c0d09ca",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libbz2-1.0_1.0.8-1_mips_24kc.ipk",
+      "package": "libbz2-1.0",
+      "version": "1.0.8-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libelf1_0.189-1_mips_24kc.ipk",
+      "sha256": "d13ab4824eebf01b59cb8c88006536e9487adde23f3dd42d0c34e13d201ea892",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libelf1_0.189-1_mips_24kc.ipk",
+      "package": "libelf1",
+      "version": "0.189-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libgmp10_6.2.1-1_mips_24kc.ipk",
+      "sha256": "58a6c6c2b8cb0c038b366fa1111ca0bac937d1eff0b7bffd364da2d1e4487893",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libgmp10_6.2.1-1_mips_24kc.ipk",
+      "package": "libgmp10",
+      "version": "6.2.1-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libiwinfo-data_2023-07-01-ca79f641-1_mips_24kc.ipk",
+      "sha256": "daa6450594f1d41a993f8d24caf7332209ec2f56250acd276060e5d8ffffd941",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libiwinfo-data_2023-07-01-ca79f641-1_mips_24kc.ipk",
+      "package": "libiwinfo-data",
+      "version": "2023-07-01-ca79f641-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libiwinfo20230701_2023-07-01-ca79f641-1_mips_24kc.ipk",
+      "sha256": "c8e3edd5250eae24c0960230d410594e58ca7b4d1edf7089599c3aa904ffc6cc",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libiwinfo20230701_2023-07-01-ca79f641-1_mips_24kc.ipk",
+      "package": "libiwinfo20230701",
+      "version": "2023-07-01-ca79f641-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libjson-c5_0.16-3_mips_24kc.ipk",
+      "sha256": "c144a6a606eccf91083285859a5a6bff609623c33982125f86fb3b73a75f8e76",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libjson-c5_0.16-3_mips_24kc.ipk",
+      "package": "libjson-c5",
+      "version": "0.16-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/libjson-script20230523_2023-05-23-75a3b870-1_mips_24kc.ipk",
+      "sha256": "652002866b1151b3613552b84cc39323ec2ccfa9010c7fece2148e3c1dd3027d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libjson-script20230523_2023-05-23-75a3b870-1_mips_24kc.ipk",
+      "package": "libjson-script20230523",
+      "version": "2023-05-23-75a3b870-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/liblua5.1.5_5.1.5-11_mips_24kc.ipk",
+      "sha256": "fe2f58edb54a5db0f21222df4decec0d692175cd255e3704224d52ed6050fb8b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/liblua5.1.5_5.1.5-11_mips_24kc.ipk",
+      "package": "liblua5.1.5",
+      "version": "5.1.5-11"
+    },
+    {
+      "path": "packages/mips_24kc/base/libmbedtls12_2.28.10-1_mips_24kc.ipk",
+      "sha256": "ccd7857859264777121e9211361b742d184fad6aa00363267e56bc9c720b6618",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libmbedtls12_2.28.10-1_mips_24kc.ipk",
+      "package": "libmbedtls12",
+      "version": "2.28.10-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libmnl0_1.0.5-1_mips_24kc.ipk",
+      "sha256": "5b2a32771a1658452e141d338ebe2f7306ffdc69f1e1088fdc81e8e65cfb66e5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libmnl0_1.0.5-1_mips_24kc.ipk",
+      "package": "libmnl0",
+      "version": "1.0.5-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libnetfilter-conntrack3_1.0.9-2_mips_24kc.ipk",
+      "sha256": "7b43cef0e4ba05f19b4c4af4d782b49bd4df0aa169f35480f8556513583fea9b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libnetfilter-conntrack3_1.0.9-2_mips_24kc.ipk",
+      "package": "libnetfilter-conntrack3",
+      "version": "1.0.9-2"
+    },
+    {
+      "path": "packages/mips_24kc/base/libnettle8_3.9.1-1_mips_24kc.ipk",
+      "sha256": "364b6237c0a7e998e70aa8daf464c9a4809515adb73d938792b891e55d9e3b1f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libnettle8_3.9.1-1_mips_24kc.ipk",
+      "package": "libnettle8",
+      "version": "3.9.1-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libnfnetlink0_1.0.2-1_mips_24kc.ipk",
+      "sha256": "d7bf0bda4b3d3cfbd6ca364425a3b3fe52417e25928cccd05ff44dc264b9c313",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libnfnetlink0_1.0.2-1_mips_24kc.ipk",
+      "package": "libnfnetlink0",
+      "version": "1.0.2-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libnftnl11_1.2.6-1_mips_24kc.ipk",
+      "sha256": "07f4800bcbdf27058b3beb25c959cae5f077ea74532418228b88c86e27b22f21",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libnftnl11_1.2.6-1_mips_24kc.ipk",
+      "package": "libnftnl11",
+      "version": "1.2.6-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libnl-tiny1_2023-07-27-bc92a280-1_mips_24kc.ipk",
+      "sha256": "79d47fde7644342dd8653fa267caa6f44e5cd4f6870a8205630bead8de386a0c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libnl-tiny1_2023-07-27-bc92a280-1_mips_24kc.ipk",
+      "package": "libnl-tiny1",
+      "version": "2023-07-27-bc92a280-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libopenssl-conf_3.0.16-1_mips_24kc.ipk",
+      "sha256": "022ea437aa231b4e9a0a5ba6621a0ea902452962b8374576ac35a04d940b7d0d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libopenssl-conf_3.0.16-1_mips_24kc.ipk",
+      "package": "libopenssl-conf",
+      "version": "3.0.16-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libopenssl3_3.0.16-1_mips_24kc.ipk",
+      "sha256": "75ad66f18420f55fb879fd63be1b95667f227296d1bdda5ecfaa356d822e3e08",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libopenssl3_3.0.16-1_mips_24kc.ipk",
+      "package": "libopenssl3",
+      "version": "3.0.16-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libpcre2_10.42-1_mips_24kc.ipk",
+      "sha256": "f7b77a5e8075335b95ceb9d6840e54d1f5f26eacea581a48b7e8c0c79a5c313a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libpcre2_10.42-1_mips_24kc.ipk",
+      "package": "libpcre2",
+      "version": "10.42-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libubox20230523_2023-05-23-75a3b870-1_mips_24kc.ipk",
+      "sha256": "95d68b8a69055b2221acc8c04b498d582a10830bae6e3fa02338364448c5e144",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libubox20230523_2023-05-23-75a3b870-1_mips_24kc.ipk",
+      "package": "libubox20230523",
+      "version": "2023-05-23-75a3b870-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libubus-lua_2023-06-05-f787c97b-1_mips_24kc.ipk",
+      "sha256": "ba4b67763e4d7da67421fd8aafe89b7de89112a957160063509bddc864861c31",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libubus-lua_2023-06-05-f787c97b-1_mips_24kc.ipk",
+      "package": "libubus-lua",
+      "version": "2023-06-05-f787c97b-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libubus20230605_2023-06-05-f787c97b-1_mips_24kc.ipk",
+      "sha256": "a9c7d6c49dfb0e11b2e269b82755ee5a4674703c273a8b3e336d4c4e039194ba",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libubus20230605_2023-06-05-f787c97b-1_mips_24kc.ipk",
+      "package": "libubus20230605",
+      "version": "2023-06-05-f787c97b-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libuci20130104_2023-08-10-5781664d-1_mips_24kc.ipk",
+      "sha256": "2b684800675622d813fc5dc69f4b886fc7855522310ffd339a6f80eb67112227",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libuci20130104_2023-08-10-5781664d-1_mips_24kc.ipk",
+      "package": "libuci20130104",
+      "version": "2023-08-10-5781664d-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libuclient20201210_2023-04-13-007d9454-1_mips_24kc.ipk",
+      "sha256": "05d60d111b744563184958e86305380d50c2c5a8eb348e48dd21bab0bd716d91",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libuclient20201210_2023-04-13-007d9454-1_mips_24kc.ipk",
+      "package": "libuclient20201210",
+      "version": "2023-04-13-007d9454-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/libucode20230711_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "sha256": "2f9c4a6c4248254608ed56448308d7350382fb366577b8dfd00a259e785766af",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/libucode20230711_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "package": "libucode20230711",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/lua_5.1.5-11_mips_24kc.ipk",
+      "sha256": "94167bc4cedc239886a80700cb89b9d9c651c83189e454bbc0e2d06e3b526acd",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/lua_5.1.5-11_mips_24kc.ipk",
+      "package": "lua",
+      "version": "5.1.5-11"
+    },
+    {
+      "path": "packages/mips_24kc/base/nftables-json_1.0.8-1_mips_24kc.ipk",
+      "sha256": "1be277d0d02f8aa6c63fdbc294e18cb42ae9539fa9f74c7947f6d8b6aa9033aa",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/nftables-json_1.0.8-1_mips_24kc.ipk",
+      "package": "nftables-json",
+      "version": "1.0.8-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/openssl-util_3.0.16-1_mips_24kc.ipk",
+      "sha256": "e5955923929c9697a3b4f08f0d83ce6ae09a96c9e713c6e576b5c0d004d830ef",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/openssl-util_3.0.16-1_mips_24kc.ipk",
+      "package": "openssl-util",
+      "version": "3.0.16-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/opkg_2022-02-24-d038e5b6-2_mips_24kc.ipk",
+      "sha256": "bcc8f968d831e6300579623bc56227e9ee8106510af0b8988ca0b50012c2e8cd",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/opkg_2022-02-24-d038e5b6-2_mips_24kc.ipk",
+      "package": "opkg",
+      "version": "2022-02-24-d038e5b6-2"
+    },
+    {
+      "path": "packages/mips_24kc/base/resolveip_2_mips_24kc.ipk",
+      "sha256": "95d718859d853b0945e20b98f3f8f8e8fe355c670992247774c32e4487ffb4ce",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/resolveip_2_mips_24kc.ipk",
+      "package": "resolveip",
+      "version": "2"
+    },
+    {
+      "path": "packages/mips_24kc/base/rpcd-mod-file_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "sha256": "216b9a2bf10299c455373f461b17e598cec42c1a2abdd1ee6e916ca4bc93f583",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/rpcd-mod-file_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "package": "rpcd-mod-file",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/rpcd-mod-iwinfo_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "sha256": "d0940e14ddd7c6052b410a6e8b5a82393a894ea1cf6928800fdb126cecf6230f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/rpcd-mod-iwinfo_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "package": "rpcd-mod-iwinfo",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/rpcd-mod-ucode_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "sha256": "a3d359a4419592866a5e8167f5459afc5bab6af3a17fb6f5f6b585abf2d814ff",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/rpcd-mod-ucode_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "package": "rpcd-mod-ucode",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/rpcd_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "sha256": "6b8ed62e598428dafe3dac9bf43aec921d1629d9a1e121a8986baf9c5ae5d74f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/rpcd_2023-07-01-c07ab2f9-1_mips_24kc.ipk",
+      "package": "rpcd",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/uclient-fetch_2023-04-13-007d9454-1_mips_24kc.ipk",
+      "sha256": "bc99a8e4ff9d00d18cf84cdd4b8104205bea99bd7ffc9a4b7b4cd708f4eb8411",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/uclient-fetch_2023-04-13-007d9454-1_mips_24kc.ipk",
+      "package": "uclient-fetch",
+      "version": "2023-04-13-007d9454-1"
+    },
+    {
+      "path": "packages/mips_24kc/base/ucode-mod-fs_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "sha256": "b31d515c57c53ade1709546b3557368605aaa9b67bc70b473ca33b2b49b4eb26",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ucode-mod-fs_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "package": "ucode-mod-fs",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/ucode-mod-math_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "sha256": "c1723bfd3504195d187a9ed3165b89507b17a8a0ee5c03e52d31e4aa7fedc691",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ucode-mod-math_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "package": "ucode-mod-math",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/ucode-mod-ubus_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "sha256": "1b05fda61a33d087912c4db1454ecb6a6764a6cb74b0feea9c6c2ee6e8b281f0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ucode-mod-ubus_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "package": "ucode-mod-ubus",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/ucode-mod-uci_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "sha256": "3b95a2a18068cdac19204a142c857c4a4706ca50e558709ac10e68b7b127cb47",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ucode-mod-uci_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "package": "ucode-mod-uci",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/ucode_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "sha256": "917c4bbfbb84fcd1b57209205be121d312c4ea507afcb114b2c8302ac8184c0f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/ucode_2024-07-11-1a8a0bcf-3_mips_24kc.ipk",
+      "package": "ucode",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mips_24kc/base/uhttpd-mod-ubus_2023-06-25-34a8a74d-2_mips_24kc.ipk",
+      "sha256": "e3e8259ac592e39aef02891bbdf38806e36cbeddea645f7a4886d839771624a6",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/uhttpd-mod-ubus_2023-06-25-34a8a74d-2_mips_24kc.ipk",
+      "package": "uhttpd-mod-ubus",
+      "version": "2023-06-25-34a8a74d-2"
+    },
+    {
+      "path": "packages/mips_24kc/base/uhttpd_2023-06-25-34a8a74d-2_mips_24kc.ipk",
+      "sha256": "1a26993753d8d6f955ccdf4957b7a4d68cab793c522431c7cdfce11aea47fe38",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/uhttpd_2023-06-25-34a8a74d-2_mips_24kc.ipk",
+      "package": "uhttpd",
+      "version": "2023-06-25-34a8a74d-2"
+    },
+    {
+      "path": "packages/mips_24kc/base/wireguard-tools_1.0.20210914-2_mips_24kc.ipk",
+      "sha256": "124bfdc7a3cac4f2f6abbe11f1bc398c5623f5ef27252d2c3be02a75e79e1ff2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/wireguard-tools_1.0.20210914-2_mips_24kc.ipk",
+      "package": "wireguard-tools",
+      "version": "1.0.20210914-2"
+    },
+    {
+      "path": "packages/mips_24kc/base/zlib_1.2.13-1_mips_24kc.ipk",
+      "sha256": "ae4b1d7e3fcce6a86219e8297c935c7c2b93e05fc629c4907018a59ed9dbf876",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/base/zlib_1.2.13-1_mips_24kc.ipk",
+      "package": "zlib",
+      "version": "1.2.13-1"
+    },
+    {
+      "path": "packages/mips_24kc/luci/liblucihttp-lua_2023-03-15-9b5b683f-1_mips_24kc.ipk",
+      "sha256": "6e454e9616b2c1297104c49e0e1cf8e57b2af4a3447646cfc70801bf284a817f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/liblucihttp-lua_2023-03-15-9b5b683f-1_mips_24kc.ipk",
+      "package": "liblucihttp-lua",
+      "version": "2023-03-15-9b5b683f-1"
+    },
+    {
+      "path": "packages/mips_24kc/luci/liblucihttp-ucode_2023-03-15-9b5b683f-1_mips_24kc.ipk",
+      "sha256": "32caa4176f7fce29ab047c13e7a56b663135ec425515650d143ffce8cf789235",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/liblucihttp-ucode_2023-03-15-9b5b683f-1_mips_24kc.ipk",
+      "package": "liblucihttp-ucode",
+      "version": "2023-03-15-9b5b683f-1"
+    },
+    {
+      "path": "packages/mips_24kc/luci/liblucihttp0_2023-03-15-9b5b683f-1_mips_24kc.ipk",
+      "sha256": "e08cb4c8ceb2dbebed63fff5b3b05c4a0b0e13d3be6f74a1754235e041e930ce",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/liblucihttp0_2023-03-15-9b5b683f-1_mips_24kc.ipk",
+      "package": "liblucihttp0",
+      "version": "2023-03-15-9b5b683f-1"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-app-firewall_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "02609f4fc75f4ea89b2ea68c31cf253f6608e40b94102940605f803ddf2b08d8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-app-firewall_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-app-firewall",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-app-openvpn_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "3865a6c4a1a4177ee6d8dbe8e1f200ab5699081368fe31dd2c4745dd43266c98",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-app-openvpn_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-app-openvpn",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-app-opkg_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "8c79a9b1c14664aab0ee0acfe0f89d5a83f82efcf1bb9feaec30a853d4139287",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-app-opkg_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-app-opkg",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-base_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "sha256": "b3f4e799581ad7286f1cc41f95818498a19f1c8b4cf6f631ad4e0f057b3ce503",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-base_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "package": "luci-base",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-compat_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "01e1c904aaade7aba666cc4d1c7f0e46e1985a408c3a66f35810a4d717c5f772",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-compat_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-compat",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-i18n-base-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "da755ff118732d86ba2b5d69f178e9b46ebe69ad9b3f7e27f62a6fa32aafce2f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-i18n-base-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-i18n-base-ru",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-i18n-firewall-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "c6f972702894e9c610580210fd3091a174f97354557bfaab11e3ccba0da9ad94",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-i18n-firewall-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-i18n-firewall-ru",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-lib-base_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "004a93a9f16748b625e8cae5ac1c46766f0cb592803f3d7a8cfbfb2bf7564eda",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-lib-base_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-lib-base",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-lib-ip_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "sha256": "3ad93c54240f5884a4acf4075d1b69df89b10fcdf8d286745d0425014446e8a2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-lib-ip_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "package": "luci-lib-ip",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-lib-jsonc_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "sha256": "7737ff958835233fa0dac93b12eb7ebe718285d30201194e938b5a53d9522687",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-lib-jsonc_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "package": "luci-lib-jsonc",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-lib-nixio_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "sha256": "19dbb16a1971de6dd4772754052e518b8028f78be59274fd3224eeccc3fe68ce",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-lib-nixio_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "package": "luci-lib-nixio",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-lib-uqr_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "f854021786327eded0f6b9a39bbc4b50cb9f15ebcf849f118933c0856f4a054e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-lib-uqr_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-lib-uqr",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-light_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "fa0ed3e5c152a3dc6177906aa69d0d6262cd36ec3f859512c88dad75ab0bd7d4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-light_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-light",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-lua-runtime_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "sha256": "12d02ac8e1b23fb7e2f89c97a51b77a1482c7ca67e407f0e29d6fd8dcc29d451",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-lua-runtime_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "package": "luci-lua-runtime",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-mod-admin-full_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "44dbe7ba779354b92c57d8a130f9263a9acf33d1732b6fea82bf930ee00529e9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-mod-admin-full_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-mod-admin-full",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-mod-network_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "c15b53aa2394e5aee2aa7cb73e98af1731f7396f3e35639e20a5d82be1b510d0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-mod-network_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-mod-network",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-mod-status_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "sha256": "1689e36e25b82acd300047b3e67aaaa4d31ebe614f60cea1633e4f1c7db521bd",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-mod-status_git-25.222.75657-7ce34fe_mips_24kc.ipk",
+      "package": "luci-mod-status",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-mod-system_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "866a3c9eea63b3ad0b39c467f62110953addf904efbdcbdc7ec2e3987061e50d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-mod-system_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-mod-system",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-proto-ipv6_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "21e183543d3ff031d41add9c6288e53bf0698e731abad0e2fb180d13e7f9c644",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-proto-ipv6_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-proto-ipv6",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-proto-ppp_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "ca96b8597c5c6d784e49fe19ca7fe503b6717ecef3f64ef11d6aea74148fb12f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-proto-ppp_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-proto-ppp",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-proto-wireguard_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "e217cfe27b72f43a9faa47885ae04c02874986779dc8556a5f1f350e6e7bdac5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-proto-wireguard_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-proto-wireguard",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci-theme-bootstrap_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "c08f94ac865bd2ff4307a9765c32219d532eb3307ee464756e2a71e5c27875d8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci-theme-bootstrap_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-theme-bootstrap",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/luci_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "a530553e5edb8889e31d7d41874f0bd7ce99be87a6da914d78b4de38917332a3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/luci_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mips_24kc/luci/rpcd-mod-luci_20240305-1_mips_24kc.ipk",
+      "sha256": "2e8f388b46e19ee0d6f2440ecec790c2b9cbf9c561498711c2858682355c1e13",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/rpcd-mod-luci_20240305-1_mips_24kc.ipk",
+      "package": "rpcd-mod-luci",
+      "version": "20240305-1"
+    },
+    {
+      "path": "packages/mips_24kc/luci/rpcd-mod-rrdns_20170710_mips_24kc.ipk",
+      "sha256": "7c092f41049174f845da5bae55c7b6bc9c97e78f647967c5a9020eabb336f8a9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/rpcd-mod-rrdns_20170710_mips_24kc.ipk",
+      "package": "rpcd-mod-rrdns",
+      "version": "20170710"
+    },
+    {
+      "path": "packages/mips_24kc/luci/ucode-mod-html_1_mips_24kc.ipk",
+      "sha256": "cd2434f30d77c54a8084772e371dabe498aa398326711a394bc20792a3d6833a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/ucode-mod-html_1_mips_24kc.ipk",
+      "package": "ucode-mod-html",
+      "version": "1"
+    },
+    {
+      "path": "packages/mips_24kc/luci/ucode-mod-lua_1_mips_24kc.ipk",
+      "sha256": "b3c95786988337fb4c5aea643e6888498143567572b6c600ac926a2e0395a41b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/luci/ucode-mod-lua_1_mips_24kc.ipk",
+      "package": "ucode-mod-lua",
+      "version": "1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/cgi-io_2022-08-10-901b0f04-21_mips_24kc.ipk",
+      "sha256": "29ac3ea604ac36769df292ea6c650b24efe3eeddfddb703e88ac9afd1ba592e0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/cgi-io_2022-08-10-901b0f04-21_mips_24kc.ipk",
+      "package": "cgi-io",
+      "version": "2022-08-10-901b0f04-21"
+    },
+    {
+      "path": "packages/mips_24kc/packages/curl_8.7.1-r1_mips_24kc.ipk",
+      "sha256": "55521a312fee608aabb1a131ddac54da3f4d5177edf2288737c21b6fb92e4fc6",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/curl_8.7.1-r1_mips_24kc.ipk",
+      "package": "curl",
+      "version": "8.7.1-r1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/dnscrypt-proxy2_2.1.5-1_mips_24kc.ipk",
+      "sha256": "b35690f098f8858eee3db56af381df6b7eb1ce947463b20cbd62bb27c0f56393",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/dnscrypt-proxy2_2.1.5-1_mips_24kc.ipk",
+      "package": "dnscrypt-proxy2",
+      "version": "2.1.5-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/getdns_1.7.3-2_mips_24kc.ipk",
+      "sha256": "a131f8cff31db90faeacef8da4ebd531861ebab9deb723f6daeea2c1309dd7cd",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/getdns_1.7.3-2_mips_24kc.ipk",
+      "package": "getdns",
+      "version": "1.7.3-2"
+    },
+    {
+      "path": "packages/mips_24kc/packages/libcurl4_8.7.1-r1_mips_24kc.ipk",
+      "sha256": "ce588b62f344c87be9af0ecd4b96b5aa8be03679cb8eaf94b917b204b9170ce6",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/libcurl4_8.7.1-r1_mips_24kc.ipk",
+      "package": "libcurl4",
+      "version": "8.7.1-r1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/liblzma_5.4.6-1_mips_24kc.ipk",
+      "sha256": "12dafc03ebff6bb27ed8030e839c0a8647673a3e3580fefa1301c8f70064556b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/liblzma_5.4.6-1_mips_24kc.ipk",
+      "package": "liblzma",
+      "version": "5.4.6-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/liblzo2_2.10-4_mips_24kc.ipk",
+      "sha256": "73352be84ffb3d21a3620c39421226374f0ed12eba521e0cb8cb577294ff206d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/liblzo2_2.10-4_mips_24kc.ipk",
+      "package": "liblzo2",
+      "version": "2.10-4"
+    },
+    {
+      "path": "packages/mips_24kc/packages/libnghttp2-14_1.57.0-1_mips_24kc.ipk",
+      "sha256": "0c2f6924fe36e1fb54c5abd6fdcad731dc9e89b6c959ad37ada5f4365504b749",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/libnghttp2-14_1.57.0-1_mips_24kc.ipk",
+      "package": "libnghttp2-14",
+      "version": "1.57.0-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/libyaml_0.2.5-1_mips_24kc.ipk",
+      "sha256": "6000e1d425ba8547b35e833d159ff1f774551536d0a78285057b22c4fdc39165",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/libyaml_0.2.5-1_mips_24kc.ipk",
+      "package": "libyaml",
+      "version": "0.2.5-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/openvpn-easy-rsa_3.0.8-4_all.ipk",
+      "sha256": "1a4c75974abb5d7f8d9ec543f31175e5748dd6756494876d51d5c95d908756f5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/openvpn-easy-rsa_3.0.8-4_all.ipk",
+      "package": "openvpn-easy-rsa",
+      "version": "3.0.8-4"
+    },
+    {
+      "path": "packages/mips_24kc/packages/openvpn-openssl_2.5.8-5_mips_24kc.ipk",
+      "sha256": "db1bdd244438d3b32b4f351710e25cd46e141f6940162ed1c56d2b812324b06a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/openvpn-openssl_2.5.8-5_mips_24kc.ipk",
+      "package": "openvpn-openssl",
+      "version": "2.5.8-5"
+    },
+    {
+      "path": "packages/mips_24kc/packages/sing-box_1.11.15-1_mips_24kc.ipk",
+      "sha256": "ab1dbeedce8285fd95bb644090a2213177d90c0c86900e627ed1f6d3d544e60f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/sing-box_1.11.15-1_mips_24kc.ipk",
+      "package": "sing-box",
+      "version": "1.11.15-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/stubby_0.4.3-1_mips_24kc.ipk",
+      "sha256": "12dfbf4b6bd90daccbf6caaec2d62b254fe30e034929cb23a41e02c119dd05d8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/stubby_0.4.3-1_mips_24kc.ipk",
+      "package": "stubby",
+      "version": "0.4.3-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/tar_1.34-2_mips_24kc.ipk",
+      "sha256": "604b7a1fb329e9dd60bb80ee9c591f76fc5a149fd32898eb68e18f45a12b5715",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/tar_1.34-2_mips_24kc.ipk",
+      "package": "tar",
+      "version": "1.34-2"
+    },
+    {
+      "path": "packages/mips_24kc/packages/unzip_6.0-8_mips_24kc.ipk",
+      "sha256": "364d51dcc4117ef92fb58b12bed52d57f8c2bcb129ce273ef8d221e2fe7a5b38",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/unzip_6.0-8_mips_24kc.ipk",
+      "package": "unzip",
+      "version": "6.0-8"
+    },
+    {
+      "path": "packages/mips_24kc/packages/wget-ssl_1.21.4-1_mips_24kc.ipk",
+      "sha256": "e4fdd0bebbd21321dcc73d8e043f885f7c8bc370437bbd413ebe9528ad6f0b2c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/wget-ssl_1.21.4-1_mips_24kc.ipk",
+      "package": "wget-ssl",
+      "version": "1.21.4-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/xray-core_24.12.31-1_mips_24kc.ipk",
+      "sha256": "d873fb3ea775480c9f022492ff31fd8d34d1c0a2f78b6f403c7c14baec1a688a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/xray-core_24.12.31-1_mips_24kc.ipk",
+      "package": "xray-core",
+      "version": "24.12.31-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/xz-utils_5.4.6-1_mips_24kc.ipk",
+      "sha256": "7997f8ae5cd668faea085c436dea2db444b4d2d0269d8535e063165c99a84035",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/xz-utils_5.4.6-1_mips_24kc.ipk",
+      "package": "xz-utils",
+      "version": "5.4.6-1"
+    },
+    {
+      "path": "packages/mips_24kc/packages/xz_5.4.6-1_mips_24kc.ipk",
+      "sha256": "db9ddae41c829395d6f583b8093e30dba99c7fb3c092cfc9df642ec696de0b81",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mips_24kc/packages/xz_5.4.6-1_mips_24kc.ipk",
+      "package": "xz",
+      "version": "5.4.6-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/bzip2_1.0.8-1_mipsel_24kc.ipk",
+      "sha256": "4664094b079d048699ee9bee355f14360f83f8a4c2459d6b0fec2379cbac6b2d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/bzip2_1.0.8-1_mipsel_24kc.ipk",
+      "package": "bzip2",
+      "version": "1.0.8-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ca-bundle_20241223-1_all.ipk",
+      "sha256": "9cfd98caa9192855bae5ba271abd11b1e75f902d77ffc7c434d38a78d3a77beb",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ca-bundle_20241223-1_all.ipk",
+      "package": "ca-bundle",
+      "version": "20241223-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ca-certificates_20241223-1_all.ipk",
+      "sha256": "4e6dd9291d28c0334fe3ed4b23526f4cdf264277413b1045badf623f085b4042",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ca-certificates_20241223-1_all.ipk",
+      "package": "ca-certificates",
+      "version": "20241223-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/dnsmasq-full_2.90-2_mipsel_24kc.ipk",
+      "sha256": "7e45b03ff367e45f092d5d382b0d73bf17f85834fb20e48fb7dd7f3cae2d6baa",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/dnsmasq-full_2.90-2_mipsel_24kc.ipk",
+      "package": "dnsmasq-full",
+      "version": "2.90-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/firewall4_2023-09-01-598d9fbb-1_mipsel_24kc.ipk",
+      "sha256": "4f3e166f6d52496e50ee1b05e02fd3affe087962b3279cec5fc42dcb86e9bdf3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/firewall4_2023-09-01-598d9fbb-1_mipsel_24kc.ipk",
+      "package": "firewall4",
+      "version": "2023-09-01-598d9fbb-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ip-full_6.3.0-1_mipsel_24kc.ipk",
+      "sha256": "b237637836c1c428ebbfe40633eebe701b4429cfc874177c988b8a1a6c810e33",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ip-full_6.3.0-1_mipsel_24kc.ipk",
+      "package": "ip-full",
+      "version": "6.3.0-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ip-tiny_6.3.0-1_mipsel_24kc.ipk",
+      "sha256": "d265b60d07e5851d91e5ef5485c84a38d110ba4357c2403f683de881ace51c50",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ip-tiny_6.3.0-1_mipsel_24kc.ipk",
+      "package": "ip-tiny",
+      "version": "6.3.0-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/jansson4_2.14-3_mipsel_24kc.ipk",
+      "sha256": "6d278eb635d4a0a75f5360aea6c24b80b0ad21c956b6b70177ffed81eb5de5ca",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/jansson4_2.14-3_mipsel_24kc.ipk",
+      "package": "jansson4",
+      "version": "2.14-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/jsonfilter_2025-04-18-8a86fb78-1_mipsel_24kc.ipk",
+      "sha256": "9df92f1e5dc3e4e0ed89130f9b1bd6f5093297982683768273bf73f3a8ffd328",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/jsonfilter_2025-04-18-8a86fb78-1_mipsel_24kc.ipk",
+      "package": "jsonfilter",
+      "version": "2025-04-18-8a86fb78-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libblobmsg-json20230523_2023-05-23-75a3b870-1_mipsel_24kc.ipk",
+      "sha256": "599d4d802b508fd8f4f9ef727039bf0c145de144d06238ff08995c5ac5f0a90a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libblobmsg-json20230523_2023-05-23-75a3b870-1_mipsel_24kc.ipk",
+      "package": "libblobmsg-json20230523",
+      "version": "2023-05-23-75a3b870-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libbpf1_1.2.2-1_mipsel_24kc.ipk",
+      "sha256": "64329f90cd7d9875c9ffff5edf1f40dc61384a0eb87da0b60f408cd8208c6941",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libbpf1_1.2.2-1_mipsel_24kc.ipk",
+      "package": "libbpf1",
+      "version": "1.2.2-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libbz2-1.0_1.0.8-1_mipsel_24kc.ipk",
+      "sha256": "3155e7ec72477022dd88eb815794b5bd55447e17db36b8f9e0ebe0bceb812509",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libbz2-1.0_1.0.8-1_mipsel_24kc.ipk",
+      "package": "libbz2-1.0",
+      "version": "1.0.8-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libelf1_0.189-1_mipsel_24kc.ipk",
+      "sha256": "40693232784d694eb74b0849ceb895e23d2ed52f4431722884c542bc6483c192",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libelf1_0.189-1_mipsel_24kc.ipk",
+      "package": "libelf1",
+      "version": "0.189-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libgmp10_6.2.1-1_mipsel_24kc.ipk",
+      "sha256": "e66dbd62575fbc0909c16dcc90d7fdfbdad28154595640da96ffd7fde2c7f82f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libgmp10_6.2.1-1_mipsel_24kc.ipk",
+      "package": "libgmp10",
+      "version": "6.2.1-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libiwinfo-data_2023-07-01-ca79f641-1_mipsel_24kc.ipk",
+      "sha256": "7dfddde8153005232c88b8f37a05dff450f4940a0711f029748e5d16dc069c04",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libiwinfo-data_2023-07-01-ca79f641-1_mipsel_24kc.ipk",
+      "package": "libiwinfo-data",
+      "version": "2023-07-01-ca79f641-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libiwinfo20230701_2023-07-01-ca79f641-1_mipsel_24kc.ipk",
+      "sha256": "8f88ef8ee52aab859d6a1a53caceaa3bcf95e65572aa46a801fc2c3c79abd98c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libiwinfo20230701_2023-07-01-ca79f641-1_mipsel_24kc.ipk",
+      "package": "libiwinfo20230701",
+      "version": "2023-07-01-ca79f641-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libjson-c5_0.16-3_mipsel_24kc.ipk",
+      "sha256": "521fd7bf49ab395b90387cc46b9b439ed5221bff2f3661e92f65766cbbbe8256",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libjson-c5_0.16-3_mipsel_24kc.ipk",
+      "package": "libjson-c5",
+      "version": "0.16-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libjson-script20230523_2023-05-23-75a3b870-1_mipsel_24kc.ipk",
+      "sha256": "a8a03a74d5f01e8acc34da7eb41eb32c16b7b8413b15f9a6f94619ad5b386426",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libjson-script20230523_2023-05-23-75a3b870-1_mipsel_24kc.ipk",
+      "package": "libjson-script20230523",
+      "version": "2023-05-23-75a3b870-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/liblua5.1.5_5.1.5-11_mipsel_24kc.ipk",
+      "sha256": "4bb8ab6bdc9750f5cdd2da8e4de4b9fc64cbc57f3d4b0b913730d235cd20deb7",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/liblua5.1.5_5.1.5-11_mipsel_24kc.ipk",
+      "package": "liblua5.1.5",
+      "version": "5.1.5-11"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libmbedtls12_2.28.10-1_mipsel_24kc.ipk",
+      "sha256": "c9c31b2bbd1e3e31319481703d98b1bdc3728e6b96d0af775b4dfecfde61e19e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libmbedtls12_2.28.10-1_mipsel_24kc.ipk",
+      "package": "libmbedtls12",
+      "version": "2.28.10-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libmnl0_1.0.5-1_mipsel_24kc.ipk",
+      "sha256": "e1a913bc71a222c92cf17c334742f0c186a1f9239d3bb87554076a78d0926155",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libmnl0_1.0.5-1_mipsel_24kc.ipk",
+      "package": "libmnl0",
+      "version": "1.0.5-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libnetfilter-conntrack3_1.0.9-2_mipsel_24kc.ipk",
+      "sha256": "02cc6bf9f3887a3308b8e3f257a78e2d17d83f29c53abfb282b5dfd16baae7c4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libnetfilter-conntrack3_1.0.9-2_mipsel_24kc.ipk",
+      "package": "libnetfilter-conntrack3",
+      "version": "1.0.9-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libnettle8_3.9.1-1_mipsel_24kc.ipk",
+      "sha256": "173bae51419c721115d8db5b8f1838d663e093ce2ff0e494915968e994345925",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libnettle8_3.9.1-1_mipsel_24kc.ipk",
+      "package": "libnettle8",
+      "version": "3.9.1-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libnfnetlink0_1.0.2-1_mipsel_24kc.ipk",
+      "sha256": "b6a1c178a429d04128a051804233d8c66a084d6ad17025248452d31c46f63a9b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libnfnetlink0_1.0.2-1_mipsel_24kc.ipk",
+      "package": "libnfnetlink0",
+      "version": "1.0.2-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libnftnl11_1.2.6-1_mipsel_24kc.ipk",
+      "sha256": "5d8b22ffd90388e5ccafd182c2378abfa0967b151601a58ba4612f0cde54149b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libnftnl11_1.2.6-1_mipsel_24kc.ipk",
+      "package": "libnftnl11",
+      "version": "1.2.6-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libnl-tiny1_2023-07-27-bc92a280-1_mipsel_24kc.ipk",
+      "sha256": "17b7d06dd336ff5493ffce59288899eddd886dc448285c3d9898818797cc5683",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libnl-tiny1_2023-07-27-bc92a280-1_mipsel_24kc.ipk",
+      "package": "libnl-tiny1",
+      "version": "2023-07-27-bc92a280-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libopenssl-conf_3.0.16-1_mipsel_24kc.ipk",
+      "sha256": "00b12d84f29d2a3ef3cfd3f0576dcaec5e205147b15bbcf30a9eff1392f43fb0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libopenssl-conf_3.0.16-1_mipsel_24kc.ipk",
+      "package": "libopenssl-conf",
+      "version": "3.0.16-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libopenssl3_3.0.16-1_mipsel_24kc.ipk",
+      "sha256": "017949f9068803139936547fedcfebd98febc8dd224c75eb86788e7dc546db35",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libopenssl3_3.0.16-1_mipsel_24kc.ipk",
+      "package": "libopenssl3",
+      "version": "3.0.16-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libpcre2_10.42-1_mipsel_24kc.ipk",
+      "sha256": "ee11fd066f0f954c28895de064b979357554abb9be26ae4567c4edb44e42b97c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libpcre2_10.42-1_mipsel_24kc.ipk",
+      "package": "libpcre2",
+      "version": "10.42-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libubox20230523_2023-05-23-75a3b870-1_mipsel_24kc.ipk",
+      "sha256": "dbde24e9f4387e1c1758dd4e2baae56b0b78245b57800a4bb45be74e95bd78a4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libubox20230523_2023-05-23-75a3b870-1_mipsel_24kc.ipk",
+      "package": "libubox20230523",
+      "version": "2023-05-23-75a3b870-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libubus-lua_2023-06-05-f787c97b-1_mipsel_24kc.ipk",
+      "sha256": "edaaba2a7dfb26884455ce6cfc578afcb0015e7333dd07d8d4a57867178d6ba4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libubus-lua_2023-06-05-f787c97b-1_mipsel_24kc.ipk",
+      "package": "libubus-lua",
+      "version": "2023-06-05-f787c97b-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libubus20230605_2023-06-05-f787c97b-1_mipsel_24kc.ipk",
+      "sha256": "e84e556f1eea64492e649b2b375cf570a791c5dc6c1119763edc07c93de626bb",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libubus20230605_2023-06-05-f787c97b-1_mipsel_24kc.ipk",
+      "package": "libubus20230605",
+      "version": "2023-06-05-f787c97b-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libuci20130104_2023-08-10-5781664d-1_mipsel_24kc.ipk",
+      "sha256": "e43e213aab20907b8268dc8258cf6d40a6328486ccb968c08265278f98fe53d7",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libuci20130104_2023-08-10-5781664d-1_mipsel_24kc.ipk",
+      "package": "libuci20130104",
+      "version": "2023-08-10-5781664d-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libuclient20201210_2023-04-13-007d9454-1_mipsel_24kc.ipk",
+      "sha256": "47178cf4d764a72fd5162522bbe5130ecba74b3a1e0c0a4ae0b7d658fa7e9806",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libuclient20201210_2023-04-13-007d9454-1_mipsel_24kc.ipk",
+      "package": "libuclient20201210",
+      "version": "2023-04-13-007d9454-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/libucode20230711_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "sha256": "6f214ddd451d98934b40ca2d2ce93cc14e8ee1ff8d274189d0fa733ef418c7e9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/libucode20230711_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "package": "libucode20230711",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/lua_5.1.5-11_mipsel_24kc.ipk",
+      "sha256": "c54b637230f6e978fd99fced71aa12a69342def45f7566cb019607420cb3395d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/lua_5.1.5-11_mipsel_24kc.ipk",
+      "package": "lua",
+      "version": "5.1.5-11"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/nftables-json_1.0.8-1_mipsel_24kc.ipk",
+      "sha256": "f84fdb03052ee00618a6b6628e2b4f76664231b986c88b16b9bf6d7903e0a4a0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/nftables-json_1.0.8-1_mipsel_24kc.ipk",
+      "package": "nftables-json",
+      "version": "1.0.8-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/openssl-util_3.0.16-1_mipsel_24kc.ipk",
+      "sha256": "5eb15fe38a2ab43fc0cdf6342e586b51b8d28ba477738c6d12d5c038eb3ab495",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/openssl-util_3.0.16-1_mipsel_24kc.ipk",
+      "package": "openssl-util",
+      "version": "3.0.16-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/opkg_2022-02-24-d038e5b6-2_mipsel_24kc.ipk",
+      "sha256": "c8c3ccc1aa531bbd299c8ee734a1fb6145192d685029814760e9299284408248",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/opkg_2022-02-24-d038e5b6-2_mipsel_24kc.ipk",
+      "package": "opkg",
+      "version": "2022-02-24-d038e5b6-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/resolveip_2_mipsel_24kc.ipk",
+      "sha256": "483d1bf4fbb6d7f5f45afbce2d946ee6036eeb1dd35c34eafb07e21472f1656b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/resolveip_2_mipsel_24kc.ipk",
+      "package": "resolveip",
+      "version": "2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/rpcd-mod-file_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "sha256": "6198d65950c4675d8bd82f87ef3f430eb8904b567bed87683f39231a4d7eb74e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/rpcd-mod-file_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "package": "rpcd-mod-file",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/rpcd-mod-iwinfo_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "sha256": "5d234410b1eab702165ed42223076aeac6ab89bbdf4a60f6097e68ebe969ee5b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/rpcd-mod-iwinfo_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "package": "rpcd-mod-iwinfo",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/rpcd-mod-ucode_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "sha256": "9e73ff769dffcf84430a4b6780e42bd532a4493691bb4477ed93ff2a139df0f2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/rpcd-mod-ucode_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "package": "rpcd-mod-ucode",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/rpcd_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "sha256": "6dfbe45585ba342bb2eadf9e8bb4b10697400c0f0af373138b2357db149173da",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/rpcd_2023-07-01-c07ab2f9-1_mipsel_24kc.ipk",
+      "package": "rpcd",
+      "version": "2023-07-01-c07ab2f9-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/uclient-fetch_2023-04-13-007d9454-1_mipsel_24kc.ipk",
+      "sha256": "2b38cfd1313957dc30ab2823b16cdfbbb7f7c3b5eb3f02cc1b11621ed769a68c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/uclient-fetch_2023-04-13-007d9454-1_mipsel_24kc.ipk",
+      "package": "uclient-fetch",
+      "version": "2023-04-13-007d9454-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ucode-mod-fs_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "sha256": "7abfe72085074f1c27311ee1adebe54c77ea51e3b37836b62818bd5d0ff87b35",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ucode-mod-fs_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "package": "ucode-mod-fs",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ucode-mod-math_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "sha256": "c0f59d76907620629e3726684fbbc5bd88a465b427442d19a703d2c2cabb7cc5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ucode-mod-math_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "package": "ucode-mod-math",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ucode-mod-ubus_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "sha256": "7aa72b7af4f4e74eda6fdb439be864df060b56fe25e695da43be6ff34bd40651",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ucode-mod-ubus_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "package": "ucode-mod-ubus",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ucode-mod-uci_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "sha256": "55f4014b3c9e3cf23ac4388da0e4f4c0dd2d8c7f5b99d8901a0e58a9ad4b82a7",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ucode-mod-uci_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "package": "ucode-mod-uci",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/ucode_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "sha256": "b1ddcd6f072b1770549a684e71ec9dcd2f9bba615ea17b66c33e76be85ef761f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/ucode_2024-07-11-1a8a0bcf-3_mipsel_24kc.ipk",
+      "package": "ucode",
+      "version": "2024-07-11-1a8a0bcf-3"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/uhttpd-mod-ubus_2023-06-25-34a8a74d-2_mipsel_24kc.ipk",
+      "sha256": "1f14523ff59ebe65fc118c75a0d969611fb6df4186c83af07e699a4c27486886",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/uhttpd-mod-ubus_2023-06-25-34a8a74d-2_mipsel_24kc.ipk",
+      "package": "uhttpd-mod-ubus",
+      "version": "2023-06-25-34a8a74d-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/uhttpd_2023-06-25-34a8a74d-2_mipsel_24kc.ipk",
+      "sha256": "a48f55a98d82a4c21a1ddf7f9b8aa178d5edef67c02d1701f76b29255be8c021",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/uhttpd_2023-06-25-34a8a74d-2_mipsel_24kc.ipk",
+      "package": "uhttpd",
+      "version": "2023-06-25-34a8a74d-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/wireguard-tools_1.0.20210914-2_mipsel_24kc.ipk",
+      "sha256": "8e71f7f3e7fd15c8ee06ec76c129971bf8746304c7b61a0b1cb0fe46bc6838a4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/wireguard-tools_1.0.20210914-2_mipsel_24kc.ipk",
+      "package": "wireguard-tools",
+      "version": "1.0.20210914-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/base/zlib_1.2.13-1_mipsel_24kc.ipk",
+      "sha256": "b065ba7b47d10e5e56d5c97507a7bddd0795efb67f56f5a44e445ea04676b1a3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base/zlib_1.2.13-1_mipsel_24kc.ipk",
+      "package": "zlib",
+      "version": "1.2.13-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/liblucihttp-lua_2023-03-15-9b5b683f-1_mipsel_24kc.ipk",
+      "sha256": "ed823058f2d1518b45a314f9246e56ce8dd45863395c5999aa4a3f6fefbfccb8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/liblucihttp-lua_2023-03-15-9b5b683f-1_mipsel_24kc.ipk",
+      "package": "liblucihttp-lua",
+      "version": "2023-03-15-9b5b683f-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/liblucihttp-ucode_2023-03-15-9b5b683f-1_mipsel_24kc.ipk",
+      "sha256": "a4637f73cd49282fa9a8727031671722c798644c434baf5712bbe167b1434f00",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/liblucihttp-ucode_2023-03-15-9b5b683f-1_mipsel_24kc.ipk",
+      "package": "liblucihttp-ucode",
+      "version": "2023-03-15-9b5b683f-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/liblucihttp0_2023-03-15-9b5b683f-1_mipsel_24kc.ipk",
+      "sha256": "775b80ad52422e10f7736a14b39df2bededbf9da314bc39488b25dc57bcb62be",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/liblucihttp0_2023-03-15-9b5b683f-1_mipsel_24kc.ipk",
+      "package": "liblucihttp0",
+      "version": "2023-03-15-9b5b683f-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-app-firewall_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "02609f4fc75f4ea89b2ea68c31cf253f6608e40b94102940605f803ddf2b08d8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-app-firewall_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-app-firewall",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-app-openvpn_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "3865a6c4a1a4177ee6d8dbe8e1f200ab5699081368fe31dd2c4745dd43266c98",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-app-openvpn_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-app-openvpn",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-app-opkg_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "8c79a9b1c14664aab0ee0acfe0f89d5a83f82efcf1bb9feaec30a853d4139287",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-app-opkg_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-app-opkg",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-base_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "sha256": "a1a8c270e86a6334d2fd1c635f6248c5bf9037e7bb75ffc6c9dd203cb275ec61",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-base_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "package": "luci-base",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-compat_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "01e1c904aaade7aba666cc4d1c7f0e46e1985a408c3a66f35810a4d717c5f772",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-compat_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-compat",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-i18n-base-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "da755ff118732d86ba2b5d69f178e9b46ebe69ad9b3f7e27f62a6fa32aafce2f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-i18n-base-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-i18n-base-ru",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-i18n-firewall-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "c6f972702894e9c610580210fd3091a174f97354557bfaab11e3ccba0da9ad94",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-i18n-firewall-ru_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-i18n-firewall-ru",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-lib-base_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "004a93a9f16748b625e8cae5ac1c46766f0cb592803f3d7a8cfbfb2bf7564eda",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-lib-base_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-lib-base",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-lib-ip_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "sha256": "315b1dd537abd3a1b27cc90a4a317c5a551643a7bccd564426eeca62251ad709",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-lib-ip_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "package": "luci-lib-ip",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-lib-jsonc_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "sha256": "108e78f9a80d585800b2aced6ea82eda0e57100aae7f22b3a04df1ea7490ea23",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-lib-jsonc_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "package": "luci-lib-jsonc",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-lib-nixio_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "sha256": "540fe11cf1d927c5d28b468d56068065db9421eb59f1a58a54d0de410524a07d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-lib-nixio_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "package": "luci-lib-nixio",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-lib-uqr_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "f854021786327eded0f6b9a39bbc4b50cb9f15ebcf849f118933c0856f4a054e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-lib-uqr_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-lib-uqr",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-light_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "fa0ed3e5c152a3dc6177906aa69d0d6262cd36ec3f859512c88dad75ab0bd7d4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-light_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-light",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-lua-runtime_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "sha256": "c6db072f0b96455765927467531ecb6e3bdcea29590716f0bb94af6c9eec78b6",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-lua-runtime_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "package": "luci-lua-runtime",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-mod-admin-full_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "44dbe7ba779354b92c57d8a130f9263a9acf33d1732b6fea82bf930ee00529e9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-mod-admin-full_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-mod-admin-full",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-mod-network_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "c15b53aa2394e5aee2aa7cb73e98af1731f7396f3e35639e20a5d82be1b510d0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-mod-network_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-mod-network",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-mod-status_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "sha256": "2d8368f4e7872e612552b296497e9573cb207e3a08fb93d9e87c20ddfe8a866d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-mod-status_git-25.222.75657-7ce34fe_mipsel_24kc.ipk",
+      "package": "luci-mod-status",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-mod-system_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "866a3c9eea63b3ad0b39c467f62110953addf904efbdcbdc7ec2e3987061e50d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-mod-system_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-mod-system",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-proto-ipv6_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "21e183543d3ff031d41add9c6288e53bf0698e731abad0e2fb180d13e7f9c644",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-proto-ipv6_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-proto-ipv6",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-proto-ppp_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "ca96b8597c5c6d784e49fe19ca7fe503b6717ecef3f64ef11d6aea74148fb12f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-proto-ppp_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-proto-ppp",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-proto-wireguard_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "e217cfe27b72f43a9faa47885ae04c02874986779dc8556a5f1f350e6e7bdac5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-proto-wireguard_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-proto-wireguard",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci-theme-bootstrap_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "c08f94ac865bd2ff4307a9765c32219d532eb3307ee464756e2a71e5c27875d8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci-theme-bootstrap_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci-theme-bootstrap",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/luci_git-25.222.75657-7ce34fe_all.ipk",
+      "sha256": "a530553e5edb8889e31d7d41874f0bd7ce99be87a6da914d78b4de38917332a3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/luci_git-25.222.75657-7ce34fe_all.ipk",
+      "package": "luci",
+      "version": "git-25.222.75657-7ce34fe"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/rpcd-mod-luci_20240305-1_mipsel_24kc.ipk",
+      "sha256": "41fb28589259c41ad38ff3799383d9bec6746256812fffe4d9deb64dfafb38be",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/rpcd-mod-luci_20240305-1_mipsel_24kc.ipk",
+      "package": "rpcd-mod-luci",
+      "version": "20240305-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/rpcd-mod-rrdns_20170710_mipsel_24kc.ipk",
+      "sha256": "8e52a70d7d7dcdc9bd2a6186edad742424d7b93fe1c61346826d422fff6cff25",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/rpcd-mod-rrdns_20170710_mipsel_24kc.ipk",
+      "package": "rpcd-mod-rrdns",
+      "version": "20170710"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/ucode-mod-html_1_mipsel_24kc.ipk",
+      "sha256": "92145f47ea6a127cc659cffe931b9cc99e14432de4575470b6b6798522d5fb95",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/ucode-mod-html_1_mipsel_24kc.ipk",
+      "package": "ucode-mod-html",
+      "version": "1"
+    },
+    {
+      "path": "packages/mipsel_24kc/luci/ucode-mod-lua_1_mipsel_24kc.ipk",
+      "sha256": "e3e6283917488c17c30e46ca4f8c8ba022e4052acfd3c403056d0a57281f23af",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/luci/ucode-mod-lua_1_mipsel_24kc.ipk",
+      "package": "ucode-mod-lua",
+      "version": "1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/cgi-io_2022-08-10-901b0f04-21_mipsel_24kc.ipk",
+      "sha256": "69315c238f9f9116881528861544101c162dbf66b7999574469d27f076ec929f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/cgi-io_2022-08-10-901b0f04-21_mipsel_24kc.ipk",
+      "package": "cgi-io",
+      "version": "2022-08-10-901b0f04-21"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/curl_8.7.1-r1_mipsel_24kc.ipk",
+      "sha256": "ad81b115186d85aaef209b4bcec5436c631819047ab73e5fb7a3ecd900cfb6fd",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/curl_8.7.1-r1_mipsel_24kc.ipk",
+      "package": "curl",
+      "version": "8.7.1-r1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/dnscrypt-proxy2_2.1.5-1_mipsel_24kc.ipk",
+      "sha256": "a6ee7ef0cc2e9da17dbfb26ef8aeba9d16a2c1615f9d55cad26d40aeff78cf4d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/dnscrypt-proxy2_2.1.5-1_mipsel_24kc.ipk",
+      "package": "dnscrypt-proxy2",
+      "version": "2.1.5-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/getdns_1.7.3-2_mipsel_24kc.ipk",
+      "sha256": "690f550739e933022b6db34522584ac0ed3a5711c03212473a715c5ff56c1dbf",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/getdns_1.7.3-2_mipsel_24kc.ipk",
+      "package": "getdns",
+      "version": "1.7.3-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/libcurl4_8.7.1-r1_mipsel_24kc.ipk",
+      "sha256": "a04945e5724d646f773bf81beb3ff126c791704e3d5b3fc1e7331f2a6f68a1ff",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/libcurl4_8.7.1-r1_mipsel_24kc.ipk",
+      "package": "libcurl4",
+      "version": "8.7.1-r1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/liblzma_5.4.6-1_mipsel_24kc.ipk",
+      "sha256": "dfce8b5a97d02ff9083a8a98ff287e4583e3379a4515afa39e1353d63e49dfe3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/liblzma_5.4.6-1_mipsel_24kc.ipk",
+      "package": "liblzma",
+      "version": "5.4.6-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/liblzo2_2.10-4_mipsel_24kc.ipk",
+      "sha256": "ded42e3dd0c72c9758478e3479ebb969c30451a7642e869152fc7a9600e174ee",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/liblzo2_2.10-4_mipsel_24kc.ipk",
+      "package": "liblzo2",
+      "version": "2.10-4"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/libnghttp2-14_1.57.0-1_mipsel_24kc.ipk",
+      "sha256": "12d230572e7a10703ed86dbff2e521f8269662d17f72f14051dc8a7699590aa1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/libnghttp2-14_1.57.0-1_mipsel_24kc.ipk",
+      "package": "libnghttp2-14",
+      "version": "1.57.0-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/libyaml_0.2.5-1_mipsel_24kc.ipk",
+      "sha256": "499ebeed232b4572ca11172c5bc76750fc75307916516000639321b8a09a3bb3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/libyaml_0.2.5-1_mipsel_24kc.ipk",
+      "package": "libyaml",
+      "version": "0.2.5-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/openvpn-easy-rsa_3.0.8-4_all.ipk",
+      "sha256": "c67e848188b70669ffde4df49f067d0fe287dbc3b8317f859d6e30212e4adc21",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/openvpn-easy-rsa_3.0.8-4_all.ipk",
+      "package": "openvpn-easy-rsa",
+      "version": "3.0.8-4"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/openvpn-openssl_2.5.8-5_mipsel_24kc.ipk",
+      "sha256": "cac84a3ffc017058e79c03eb30ed71384187e2e876b1eadfc25567d6d9b1f6ff",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/openvpn-openssl_2.5.8-5_mipsel_24kc.ipk",
+      "package": "openvpn-openssl",
+      "version": "2.5.8-5"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/sing-box_1.11.15-1_mipsel_24kc.ipk",
+      "sha256": "592ac977545c5cd13a40d54fea94346bb624031a32b60ea7c54e8701da23d85e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/sing-box_1.11.15-1_mipsel_24kc.ipk",
+      "package": "sing-box",
+      "version": "1.11.15-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/stubby_0.4.3-1_mipsel_24kc.ipk",
+      "sha256": "7f5bba955a5665df199a5e26fefcc1b569072026a0fccc66a3bb69aebdcf66e9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/stubby_0.4.3-1_mipsel_24kc.ipk",
+      "package": "stubby",
+      "version": "0.4.3-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/tar_1.34-2_mipsel_24kc.ipk",
+      "sha256": "0bff68510e1b513a9e7fcd7eed3f212ffece7dc2d5d115f2bf6eab55f41dd2e1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/tar_1.34-2_mipsel_24kc.ipk",
+      "package": "tar",
+      "version": "1.34-2"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/unzip_6.0-8_mipsel_24kc.ipk",
+      "sha256": "b92c26f34900abd2f5cae8ba42a41529daa7fd6c9469343e860de7694674c4e5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/unzip_6.0-8_mipsel_24kc.ipk",
+      "package": "unzip",
+      "version": "6.0-8"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/wget-ssl_1.21.4-1_mipsel_24kc.ipk",
+      "sha256": "08c5176381a948a80981a07d662c7a04744a2af5eaa9dccc895a73a41459c802",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/wget-ssl_1.21.4-1_mipsel_24kc.ipk",
+      "package": "wget-ssl",
+      "version": "1.21.4-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/xray-core_24.12.31-1_mipsel_24kc.ipk",
+      "sha256": "9113aafb7e2c19228738eafc4d6610473cfa7281a14bac37b942eba4af00180a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/xray-core_24.12.31-1_mipsel_24kc.ipk",
+      "package": "xray-core",
+      "version": "24.12.31-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/xz-utils_5.4.6-1_mipsel_24kc.ipk",
+      "sha256": "4c87a39587913c2bc43f3e2cdffab786b642b7a6aae80fb12d7250fbb66bb3d1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/xz-utils_5.4.6-1_mipsel_24kc.ipk",
+      "package": "xz-utils",
+      "version": "5.4.6-1"
+    },
+    {
+      "path": "packages/mipsel_24kc/packages/xz_5.4.6-1_mipsel_24kc.ipk",
+      "sha256": "b6a2ae33104804ebb3c185cd7a0bf2d67704ebc7c0891bf55b86aa7ce9f2a9ac",
+      "source": "https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/packages/xz_5.4.6-1_mipsel_24kc.ipk",
+      "package": "xz",
+      "version": "5.4.6-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-crc32c_5.15.189-1_mips_24kc.ipk",
+      "sha256": "1b95315323ea69266e88024b2aed44628ffcf8dcfec4158e44004ae28e0b43c2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-crc32c_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-crc32c",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-hash_5.15.189-1_mips_24kc.ipk",
+      "sha256": "29a8b93acf5265c96ff8d5ffd4bdf4d04c2bfca6cee4b7bcb5a057c2b34c11f9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-hash_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-hash",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-kpp_5.15.189-1_mips_24kc.ipk",
+      "sha256": "1b4f04a6eed73dc9436a1837c8af0d7c8c4af2d33bbf2ed5ebd380cff7ecb281",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-kpp_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-kpp",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-chacha20_5.15.189-1_mips_24kc.ipk",
+      "sha256": "2299fc802f85a49d6af8facc948fc5391410695917c8d82db20c7b0e705aa431",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-chacha20_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-lib-chacha20",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-chacha20poly1305_5.15.189-1_mips_24kc.ipk",
+      "sha256": "ee9cdb51efa5e0eae8b59527fb37326821367ac1a095367d3c3de62c865f7bc1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-chacha20poly1305_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-lib-chacha20poly1305",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-curve25519_5.15.189-1_mips_24kc.ipk",
+      "sha256": "22a5e260e8ced5be068edf847528fbc599b5257dac0a510043de4b5a386eae3c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-curve25519_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-lib-curve25519",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-poly1305_5.15.189-1_mips_24kc.ipk",
+      "sha256": "d7e62b8bb012cc85385329bc0a7f9606b278fe29c92b0cdf11fd8c8e09be0ac1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-crypto-lib-poly1305_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-crypto-lib-poly1305",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-inet-diag_5.15.189-1_mips_24kc.ipk",
+      "sha256": "fa2b1fbcafab0f922f9147067d5322459fd78c67f58c8183a238c69ac5df4c99",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-inet-diag_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-inet-diag",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-lib-crc32c_5.15.189-1_mips_24kc.ipk",
+      "sha256": "ce4adef1b6140c6f61755ebb30bae059dd186997f26129b304bd458c1c957dcb",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-lib-crc32c_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-lib-crc32c",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-conntrack-netlink_5.15.189-1_mips_24kc.ipk",
+      "sha256": "77e882d2bf48a4ef95761933cf4f15a6061bc01a8ce03bbca9ae2f5c724125de",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-conntrack-netlink_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-conntrack-netlink",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-conntrack6_5.15.189-1_mips_24kc.ipk",
+      "sha256": "7c370b1a728c4a056dadcf9e2ee57e0512af53627d94fdc1a5dfa2b5516051c1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-conntrack6_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-conntrack6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-conntrack_5.15.189-1_mips_24kc.ipk",
+      "sha256": "890d5600455cabe210b2d317e1647663076875f5fed2e0748a1c3035b5f171c4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-conntrack_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-conntrack",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-flow_5.15.189-1_mips_24kc.ipk",
+      "sha256": "b33a6ecee35924c0a486777a63051bec665237c9a86d2b2209a196419697c05e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-flow_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-flow",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-log6_5.15.189-1_mips_24kc.ipk",
+      "sha256": "c6aa2de92ba823b5bcba34d692c20d8d467acc680cde0f7c78054cd580f85bd8",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-log6_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-log6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-log_5.15.189-1_mips_24kc.ipk",
+      "sha256": "427de8d0cd53d70e345739475c4fe6d6dd8a495f0d1cbe7c1750b36aeb9ecf22",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-log_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-log",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-nat_5.15.189-1_mips_24kc.ipk",
+      "sha256": "16fd4155936c7af36fdcbb71f433bcb9bb66638452c80ce724264c7b5ec9d0d7",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-nat_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-nat",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-reject6_5.15.189-1_mips_24kc.ipk",
+      "sha256": "38f549091c92ea79868027c60fdd103f674c4f327cc37b55e0e9cd5f53d36ab3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-reject6_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-reject6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-reject_5.15.189-1_mips_24kc.ipk",
+      "sha256": "ef274c7947a40320fe600d73978801006186581cb78214eec26a11773ad1aa1f",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nf-reject_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nf-reject",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nfnetlink_5.15.189-1_mips_24kc.ipk",
+      "sha256": "da3d0514bd0fb8290b1aac157bd89c6c1f6d5d329b19d48b2bf0c952f91fdd22",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nfnetlink_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nfnetlink",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-core_5.15.189-1_mips_24kc.ipk",
+      "sha256": "23b07e08000d8c66c6b0e3fabaaa5e3644dfecd220a075385be40a2b2b38f114",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-core_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nft-core",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-fib_5.15.189-1_mips_24kc.ipk",
+      "sha256": "982d90730f8d7875e437b15c1534940b9324cb489f961b745948e8110e5a3f87",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-fib_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nft-fib",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-nat_5.15.189-1_mips_24kc.ipk",
+      "sha256": "fae90869e9f2f175a2fc3241199bd1c2a984e0fa68f5b3eeed39246e83d4b07c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-nat_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nft-nat",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-offload_5.15.189-1_mips_24kc.ipk",
+      "sha256": "3be72c34fddd1f29efd3165d80e13f0277f811bcf737d25efafc9a0bd504a383",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-nft-offload_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-nft-offload",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-tun_5.15.189-1_mips_24kc.ipk",
+      "sha256": "d9c3d1c6aaeb2fbf7ba7a13a83060398b4c641104bb1c4176377761e682253f4",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-tun_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-tun",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-udptunnel4_5.15.189-1_mips_24kc.ipk",
+      "sha256": "cd0813a2f12ae43eb99fb9613bf867f1f974758e6b333a2836e4e930f341b73b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-udptunnel4_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-udptunnel4",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-udptunnel6_5.15.189-1_mips_24kc.ipk",
+      "sha256": "1cc4f13bc4ca707c119b2de02f97d15b6ede4884930a93c2080eab81a4a6aa39",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-udptunnel6_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-udptunnel6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-wireguard_5.15.189-1_mips_24kc.ipk",
+      "sha256": "e00715f9e02e9361d0dca13c510c313af8ec2aef2cb3ef8954198b9c7f2fc8a2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/kmods/5.15.189-1-08472e4058c44b683bc720c4c463d58c/kmod-wireguard_5.15.189-1_mips_24kc.ipk",
+      "package": "kmod-wireguard",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ath79/generic/packages/libatomic1_12.3.0-4_mips_24kc.ipk",
+      "sha256": "a4a80b10e4d8b88c5eedb83708777ee24f9273a73cfd0f36d219abc94f595750",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/packages/libatomic1_12.3.0-4_mips_24kc.ipk",
+      "package": "libatomic1",
+      "version": "12.3.0-4"
+    },
+    {
+      "path": "targets/ath79/generic/packages/libgcc1_12.3.0-4_mips_24kc.ipk",
+      "sha256": "ef566da4c85d8735238e9f2f1d608fa59fa3443dbdd0127377279ee88b689192",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ath79/generic/packages/libgcc1_12.3.0-4_mips_24kc.ipk",
+      "package": "libgcc1",
+      "version": "12.3.0-4"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "62eb4233a1576f27ffb4ef2e28062eaf72ee1ce2f9e53f9f5f17b08d237c5a82",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-crc32c",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-hash_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "dd5a0cd1477dd99604057aab8a5b79ad0d05fabf53bf231c83df9c8ed233e2c9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-hash_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-hash",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-kpp_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "dd80c862aa06daedd8ae8d97343fbb1785625b820a8b7533e2a35ad3e9afecb0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-kpp_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-kpp",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-chacha20_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "0c7e345abd728efd494c0c271dcfade51c7622e2721929b9532ea9edd368aa5b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-chacha20_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-chacha20",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-chacha20poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "899ece8275472132e3594802d73129d76fdc38cbd8486555e543d852f6af499a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-chacha20poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-chacha20poly1305",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-curve25519_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "a019c871ef60146043862116b3e4b50b3317d470604eaffcefc5259cd65d1f8b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-curve25519_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-curve25519",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "6cd5af0a319c3279601113e47b60b29512ec4d78e89dbe45aec4a1b643ce3c02",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-crypto-lib-poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-poly1305",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-inet-diag_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "005ed92fc660f3b9a4b593c173bf5d8a3155804bf1f852c87c53efbdf09bf263",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-inet-diag_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-inet-diag",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-lib-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "59fcdaa041affdf61ddd50a9d130f2d9008e7c20aa5509bc3b861bd12fc46436",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-lib-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-lib-crc32c",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-conntrack-netlink_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "a992fc2995021e5c86e401f7fc741402fb79a8b9580e6b43d7eaf868521d4162",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-conntrack-netlink_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-conntrack-netlink",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-conntrack6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "67d7b3d555734d2fd1ac2c89431e8cc0123ee81fd29cd74aa94516853db0c6d2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-conntrack6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-conntrack6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-conntrack_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "7a850229e460c42efbca000b16db1e958485af124c233e3afc5446017b27e959",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-conntrack_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-conntrack",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-flow_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "f3e24e77561581e411a43ff2566480024b22568a8868bd1149fc53bb755b8b1c",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-flow_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-flow",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-log6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "9ac2ea8d75c4c012919b59f5f402c1bf34c193378d578daf3913d8c77fbd53c6",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-log6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-log6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-log_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "63ff166a04725a5215e8b38ed85c73ccde4909fa6609e3ce684d172cd35f81f2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-log_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-log",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-nat_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "30de2661bf81211e0bade055dfaadbd8aec216553b606027eaf88417e5b38c45",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-nat_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-nat",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-reject6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "45870a709867eeb80d219a998bb0171fcedf1d9259ab5e12db4c5972a8a4579a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-reject6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-reject6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-reject_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "b428601fc012081d82d86fba65acfef42130279e88933a76d43c2af93139c544",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nf-reject_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-reject",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nfnetlink_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "1f4df66cef186ef1208de9dc4df76377ad63fcb1391091e8f568ec08925f5033",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nfnetlink_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nfnetlink",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-core_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "66dd1c4ca6ad5b073f5355abf9d174c547cac3c6e032c7cee6cf97740e974331",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-core_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-core",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-fib_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "19d57560c0c1e5651a39ff026174a0889650fca56d4739c88c20fe01b8f77d06",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-fib_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-fib",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-nat_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "a9318b18eea29300264ddf26842c4224da65cd78ac674d6326cb238937fc6d97",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-nat_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-nat",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-offload_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "e89c9c32f0f70f1a61233ff8b6f75df12f62573e35bb5ffb3342e67b074f02de",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-nft-offload_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-offload",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-tun_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "596ebaa704ad06ece5b73e444397101ff901f21b465df848a4af82fc491b8e21",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-tun_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-tun",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-udptunnel4_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "1d5f6c2063a9fa851a114fc6d3237b1f035f29ddc80dfac88c9a6a36f6269404",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-udptunnel4_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-udptunnel4",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-udptunnel6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "871892e780760ba7e5e445e780372ad74499e5fd3ab52dae4e2b8380a99ec63a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-udptunnel6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-udptunnel6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-wireguard_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "11fe170d8525658e99b94dd642a8d0c2974ec4da038fd8889fbcdbd2b42b3304",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/kmods/5.15.189-1-e9fedb550049b909ee908c1cb2396775/kmod-wireguard_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-wireguard",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt7620/packages/libatomic1_12.3.0-4_mipsel_24kc.ipk",
+      "sha256": "b74a532f16e8ef3d4a0484bd122c88e8e78e6d5cd8d68b82c2291882cef46ebe",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/packages/libatomic1_12.3.0-4_mipsel_24kc.ipk",
+      "package": "libatomic1",
+      "version": "12.3.0-4"
+    },
+    {
+      "path": "targets/ramips/mt7620/packages/libgcc1_12.3.0-4_mipsel_24kc.ipk",
+      "sha256": "ad21c4f1bdeb4166245637d2f3db8b0c3b0122c9358180d7e7ad52e4481a2ae5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt7620/packages/libgcc1_12.3.0-4_mipsel_24kc.ipk",
+      "package": "libgcc1",
+      "version": "12.3.0-4"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "2a8ae04a64ae227fd39c659e274bf8bb5f1893d5c72d786f4f31872d6b8b6039",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-crc32c",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-hash_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "48a3039653a50e78011352b605e46facd4e4296b1a5cd0c372cc6d2d58cbd7b9",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-hash_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-hash",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-kpp_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "4d8dc79b5996e61343a491c3b4ac4d758b64f7b031acd08ac78b4727dbe4c562",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-kpp_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-kpp",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-chacha20_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "1486babc26ab732ff3921edd202a73e58c744f779d68d8abb4e1fad616a7625d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-chacha20_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-chacha20",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-chacha20poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "c5de18b2def94eb1b1df4b2de56f6a05d6f4c238cdfc9ae6aa6ff4cbc79984c0",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-chacha20poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-chacha20poly1305",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-curve25519_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "18c9751e4bd5b371d25f1025679ab727820b9dfd4d378c3a679e9b6cfec57a88",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-curve25519_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-curve25519",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "0aa9f55adfcaac3bd099b1524d8b7714b6ea18fdd269b15fcb8dadca5f51a65d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-crypto-lib-poly1305_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-crypto-lib-poly1305",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-inet-diag_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "e637f6f6d7ecc2f5b84415b8fd4bb580be37f4085bb98897fd1df0253461b4ef",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-inet-diag_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-inet-diag",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-lib-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "b8858c6ae36a4c9e0a638635f8524f76443498b0ad6b3231d3c1b87baa06a44d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-lib-crc32c_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-lib-crc32c",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-conntrack-netlink_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "e74780d62697c7c46788a5e64b8c775bb2835f4fcf8e92d1238578cb6116b063",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-conntrack-netlink_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-conntrack-netlink",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-conntrack6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "04fa1008fa6294e668641ee15f9455541c283da9cce8d03cc009378b8106a25b",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-conntrack6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-conntrack6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-conntrack_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "088e9f6a161ec6db2d389939141339e9333f12d857467061dc1e4ca1f250d7eb",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-conntrack_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-conntrack",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-flow_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "8d8c783c42e857cd3a020f1844257ff78624fe62ae7038bf0a17a572f4fb62ff",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-flow_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-flow",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-log6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "875826e8e07c78d4ca4c6b583a8bf5b2b4eae3f6cd26b084dc72391d8d46e40e",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-log6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-log6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-log_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "4a636198611389280df9b331abc9ceaa2b6499416a582fca3c206d7cf107d3c1",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-log_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-log",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-nat_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "a5c94be39302f0452765fed50d4c6b1a3e4d934a0bbc712fc20d10cee348cdd2",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-nat_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-nat",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-reject6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "cdb40feee3eee0a49501eec71676749efc4c26885228ad7eeb8d34f92d6c7967",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-reject6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-reject6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-reject_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "f18462c6d12fbb9e410b743c81f2732d71079f9b4459181606d5549c7743cfff",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nf-reject_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nf-reject",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nfnetlink_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "7af4199b08b8372ed7417d4df9a911c274fe62dc39f947e39782fe21ae85e6bf",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nfnetlink_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nfnetlink",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-core_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "fea84862bf04288c4efe79efc84ad2d9f8cb4109635e59f4d3953b0c20207230",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-core_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-core",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-fib_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "725664622d620c785c75448b992c839e613ec7c56964cd717aa7735848bb2909",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-fib_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-fib",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-nat_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "fb4824d9e7e20821c8f9c66725dd8162b27e44a2eea297f720ea9f79d068159a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-nat_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-nat",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-offload_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "15fce942044c47f5d9a942e8a53fd9cce9b0f42e8b555bb07f9d3f3d77ce768d",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-nft-offload_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-nft-offload",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-tun_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "dcdf871cf25058100fbe3caaf61663e8cee93fe867a384f17f71552402cf313a",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-tun_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-tun",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-udptunnel4_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "3bc4bde02a2fd38242a4d49d424c3138e612409d19f11238be5d8b923d4aa5a3",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-udptunnel4_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-udptunnel4",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-udptunnel6_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "75fe6250127d6e1387596a39f3f07e5348e7cb33672323fdd7d7e8a985df3b36",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-udptunnel6_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-udptunnel6",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-wireguard_5.15.189-1_mipsel_24kc.ipk",
+      "sha256": "77fc39bd7101340181388e949c1d902956c384ff1126a4081a8f446bab8ca911",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b/kmod-wireguard_5.15.189-1_mipsel_24kc.ipk",
+      "package": "kmod-wireguard",
+      "version": "5.15.189-1"
+    },
+    {
+      "path": "targets/ramips/mt76x8/packages/libatomic1_12.3.0-4_mipsel_24kc.ipk",
+      "sha256": "b74a532f16e8ef3d4a0484bd122c88e8e78e6d5cd8d68b82c2291882cef46ebe",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/packages/libatomic1_12.3.0-4_mipsel_24kc.ipk",
+      "package": "libatomic1",
+      "version": "12.3.0-4"
+    },
+    {
+      "path": "targets/ramips/mt76x8/packages/libgcc1_12.3.0-4_mipsel_24kc.ipk",
+      "sha256": "ad21c4f1bdeb4166245637d2f3db8b0c3b0122c9358180d7e7ad52e4481a2ae5",
+      "source": "https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/packages/libgcc1_12.3.0-4_mipsel_24kc.ipk",
+      "package": "libgcc1",
+      "version": "12.3.0-4"
+    },
+    {
+      "path": "awg/kmod-amneziawg_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk",
+      "sha256": "859553439282ce52d0fec17852039e59a795e8db4d5fa94add60bd07d8460699",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/kmod-amneziawg_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk",
+      "control": {
+        "Package": "kmod-amneziawg",
+        "Version": "5.15.189+1.0.20250924-1",
+        "Depends": "kernel (=5.15.189-1-eafa93300083631197429f2213697d5b), kmod-udptunnel4, kmod-udptunnel6, kmod-crypto-lib-chacha20poly1305, kmod-crypto-lib-curve25519",
+        "Source": "feeds/base/kmod-amneziawg",
+        "SourceName": "kmod-amneziawg",
+        "Section": "kernel",
+        "SourceDateEpoch": "1755196060",
+        "Architecture": "mipsel_24kc",
+        "Installed-Size": "41781",
+        "Description": " AmneziaWG VPN Kernel Module"
+      }
+    },
+    {
+      "path": "awg/amneziawg-tools_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk",
+      "sha256": "125dfb2bbd47788959e37ef8734ecf5d8436f682bb2bf901eced9db24460429c",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/amneziawg-tools_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk",
+      "control": {
+        "Package": "amneziawg-tools",
+        "Version": "1.0.20250903-1",
+        "Depends": "libc",
+        "Source": "feeds/base/amneziawg-tools",
+        "SourceName": "amneziawg-tools",
+        "License": "GPL-2.0",
+        "LicenseFiles": "COPYING",
+        "Section": "opt",
+        "SourceDateEpoch": "1755196060",
+        "Maintainer": "Amnezia Admin <admin@amnezia.org>",
+        "Architecture": "mipsel_24kc",
+        "Installed-Size": "30422",
+        "Description": " Amnezia VPN — simple and free app to run a self-hosted VPN with"
+      }
+    },
+    {
+      "path": "awg/luci-proto-amneziawg_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk",
+      "sha256": "fd319b79229f2c5be3c0b49bcb2207ae02af989ea37723b97804986328c0c900",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/luci-proto-amneziawg_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk",
+      "control": {
+        "Package": "luci-proto-amneziawg",
+        "Version": "2.0.4",
+        "Depends": "libc, amneziawg-tools, ucode, luci-lib-uqr, resolveip",
+        "Source": "feeds/base/luci-proto-amneziawg",
+        "SourceName": "luci-proto-amneziawg",
+        "License": "Apache-2.0",
+        "Section": "luci",
+        "SourceDateEpoch": "1755196060",
+        "Maintainer": "OpenWrt LuCI community",
+        "Architecture": "all",
+        "Installed-Size": "27070",
+        "Description": " Provides support and Web UI for AmneziaWG VPN"
+      }
+    },
+    {
+      "path": "awg/kmod-amneziawg_v23.05.6_mipsel_24kc_ramips_mt7620.ipk",
+      "sha256": "e55a1d4d16df51012e34ab0cf026e8f1c4d38884379f516265b29a7f31463d65",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/kmod-amneziawg_v23.05.6_mipsel_24kc_ramips_mt7620.ipk",
+      "control": {
+        "Package": "kmod-amneziawg",
+        "Version": "5.15.189+1.0.20250924-1",
+        "Depends": "kernel (=5.15.189-1-e9fedb550049b909ee908c1cb2396775), kmod-udptunnel4, kmod-udptunnel6, kmod-crypto-lib-chacha20poly1305, kmod-crypto-lib-curve25519",
+        "Source": "feeds/base/kmod-amneziawg",
+        "SourceName": "kmod-amneziawg",
+        "Section": "kernel",
+        "SourceDateEpoch": "1755196060",
+        "Architecture": "mipsel_24kc",
+        "Installed-Size": "41781",
+        "Description": " AmneziaWG VPN Kernel Module"
+      }
+    },
+    {
+      "path": "awg/amneziawg-tools_v23.05.6_mipsel_24kc_ramips_mt7620.ipk",
+      "sha256": "125dfb2bbd47788959e37ef8734ecf5d8436f682bb2bf901eced9db24460429c",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/amneziawg-tools_v23.05.6_mipsel_24kc_ramips_mt7620.ipk",
+      "control": {
+        "Package": "amneziawg-tools",
+        "Version": "1.0.20250903-1",
+        "Depends": "libc",
+        "Source": "feeds/base/amneziawg-tools",
+        "SourceName": "amneziawg-tools",
+        "License": "GPL-2.0",
+        "LicenseFiles": "COPYING",
+        "Section": "opt",
+        "SourceDateEpoch": "1755196060",
+        "Maintainer": "Amnezia Admin <admin@amnezia.org>",
+        "Architecture": "mipsel_24kc",
+        "Installed-Size": "30422",
+        "Description": " Amnezia VPN — simple and free app to run a self-hosted VPN with"
+      }
+    },
+    {
+      "path": "awg/luci-proto-amneziawg_v23.05.6_mipsel_24kc_ramips_mt7620.ipk",
+      "sha256": "fd319b79229f2c5be3c0b49bcb2207ae02af989ea37723b97804986328c0c900",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/luci-proto-amneziawg_v23.05.6_mipsel_24kc_ramips_mt7620.ipk",
+      "control": {
+        "Package": "luci-proto-amneziawg",
+        "Version": "2.0.4",
+        "Depends": "libc, amneziawg-tools, ucode, luci-lib-uqr, resolveip",
+        "Source": "feeds/base/luci-proto-amneziawg",
+        "SourceName": "luci-proto-amneziawg",
+        "License": "Apache-2.0",
+        "Section": "luci",
+        "SourceDateEpoch": "1755196060",
+        "Maintainer": "OpenWrt LuCI community",
+        "Architecture": "all",
+        "Installed-Size": "27070",
+        "Description": " Provides support and Web UI for AmneziaWG VPN"
+      }
+    },
+    {
+      "path": "awg/kmod-amneziawg_v23.05.6_mips_24kc_ath79_generic.ipk",
+      "sha256": "fe629f824ec847bb6b77f7f7782bba43c90e6eec1c98583ded12777178b1da03",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/kmod-amneziawg_v23.05.6_mips_24kc_ath79_generic.ipk",
+      "control": {
+        "Package": "kmod-amneziawg",
+        "Version": "5.15.189+1.0.20250924-1",
+        "Depends": "kernel (=5.15.189-1-08472e4058c44b683bc720c4c463d58c), kmod-udptunnel4, kmod-udptunnel6, kmod-crypto-lib-chacha20poly1305, kmod-crypto-lib-curve25519",
+        "Source": "feeds/base/kmod-amneziawg",
+        "SourceName": "kmod-amneziawg",
+        "Section": "kernel",
+        "SourceDateEpoch": "1755196060",
+        "Architecture": "mips_24kc",
+        "Installed-Size": "41941",
+        "Description": " AmneziaWG VPN Kernel Module"
+      }
+    },
+    {
+      "path": "awg/amneziawg-tools_v23.05.6_mips_24kc_ath79_generic.ipk",
+      "sha256": "4b5dddffd8d546509a599fc98e54f021e8b0742ff08114febe637289b8764a50",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/amneziawg-tools_v23.05.6_mips_24kc_ath79_generic.ipk",
+      "control": {
+        "Package": "amneziawg-tools",
+        "Version": "1.0.20250903-1",
+        "Depends": "libc",
+        "Source": "feeds/base/amneziawg-tools",
+        "SourceName": "amneziawg-tools",
+        "License": "GPL-2.0",
+        "LicenseFiles": "COPYING",
+        "Section": "opt",
+        "SourceDateEpoch": "1755196060",
+        "Maintainer": "Amnezia Admin <admin@amnezia.org>",
+        "Architecture": "mips_24kc",
+        "Installed-Size": "31003",
+        "Description": " Amnezia VPN — simple and free app to run a self-hosted VPN with"
+      }
+    },
+    {
+      "path": "awg/luci-proto-amneziawg_v23.05.6_mips_24kc_ath79_generic.ipk",
+      "sha256": "fd319b79229f2c5be3c0b49bcb2207ae02af989ea37723b97804986328c0c900",
+      "source": "https://github.com/Slava-Shchipunov/awg-openwrt/releases/download/v23.05.6/luci-proto-amneziawg_v23.05.6_mips_24kc_ath79_generic.ipk",
+      "control": {
+        "Package": "luci-proto-amneziawg",
+        "Version": "2.0.4",
+        "Depends": "libc, amneziawg-tools, ucode, luci-lib-uqr, resolveip",
+        "Source": "feeds/base/luci-proto-amneziawg",
+        "SourceName": "luci-proto-amneziawg",
+        "License": "Apache-2.0",
+        "Section": "luci",
+        "SourceDateEpoch": "1755196060",
+        "Maintainer": "OpenWrt LuCI community",
+        "Architecture": "all",
+        "Installed-Size": "27070",
+        "Description": " Provides support and Web UI for AmneziaWG VPN"
+      }
+    }
+  ],
+  "note": "Original OpenWrt Packages.gz and Packages.sig are preserved without modification."
+}

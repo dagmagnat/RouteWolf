@@ -2193,8 +2193,91 @@ apk_run() {
     env PATH="$APK_SAFE_PATH" apk "$@"
 }
 
+routewolf_snapshot_root() {
+    # Only these stock images were snapshotted. Custom kernels must continue
+    # using their own feeds; a model name alone never proves ABI compatibility.
+    local board release target arch kernel expected
+    board=$(cat /tmp/sysinfo/board_name 2>/dev/null)
+    release=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'.*/\1/p" /etc/openwrt_release)
+    target=$(sed -n "s/^DISTRIB_TARGET='\([^']*\)'.*/\1/p" /etc/openwrt_release)
+    [ "$release" = 23.05.6 ] || return 1
+    case "$board:$target" in
+        xiaomi,mi-router-4c:ramips/mt76x8)
+            arch=mipsel_24kc; expected=5.15.189-1-eafa93300083631197429f2213697d5b ;;
+        xiaomi,miwifi-mini:ramips/mt7620|miwifi-mini:ramips/mt7620)
+            arch=mipsel_24kc; expected=5.15.189-1-e9fedb550049b909ee908c1cb2396775 ;;
+        xiaomi,aiot-ac2350:ath79/generic)
+            arch=mips_24kc; expected=5.15.189-1-08472e4058c44b683bc720c4c463d58c ;;
+        *) return 1 ;;
+    esac
+    kernel=$(opkg status kernel 2>/dev/null | sed -n 's/^Version: //p')
+    [ "$kernel" = "$expected" ] || return 1
+    [ "$(uname -r)" = 5.15.189 ] || return 1
+    opkg print-architecture 2>/dev/null | awk -v arch="$arch" '$2==arch {found=1} END {exit !found}' || return 1
+    printf '%s\n' 'https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/packages/openwrt-23.05.6'
+}
+
+routewolf_snapshot_awg_hash() {
+    case "$1" in
+        amneziawg-tools_v23.05.6_mips_24kc_ath79_generic.ipk) printf '%s\n' 4b5dddffd8d546509a599fc98e54f021e8b0742ff08114febe637289b8764a50 ;;
+        amneziawg-tools_v23.05.6_mipsel_24kc_ramips_mt7620.ipk) printf '%s\n' 125dfb2bbd47788959e37ef8734ecf5d8436f682bb2bf901eced9db24460429c ;;
+        amneziawg-tools_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk) printf '%s\n' 125dfb2bbd47788959e37ef8734ecf5d8436f682bb2bf901eced9db24460429c ;;
+        kmod-amneziawg_v23.05.6_mips_24kc_ath79_generic.ipk) printf '%s\n' fe629f824ec847bb6b77f7f7782bba43c90e6eec1c98583ded12777178b1da03 ;;
+        kmod-amneziawg_v23.05.6_mipsel_24kc_ramips_mt7620.ipk) printf '%s\n' e55a1d4d16df51012e34ab0cf026e8f1c4d38884379f516265b29a7f31463d65 ;;
+        kmod-amneziawg_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk) printf '%s\n' 859553439282ce52d0fec17852039e59a795e8db4d5fa94add60bd07d8460699 ;;
+        luci-proto-amneziawg_v23.05.6_mips_24kc_ath79_generic.ipk) printf '%s\n' fd319b79229f2c5be3c0b49bcb2207ae02af989ea37723b97804986328c0c900 ;;
+        luci-proto-amneziawg_v23.05.6_mipsel_24kc_ramips_mt7620.ipk) printf '%s\n' fd319b79229f2c5be3c0b49bcb2207ae02af989ea37723b97804986328c0c900 ;;
+        luci-proto-amneziawg_v23.05.6_mipsel_24kc_ramips_mt76x8.ipk) printf '%s\n' fd319b79229f2c5be3c0b49bcb2207ae02af989ea37723b97804986328c0c900 ;;
+        *) return 1 ;;
+    esac
+}
+
+routewolf_prepare_snapshot() {
+    local root feed stage
+    root=$(routewolf_snapshot_root) || return 0
+    feed=/etc/opkg/distfeeds.conf
+    [ -f "$feed" ] || return 0
+    stage=$(mktemp /tmp/routewolf-snapshot-feeds.XXXXXX) || return 1
+    awk -v root="$root" '
+        $1=="src/gz" && $3 ~ /^https:\/\/(downloads.openwrt.org|archive.openwrt.org|mirror-03.infra.openwrt.org)\/releases\/23\.05\.6\// {
+            sub(/^https:\/\/[^/]+\/releases\/23\.05\.6/, root, $3)
+        }
+        {print}
+    ' "$feed" > "$stage" || { rm -f "$stage"; return 1; }
+    if ! cmp -s "$feed" "$stage"; then
+        [ -f "$feed.before-routewolf-snapshot" ] || cp -p "$feed" "$feed.before-routewolf-snapshot" || { rm -f "$stage"; return 1; }
+        cat "$stage" > "$feed" || { rm -f "$stage"; return 1; }
+        msg "Using the RouteWolf package snapshot for this OpenWrt 23.05.6 device." \
+            "Использую комплект пакетов RouteWolf для этой модели с OpenWrt 23.05.6."
+    fi
+    rm -f "$stage"
+}
+
+routewolf_finish_snapshot() {
+    # This is a bounded component mirror, not a replacement for the complete
+    # OpenWrt repository. Restore full archive feeds for normal manual opkg use.
+    local feed stage
+    feed=/etc/opkg/distfeeds.conf
+    [ -f "$feed" ] || return 0
+    grep -q 'https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/packages/openwrt-23.05.6/' "$feed" || return 0
+    stage=$(mktemp /tmp/routewolf-snapshot-feeds.XXXXXX) || return 1
+    awk '
+        $1=="src/gz" {
+            sub(/^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\//,
+                "https://archive.openwrt.org/releases/23.05.6/", $3)
+        }
+        {print}
+    ' "$feed" > "$stage" && cat "$stage" > "$feed"
+    local result=$?
+    rm -f "$stage"
+    return "$result"
+}
+
 opkg_update_with_mirrors() {
     (
+        trap routewolf_finish_snapshot EXIT
+        trap 'exit 1' HUP INT TERM
+        routewolf_prepare_snapshot || exit 1
         quiet_cmd /tmp/routewolf-pkg-update.log opkg update && exit 0
         feed=/etc/opkg/distfeeds.conf
         [ -f "$feed" ] || exit 1
@@ -2205,6 +2288,7 @@ opkg_update_with_mirrors() {
         cleanup_mirror() {
             [ "$success" = 1 ] || cp -p "$work/original" "$feed"
             rm -rf "$work"
+            routewolf_finish_snapshot
         }
         trap cleanup_mirror EXIT
         trap 'exit 1' HUP INT TERM
@@ -2212,12 +2296,15 @@ opkg_update_with_mirrors() {
             # Keep the exact release, CPU target and kernel ABI. Custom feeds
             # and snapshot feeds retain their original URLs.
             awk -v host="$mirror" '
-                $1=="src/gz" && $3 ~ /^https:\/\/downloads\.openwrt\.org\/releases\/[0-9]+\.[0-9]+\.[0-9]+\// {
-                    sub(/^https:\/\/downloads\.openwrt\.org\//, "https://"host"/", $3)
+                $1=="src/gz" && $3 ~ /^https:\/\/(downloads.openwrt.org|archive.openwrt.org|mirror-03.infra.openwrt.org)\/releases\/[0-9]+\.[0-9]+\.[0-9]+\// {
+                    sub(/^https:\/\/[^/]+\//, "https://"host"/", $3)
+                }
+                $1=="src/gz" && $3 ~ /^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\// {
+                    sub(/^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\//, "https://"host"/releases/23.05.6/", $3)
                 }
                 {print}
             ' "$work/original" > "$work/candidate" || exit 1
-            cmp -s "$work/original" "$work/candidate" && break
+            cmp -s "$work/original" "$work/candidate" && continue
             cp "$work/candidate" "$feed" || exit 1
             msg "Retrying OpenWrt package indexes through $mirror..." \
                 "Повторная загрузка индексов OpenWrt через $mirror..."
@@ -2270,15 +2357,28 @@ pkg_is_installed() {
 }
 
 opkg_package_command() {
+    (
+    trap routewolf_finish_snapshot EXIT
+    trap 'exit 1' HUP INT TERM
+    routewolf_prepare_snapshot || exit 1
     local action="$1" log
     shift
     log="/tmp/routewolf-pkg-$action.log"
     quiet_cmd "$log" opkg "$action" "$@" && return 0
+    if grep -q 'https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/packages/openwrt-23.05.6/' /etc/opkg/distfeeds.conf 2>/dev/null &&
+       grep -Eq 'Failed to download|opkg_download:|wget returned' "$log"; then
+        routewolf_finish_snapshot || exit 1
+        msg "Retrying package download from the complete OpenWrt archive." \
+            "Повторяю загрузку пакета из полного архива OpenWrt."
+        quiet_cmd "$log" opkg "$action" "$@" && return 0
+    fi
     [ "${ROUTEWOLF_OPKG_PARTIAL:-0}" = 1 ] || return 1
     msg "Retrying the OpenWrt package indexes for: $*" "Повторно загружаю индексы OpenWrt для: $*"
     # Even another partial refresh may have recovered the needed feed.
     pkg_update || :
+    routewolf_prepare_snapshot || exit 1
     quiet_cmd "$log" opkg "$action" "$@"
+    )
 }
 
 
@@ -5758,6 +5858,16 @@ install_awg_packages() {
     awg_download_ipk() {
         AWG_ASSET_NAME="${AWG_PKG}${AWG_POSTFIX}"
         AWG_IPK_URL="$AWG_RELEASE_URL/$AWG_ASSET_NAME"
+        local snapshot snapshot_hash
+        if snapshot=$(routewolf_snapshot_root) && snapshot_hash=$(routewolf_snapshot_awg_hash "$AWG_ASSET_NAME"); then
+            printf 'RouteWolf snapshot: %s/awg/%s\n' "$snapshot" "$AWG_ASSET_NAME" >> "$AWG_LOG"
+            if download_url_to_file "$snapshot/awg/$AWG_ASSET_NAME" "$AWG_IPK_FILE" >> "$AWG_LOG" 2>&1 &&
+               [ "$(sha256sum "$AWG_IPK_FILE" | awk '{print $1}')" = "$snapshot_hash" ] &&
+               awg_valid_ipk "$AWG_IPK_FILE"; then
+                return 0
+            fi
+            rm -f "$AWG_IPK_FILE"
+        fi
         if [ "$AWG_DIRECT_FAILED" != 1 ]; then
             printf 'Download: %s\n' "$AWG_IPK_URL" >> "$AWG_LOG"
             if download_url_to_file "$AWG_IPK_URL" "$AWG_IPK_FILE" >> "$AWG_LOG" 2>&1 && awg_valid_ipk "$AWG_IPK_FILE"; then
@@ -5870,7 +5980,7 @@ install_awg_packages() {
 
         # Dependencies still come from the router's configured OpenWrt feeds.
         # OPKG must validate the kernel ABI and all dependencies; never force it.
-        if ! opkg update >> "$AWG_LOG" 2>&1; then
+        if ! pkg_update >> "$AWG_LOG" 2>&1; then
             if grep -Fq 'Signature check passed.' "$AWG_LOG"; then
                 msgc "$C_YELLOW" "Some opkg feeds failed. Checking AmneziaWG dependencies against verified indexes." \
                     "Часть индексов opkg не скачалась. Проверяю зависимости AmneziaWG по проверенным индексам."
@@ -5884,7 +5994,7 @@ install_awg_packages() {
         for AWG_PKG in $AWG_IPK_PACKAGES; do
             [ "${AWG_UPGRADE_PACKAGES:-0}" != 1 ] && pkg_is_installed "$AWG_PKG" && continue
             AWG_IPK_FILE="$AWG_IPK_WORK/${AWG_PKG}${AWG_POSTFIX}"
-            if ! opkg install "$AWG_IPK_FILE" >> "$AWG_LOG" 2>&1; then
+            if ! pkg_install "$AWG_IPK_FILE" >> "$AWG_LOG" 2>&1; then
                 msgc "$C_RED" "OPKG could not install $AWG_PKG. Log: $AWG_LOG" \
                     "OPKG не смог установить $AWG_PKG. Журнал: $AWG_LOG"
                 tail -n 30 "$AWG_LOG" 2>/dev/null || true

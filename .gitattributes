@@ -4,3 +4,9 @@
 *.md text eol=lf
 *.manifest text eol=lf
 *.tar.gz binary
+
+# Package snapshots are fetched individually, never extracted into router RAM.
+/packages export-ignore
+*.ipk binary
+*.gz binary
+*.sig binary

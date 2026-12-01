@@ -22,6 +22,60 @@ def run(body, *names):
 
 
 class InstallerPreflightTests(unittest.TestCase):
+    def test_snapshot_requires_exact_device_release_architecture_and_kernel(self):
+        cases = (
+            ('xiaomi,mi-router-4c', 'ramips/mt76x8', 'mipsel_24kc', 'eafa93300083631197429f2213697d5b'),
+            ('xiaomi,miwifi-mini', 'ramips/mt7620', 'mipsel_24kc', 'e9fedb550049b909ee908c1cb2396775'),
+            ('xiaomi,aiot-ac2350', 'ath79/generic', 'mips_24kc', '08472e4058c44b683bc720c4c463d58c'),
+        )
+        helper = function('routewolf_snapshot_root').replace('/tmp/sysinfo/board_name', '"$TEST_ROOT/board"').replace('/etc/openwrt_release', '"$TEST_ROOT/release"')
+        fixture = r'''
+opkg() {
+    case "$1" in
+        status) printf 'Version: %s\n' "$TEST_KERNEL" ;;
+        print-architecture) printf 'arch %s 10\n' "$TEST_ARCH" ;;
+    esac
+}
+uname() { printf '%s\n' "$TEST_UNAME"; }
+routewolf_snapshot_root
+'''
+        for board, target, arch, abi in cases:
+            for bad in ('none', 'board', 'release', 'target', 'arch', 'kernel', 'uname'):
+                with self.subTest(board=board, bad=bad), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    (root/'board').write_text(board if bad != 'board' else 'other,router')
+                    (root/'release').write_text("DISTRIB_RELEASE='%s'\nDISTRIB_TARGET='%s'\n" % (
+                        '23.05.6' if bad != 'release' else '24.10.8', target if bad != 'target' else 'ramips/mt7621'))
+                    result = subprocess.run(['sh', '-s'], input=helper+'\n'+fixture, encoding='utf-8', capture_output=True,
+                        env=dict(os.environ, TEST_ROOT=root.as_posix(),
+                                 TEST_ARCH=arch if bad != 'arch' else 'aarch64_cortex-a53',
+                                 TEST_KERNEL='5.15.189-1-'+abi if bad != 'kernel' else '5.15.189-1-custom',
+                                 TEST_UNAME='5.15.189' if bad != 'uname' else '6.6.1'), timeout=10)
+                    self.assertEqual(result.returncode == 0, bad == 'none', result.stderr)
+                    if bad == 'none':
+                        self.assertIn('raw.githubusercontent.com/dagmagnat/RouteWolf/main/packages/openwrt-23.05.6', result.stdout)
+
+    def test_snapshot_rewrites_only_official_release_feeds_and_keeps_backup(self):
+        original = ('src/gz core https://downloads.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/packages\n'
+                    'src/gz base https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base\n'
+                    'src/gz custom https://custom.example.org/releases/23.05.6/packages\n'
+                    'src/gz other https://downloads.openwrt.org/releases/24.10.8/packages/mipsel_24kc/base\n')
+        helper = function('routewolf_prepare_snapshot').replace('feed=/etc/opkg/distfeeds.conf', 'feed="$TEST_ROOT/distfeeds.conf"')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'distfeeds.conf').write_text(original)
+            result = subprocess.run(['sh', '-s'], input=helper+r'''
+routewolf_snapshot_root() { echo https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/packages/openwrt-23.05.6; }
+msg() { :; }
+routewolf_prepare_snapshot && routewolf_prepare_snapshot
+''', encoding='utf-8', capture_output=True, env=dict(os.environ, TEST_ROOT=root.as_posix()), timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = (root/'distfeeds.conf').read_text()
+            self.assertEqual(text.count('raw.githubusercontent.com'), 2)
+            self.assertIn('https://custom.example.org/releases/23.05.6/packages', text)
+            self.assertIn('/releases/24.10.8/', text)
+            self.assertEqual((root/'distfeeds.conf.before-routewolf-snapshot').read_text(), original)
+
     def test_opkg_mirrors_preserve_release_and_restore_on_failure(self):
         original = (
             '# configured feeds\n'
@@ -36,6 +90,8 @@ class InstallerPreflightTests(unittest.TestCase):
             '/tmp/routewolf-opkg-mirror.XXXXXX', '"$TEST_ROOT/work.XXXXXX"')
         fixture = r'''
 msg() { :; }
+routewolf_prepare_snapshot() { :; }
+routewolf_finish_snapshot() { :; }
 quiet_cmd() {
     url=$(awk '$2=="base" {print $3}' "$TEST_ROOT/distfeeds.conf")
     printf '%s\n' "$url" >> "$TEST_ROOT/attempts"
@@ -67,6 +123,33 @@ opkg_update_with_mirrors
                     self.assertEqual((root/'distfeeds.conf.before-routewolf-mirror').read_text(), original)
                 self.assertEqual(feed.read_text(), expected)
                 self.assertEqual(list(root.glob('work.*')), [])
+
+    def test_snapshot_commands_restore_complete_archive_feeds_even_on_failure(self):
+        original = 'src/gz base https://archive.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base\n'
+        helpers = '\n'.join(function(name) for name in (
+            'routewolf_prepare_snapshot', 'routewolf_finish_snapshot',
+            'opkg_update_with_mirrors', 'opkg_package_command'))
+        helpers = helpers.replace('feed=/etc/opkg/distfeeds.conf', 'feed="$TEST_ROOT/distfeeds.conf"')
+        fixture = r'''
+routewolf_snapshot_root() { echo https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/packages/openwrt-23.05.6; }
+msg() { :; }
+quiet_cmd() {
+    grep 'raw.githubusercontent.com' "$TEST_ROOT/distfeeds.conf" >> "$TEST_ROOT/attempts"
+    return "$TEST_RESULT"
+}
+ROUTEWOLF_OPKG_PARTIAL=0
+case "$TEST_ACTION" in update) opkg_update_with_mirrors ;; install) opkg_package_command install dnsmasq-full ;; esac
+'''
+        for action, result in (('update', '0'), ('update', '1'), ('install', '0'), ('install', '1')):
+            with self.subTest(action=action, result=result), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root/'distfeeds.conf').write_text(original)
+                completed = subprocess.run(['sh', '-s'], input=helpers+'\n'+fixture,
+                    encoding='utf-8', capture_output=True, timeout=10,
+                    env=dict(os.environ, TEST_ROOT=root.as_posix(), TEST_ACTION=action, TEST_RESULT=result))
+                self.assertEqual(completed.returncode == 0, result == '0', completed.stderr)
+                self.assertIn('raw.githubusercontent.com', (root/'attempts').read_text())
+                self.assertEqual((root/'distfeeds.conf').read_text(), original)
 
     def test_luci_restarts_network_only_for_unloaded_protocol(self):
         dependencies = (Path(__file__).resolve().parents[1] /
@@ -179,6 +262,8 @@ if check_repo; then exit 3; fi
     def test_missing_package_retries_after_partial_refresh(self):
         result = run(r'''
 ROUTEWOLF_OPKG_PARTIAL=1
+routewolf_prepare_snapshot() { :; }
+routewolf_finish_snapshot() { :; }
 quiet_cmd() { shift; printf '%s\n' "$*"; [ "$retried" = yes ]; }
 pkg_update() { retried=yes; echo 'refresh'; return 1; }
 msg() { :; }
