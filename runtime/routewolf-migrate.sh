@@ -2,7 +2,7 @@
 # Replace project-owned executables in place and carry forward the list cache.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-archive="$here/../releases/runtime-v60-r49.tar.gz"
+archive="$here/../releases/runtime-v60-r50.tar.gz"
 [ -f "$archive" ] || exit 1
 stage=$(mktemp -d /tmp/routewolf-migrate.XXXXXX)
 complete=no

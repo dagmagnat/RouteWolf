@@ -25,6 +25,7 @@ const routeNames = {
 };
 
 const status = rpc.declare({ object: 'routewolf_ui', method: 'status', reject: true });
+const awgSupport = rpc.declare({ object: 'routewolf_ui', method: 'awg_support', reject: true });
 const startup = rpc.declare({ object: 'routewolf_ui', method: 'startup', params: ['action'], reject: true, expect: { ok: false } });
 const codeUpdates = rpc.declare({ object: 'routewolf_ui', method: 'code_updates', params: ['action'], reject: true, expect: { ok: false } });
 const commitProfiles = rpc.declare({ object: 'uci', method: 'commit', params: ['config'], reject: true });
@@ -1069,7 +1070,18 @@ function listPanel(result, save, action) {
     };
 }
 
-function profileForm(openNodes, removeProfile) {
+function awgSupportText(info) {
+    const text = [info.release ? _('OpenWrt %s.').format(info.release) : 'OpenWrt.'];
+    if (info.installed)
+        text.push(_('Установлен AmneziaWG %s. Поддерживаемые конфиги %s.').format(info.installed, info.installed_profiles));
+    if (info.available && info.available !== info.installed)
+        text.push(_('В каталоге сборок для этой OpenWrt доступен AWG %s, конфиги %s. Совместимость пакетов с ядром проверяется при установке.').format(info.available, info.available_profiles));
+    if (!info.installed && !info.available)
+        text.push(_('Поддержка версий AmneziaWG пока не определена. Требуется проверка пакетов для этой сборки.'));
+    return text.join(' ');
+}
+
+function profileForm(openNodes, removeProfile, awgInfo) {
     const map = new form.Map('routewolf_ui');
     const section = map.section(form.GridSection, 'profile', _('Профили туннелей'),
         _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, VLESS · Xray и Outline.'));
@@ -1175,6 +1187,11 @@ function profileForm(openNodes, removeProfile) {
         return (/^(https|vless|trojan|hysteria2|hy2):\/\/\S+$/.test(value) && value.length <= 8192) ||
             _('Введите HTTPS-ссылку подписки или ссылку на узел.');
     };
+
+    option = section.option(form.DummyValue, '_awg_support', _('Поддержка AmneziaWG'));
+    option.modalonly = true;
+    option.depends('protocol', 'amneziawg');
+    option.cfgvalue = () => awgSupportText(awgInfo);
 
     option = section.option(form.TextValue, 'config', _('Конфигурация клиента'));
     option.rows = 6;
@@ -1395,7 +1412,7 @@ async function confirmActivation(profile, action, backup = false, quick = false)
 
 return view.extend({
     load: function() {
-        return Promise.all([status(), uci.load(settings)]);
+        return Promise.all([status(), uci.load(settings), awgSupport().catch(() => ({}))]);
     },
 
     render: function(data) {
@@ -1575,12 +1592,13 @@ return view.extend({
             await reloadProfiles();
             ui.addNotification(null, E('p', {}, [_('Профиль удалён.')]), 'info');
         }
-        this.map = profileForm(id => serverDialog(id, action, save, status), deleteProfile);
+        this.map = profileForm(id => serverDialog(id, action, save, status), deleteProfile, data[2]);
         return this.map.render().then(node => {
             updateProfiles();
             refreshExisting();
             const listEditor = listPanel(result, save, action);
             const profiles = E('div', {}, [
+                E('p', { class: 'rw-list-hint' }, [awgSupportText(data[2])]),
                 E('div', { class: 'rw-compact-table' }, [node]),
                 E('h3', {}, [_('Существующие интерфейсы OpenWrt')]),
                 existing,

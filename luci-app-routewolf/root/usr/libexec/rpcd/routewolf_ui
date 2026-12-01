@@ -297,6 +297,22 @@ list_report() {
     json_dump
 }
 
+awg_support() (
+    set -- --luci-profile
+    . /usr/libexec/routewolf-ui/installer-functions.sh
+    release=$(ubus call system board | jsonfilter -e '@.release.version')
+    installed=$(awg_installed_generation 2>/dev/null || :)
+    available=$(awg_release_generation "$release" || :)
+    if awg_generation_supports "$installed" "$available"; then available=; fi
+    json_init
+    json_add_string release "$release"
+    json_add_string installed "$installed"
+    json_add_string installed_profiles "$(awg_supported_profiles "$installed" || :)"
+    json_add_string available "$available"
+    json_add_string available_profiles "$(awg_supported_profiles "$available" || :)"
+    json_dump
+)
+
 preflight() (
     read -r request || [ -n "$request" ] || return 1
     json_load "$request" 2>/dev/null || return 1
@@ -333,8 +349,9 @@ job_start() {
 }
 
 case "${1:-}:${2:-}" in
-    list:) printf '%s\n' '{"status":{},"job_status":{},"preflight":{"profile":"string","role":"string"},"geodata":{"kind":"string","category":"string"},"library":{"kind":"string","query":"string","offset":"string","group":"string","limit":"string"},"nodes":{"profile":"string"},"list_report":{},"components":{},"interfaces":{},"job":{"action":"string","profile":"string"},"startup":{"action":"string"},"code_updates":{"action":"string"},"list_schedule":{"action":"string"}}' ;;
+    list:) printf '%s\n' '{"awg_support":{},"status":{},"job_status":{},"preflight":{"profile":"string","role":"string"},"geodata":{"kind":"string","category":"string"},"library":{"kind":"string","query":"string","offset":"string","group":"string","limit":"string"},"nodes":{"profile":"string"},"list_report":{},"components":{},"interfaces":{},"job":{"action":"string","profile":"string"},"startup":{"action":"string"},"code_updates":{"action":"string"},"list_schedule":{"action":"string"}}' ;;
     call:status) status ;;
+    call:awg_support) awg_support ;;
     call:job_status) job_status ;;
     call:preflight) preflight ;;
     call:library) library ;;

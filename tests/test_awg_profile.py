@@ -15,6 +15,7 @@ def function(name):
     return SOURCE[start:SOURCE.index('\n}\n',start)+3]+'\n'
 
 HELPERS='\n'.join(function(n) for n in [
+    'awg_release_generation','awg_supported_profiles',
     'cfg_get_section_value','cfg_get_endpoint_host','cfg_get_endpoint_port',
     'awg_generation_rank','awg_generation_supports','awg_installed_generation',
     'awg_choose_profile_mode','awg_boolean_value','awg_detect_profile_generation',
@@ -56,6 +57,21 @@ uci() {
 '''
 
 class AwgProfileTests(unittest.TestCase):
+    def test_catalog_versions_and_supported_profile_lists(self):
+        for release, version, profiles in (
+            ('23.05.6', '2.0', '1.0, 1.5, 2.0'),
+            ('24.10.7', '2.0', '1.0, 1.5, 2.0'),
+            ('24.10.8', '3.1', '1.0, 1.5, 2.0, 3.1'),
+            ('25.12.4', '3.1', '1.0, 1.5, 2.0, 3.1'),
+        ):
+            with self.subTest(release=release):
+                result=self.shell('v=$(awg_release_generation '+release+'); echo "$v"; awg_supported_profiles "$v"')
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual(result.stdout.splitlines(),[version,profiles])
+        result=self.shell('awg_release_generation SNAPSHOT')
+        self.assertNotEqual(result.returncode,0)
+        self.assertEqual(result.stdout,'')
+
     def shell(self, script, inputs='', config='', extra_env=None):
         with tempfile.TemporaryDirectory(prefix='rw-profile-') as directory:
             base=Path(directory)

@@ -1596,6 +1596,47 @@ awg_generation_supports() {
     [ "$(awg_generation_rank "$1")" -gt 0 ]
 }
 
+# Catalog hints are separate from the installed module capability. OPKG/APK
+# still validates the exact target and kernel ABI before installing a build.
+awg_release_generation() {
+    case "$1" in
+        23.05.6|24.10.[3-7]|25.12.[0-3]) echo 2.0 ;;
+        24.10.8|25.12.4|25.12.5) echo 3.1 ;;
+        *) return 1 ;;
+    esac
+}
+
+awg_supported_profiles() {
+    case "$1" in
+        1.0) echo '1.0' ;;
+        1.5) echo '1.0, 1.5' ;;
+        2.0) echo '1.0, 1.5, 2.0' ;;
+        3.1) echo '1.0, 1.5, 2.0, 3.1' ;;
+        *) return 1 ;;
+    esac
+}
+
+print_awg_compatibility() {
+    local release installed available versions
+    release=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'$/\1/p" /etc/openwrt_release)
+    installed=$(awg_installed_generation 2>/dev/null || :)
+    available=$(awg_release_generation "$release" || :)
+    if [ -n "$installed" ]; then
+        versions=$(awg_supported_profiles "$installed")
+        msg "Installed AmneziaWG $installed. Supported profiles $versions." \
+            "Установлен AmneziaWG $installed. Поддерживаемые конфиги $versions."
+    fi
+    if [ -n "$available" ] && ! awg_generation_supports "$installed" "$available"; then
+        versions=$(awg_supported_profiles "$available")
+        msg "OpenWrt $release has AWG $available in the build catalog, profiles $versions. Package/kernel compatibility is checked at installation." \
+            "В каталоге сборок для OpenWrt $release есть AWG $available, конфиги $versions. Совместимость пакетов с ядром проверяется при установке."
+    fi
+    if [ -z "$installed$available" ]; then
+        msg "AmneziaWG version support requires checking packages for this build." \
+            "Поддержка версий AmneziaWG требует проверки пакетов для этой сборки."
+    fi
+}
+
 awg_installed_generation() {
     # The 2.0 tools historically also used a 1.0.* version string. Check the
     # installed netifd helper's supported options rather than that prefix alone.
@@ -6055,6 +6096,7 @@ esac
 detect_pkg_manager || exit 1
 msgc "$C_BLUE" "Package manager: $PKG_MANAGER" "Пакетный менеджер: $PKG_MANAGER"
 router_resource_summary
+print_awg_compatibility
 
 msgc "$C_RED" "All actions performed here cannot be rolled back automatically." "Все действия здесь нельзя автоматически откатить назад."
 printf "%b========================================%b\n" "$C_BLUE" "$C_RESET"
