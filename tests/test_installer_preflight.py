@@ -78,6 +78,7 @@ phase() { printf '%s\n' "$1"; }
 reason() { :; }
 sleep() { :; }
 network_protocol_loaded() { [ "$1" = openvpn ] || [ "$loaded" = yes ]; }
+network_routing_ready() { return 0; }
 restart_network() { echo restart; loaded=$after_restart; }
 
 loaded=no; after_restart=yes
@@ -92,6 +93,32 @@ if load_network_protocol amneziawg; then exit 4; fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(), ['network-restart', 'restart',
                                                       'network-restart', 'restart'])
+
+    def test_protocol_restart_waits_for_lan_and_wan_routes(self):
+        dependencies = (Path(__file__).resolve().parents[1] /
+                        'luci-app-routewolf/root/usr/libexec/routewolf-ui/dependencies.sh')
+        definitions = dependencies.read_text(encoding='utf-8').replace(
+            '/etc/init.d/network restart >/dev/null 2>&1', 'restart_network')
+        fixture = r'''
+phase() { :; }
+reason() { echo "reason=$1"; }
+sleep() { ticks=$((ticks+1)); }
+network_protocol_loaded() { [ "$loaded" = yes ]; }
+network_routing_ready() { [ "$ticks" -ge "$ready_after" ]; }
+restart_network() { loaded=yes; ticks=0; }
+loaded=no; ready_after=2
+load_network_protocol amneziawg || exit 1
+echo "ready_at=$ticks"
+loaded=no; ready_after=99
+if load_network_protocol amneziawg; then exit 2; fi
+echo "timeout_at=$ticks"
+'''
+        result = subprocess.run(['sh', '-s'], input=definitions+'\n'+fixture,
+                                text=True, capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('ready_at=2', result.stdout)
+        self.assertIn('reason=network-not-ready', result.stdout)
+        self.assertIn('timeout_at=45', result.stdout)
 
     def test_removes_named_and_anonymous_legacy_domain_sets(self):
         result = run(r'''

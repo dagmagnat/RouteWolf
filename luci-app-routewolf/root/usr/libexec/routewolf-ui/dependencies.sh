@@ -27,17 +27,24 @@ network_protocol_loaded() {
     esac
 }
 
+network_routing_ready() {
+    ip -4 route show table main default 2>/dev/null | grep -q '^default' &&
+        [ "$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.up')" = true ]
+}
+
 load_network_protocol() {
     local attempt
     network_protocol_loaded "$1" && return 0
     phase network-restart
     reason network-restart-required
     /etc/init.d/network restart >/dev/null 2>&1 || return 1
-    for attempt in 1 2 3 4 5 6 7 8 9 10; do
-        network_protocol_loaded "$1" && return 0
+    for attempt in $(seq 1 45); do
+        if network_protocol_loaded "$1" && network_routing_ready; then return 0; fi
         sleep 1
     done
-    network_protocol_loaded "$1"
+    network_protocol_loaded "$1" || return 1
+    reason network-not-ready
+    return 1
 }
 
 missing_components() {

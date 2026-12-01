@@ -304,10 +304,12 @@ native_profile() (
         fail 'The candidate interface name is already in use.'
     fi
 
+    reason network-not-ready
     main=$(ip -4 route show table main default)
     [ -n "$main" ] || fail 'WAN has no default route.'
     lan=$(ubus call network.interface.lan status | jsonfilter -e '@.l3_device')
     case "$lan" in ''|*[!a-zA-Z0-9_.-]*) fail 'LAN device unavailable.' ;; esac
+    reason tunnel-start
     mkdir -p "$state" /etc/routewolf
     for c in network firewall; do cp "/etc/config/$c" "$token_dir/$c"; done
     for file in "$route" "$watchdog" "$state/full.nft"; do
