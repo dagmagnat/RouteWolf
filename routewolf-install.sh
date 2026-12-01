@@ -2145,11 +2145,54 @@ apk_run() {
     env PATH="$APK_SAFE_PATH" apk "$@"
 }
 
+opkg_update_with_mirrors() {
+    (
+        quiet_cmd /tmp/routewolf-pkg-update.log opkg update && exit 0
+        feed=/etc/opkg/distfeeds.conf
+        [ -f "$feed" ] || exit 1
+        work=$(mktemp -d /tmp/routewolf-opkg-mirror.XXXXXX) || exit 1
+        success=0
+        cp -p "$feed" "$work/original" || { rmdir "$work"; exit 1; }
+        cp /tmp/routewolf-pkg-update.log "$work/primary.log" 2>/dev/null || : > "$work/primary.log"
+        cleanup_mirror() {
+            [ "$success" = 1 ] || cp -p "$work/original" "$feed"
+            rm -rf "$work"
+        }
+        trap cleanup_mirror EXIT
+        trap 'exit 1' HUP INT TERM
+        for mirror in archive.openwrt.org mirror-03.infra.openwrt.org; do
+            # Keep the exact release, CPU target and kernel ABI. Custom feeds
+            # and snapshot feeds retain their original URLs.
+            awk -v host="$mirror" '
+                $1=="src/gz" && $3 ~ /^https:\/\/downloads\.openwrt\.org\/releases\/[0-9]+\.[0-9]+\.[0-9]+\// {
+                    sub(/^https:\/\/downloads\.openwrt\.org\//, "https://"host"/", $3)
+                }
+                {print}
+            ' "$work/original" > "$work/candidate" || exit 1
+            cmp -s "$work/original" "$work/candidate" && break
+            cp "$work/candidate" "$feed" || exit 1
+            msg "Retrying OpenWrt package indexes through $mirror..." \
+                "Повторная загрузка индексов OpenWrt через $mirror..."
+            if quiet_cmd /tmp/routewolf-pkg-update.log opkg update; then
+                backup="$feed.before-routewolf-mirror"
+                [ -f "$backup" ] || cp -p "$work/original" "$backup" || exit 1
+                success=1
+                msg "OpenWrt package mirror selected: $mirror" \
+                    "Выбрано зеркало пакетов OpenWrt: $mirror"
+                exit 0
+            fi
+        done
+        # Preserve the primary attempt for the existing partial-index check.
+        cp "$work/primary.log" /tmp/routewolf-pkg-update.log
+        exit 1
+    )
+}
+
 pkg_update() {
     detect_pkg_manager || return 1
     case "$PKG_MANAGER" in
         apk) quiet_cmd /tmp/routewolf-pkg-update.log apk_run update ;;
-        opkg) quiet_cmd /tmp/routewolf-pkg-update.log opkg update ;;
+        opkg) opkg_update_with_mirrors ;;
     esac
 }
 

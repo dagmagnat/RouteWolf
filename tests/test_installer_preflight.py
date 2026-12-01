@@ -1,6 +1,8 @@
 """Exercise the installer preflight without touching host network or packages."""
 from pathlib import Path
+import os
 import subprocess
+import tempfile
 import unittest
 
 
@@ -20,6 +22,52 @@ def run(body, *names):
 
 
 class InstallerPreflightTests(unittest.TestCase):
+    def test_opkg_mirrors_preserve_release_and_restore_on_failure(self):
+        original = (
+            '# configured feeds\n'
+            'src/gz base https://downloads.openwrt.org/releases/23.05.6/packages/mipsel_24kc/base\n'
+            'src/gz kernel https://downloads.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/kmods/5.15.189-1-eafa93300083631197429f2213697d5b\n'
+            'src/gz custom https://packages.example.org/custom\n'
+            'src/gz snapshot https://downloads.openwrt.org/snapshots/targets/ramips/mt76x8/packages\n'
+        )
+        helper = function('opkg_update_with_mirrors').replace(
+            'feed=/etc/opkg/distfeeds.conf', 'feed="$TEST_ROOT/distfeeds.conf"').replace(
+            '/tmp/routewolf-pkg-update.log', '"$TEST_ROOT/update.log"').replace(
+            '/tmp/routewolf-opkg-mirror.XXXXXX', '"$TEST_ROOT/work.XXXXXX"')
+        fixture = r'''
+msg() { :; }
+quiet_cmd() {
+    url=$(awk '$2=="base" {print $3}' "$TEST_ROOT/distfeeds.conf")
+    printf '%s\n' "$url" >> "$TEST_ROOT/attempts"
+    printf 'Signature check passed.\n' > "$1"
+    case "$url" in *"$WIN_HOST"/*) [ "$WIN_HOST" != none ] ;; *) return 1 ;; esac
+}
+opkg_update_with_mirrors
+'''
+        for host, attempts, success in (
+            ('downloads.openwrt.org', 1, True),
+            ('archive.openwrt.org', 2, True),
+            ('mirror-03.infra.openwrt.org', 3, True),
+            ('none', 3, False),
+        ):
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                feed = root/'distfeeds.conf'
+                feed.write_text(original, encoding='utf-8', newline='\n')
+                result = subprocess.run(
+                    ['sh', '-s'], input=helper+'\n'+fixture, text=True,
+                    capture_output=True, timeout=10,
+                    env=dict(os.environ, TEST_ROOT=root.as_posix(), WIN_HOST=host))
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                self.assertEqual(len((root/'attempts').read_text().splitlines()), attempts)
+                expected = original
+                if success and attempts > 1:
+                    expected = original.replace('https://downloads.openwrt.org/releases/',
+                                                'https://'+host+'/releases/')
+                    self.assertEqual((root/'distfeeds.conf.before-routewolf-mirror').read_text(), original)
+                self.assertEqual(feed.read_text(), expected)
+                self.assertEqual(list(root.glob('work.*')), [])
+
     def test_luci_restarts_network_only_for_unloaded_protocol(self):
         dependencies = (Path(__file__).resolve().parents[1] /
                         'luci-app-routewolf/root/usr/libexec/routewolf-ui/dependencies.sh')
