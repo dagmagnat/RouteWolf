@@ -196,7 +196,7 @@ apply_release() {
     local_health || return 1
     # Explicit upgrades preserve the existing cron, including list-only and
     # custom weekly schedules. Fresh provisioning still initializes it.
-    if [ "$MODE" = --local ]; then
+    if [ "$MODE" = --local ] || [ "$MODE" = --provision-local ]; then
         configure_cron || return 1
     fi
     printf '%s\n' "$version" >"$STATE/runtime_version" || return 1
@@ -234,7 +234,7 @@ case "$MODE" in
         [ "${#requested}" -le 6 ] && [ "$requested" -ge 60 ] || exit 2
         [ "$MODE" != --release-local ] || [ "$#" -eq 4 ] || exit 2
         ;;
-    --auto|--lists-auto|--code-auto|check|--local|rollback|recover) ;;
+    --auto|--lists-auto|--code-auto|check|--local|--provision-local|rollback|recover) ;;
     *) echo 'Usage: routewolf-stable-update.sh --lists-auto|--code-auto|--auto|check|status|on|off|rollback|recover|--release VERSION|--local ARCHIVE MANIFEST|--release-local VERSION ARCHIVE MANIFEST' >&2; exit 2 ;;
 esac
 command -v sha256sum >/dev/null 2>&1 || { log 'sha256sum unavailable; update skipped'; exit 1; }
@@ -277,7 +277,7 @@ fi
 if { [ "$MODE" != --auto ] && [ "$MODE" != --code-auto ]; } || [ "$(sed -n 's/^AUTO_CODE_UPDATES=//p' "$STATE/update.conf" 2>/dev/null)" != 0 ]; then
     resources_ok || exit 1
     case "$MODE" in
-    --local)
+    --local|--provision-local)
         cp "$2" "$WORK/runtime.tgz" && cp "$3" "$WORK/release.manifest" || exit 1
         ;;
     --release-local)
@@ -320,7 +320,7 @@ if { [ "$MODE" != --auto ] && [ "$MODE" != --code-auto ]; } || [ "$(sed -n 's/^A
         apply_release || exit 1
     fi
 fi
-case "$MODE" in --code-auto|--release|--release-local) record 'release check complete'; exit 0 ;; esac
+case "$MODE" in --code-auto|--release|--release-local|--provision-local) record 'release check complete'; exit 0 ;; esac
 # Lists remain independent of code version and use their own transaction/cache.
 if [ -x /usr/sbin/routewolf-reliability.sh ]; then /usr/sbin/routewolf-reliability.sh check || exit 1; fi
 refresh_lists || { record 'list refresh failed; previous lists retained where possible'; exit 1; }

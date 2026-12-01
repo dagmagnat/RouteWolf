@@ -343,6 +343,17 @@ class StabilityTests(unittest.TestCase):
         self.assertIn('/releases/latest/download/stable.manifest',self.actions())
         self.assertNotIn('https://lists.example/',self.actions());self.assertNotIn('fw4 reload',self.actions())
 
+    def test_local_provisioning_keeps_prepared_lists_when_downloads_fail(self):
+        self.seed_lists()
+        write('/tmp/rw-fail-download', 'yes')
+        before = Path('/etc/routewolf/lists/domains.lst').read_bytes()
+        result = self.updater('--provision-local', str(self.bundle), str(self.manifest))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(Path('/etc/routewolf/runtime_version').read_text(), f'{VERSION}\n')
+        self.assertEqual(Path('/etc/routewolf/lists/domains.lst').read_bytes(), before)
+        self.assertIn('routewolf-reliability.sh check', Path('/etc/crontabs/root').read_text())
+        self.assertNotIn('https://lists.example/', self.actions())
+
     def test_scheduled_checks_keep_existing_awg_and_cron_on_same_release(self):
         self.seed_release()
         self.seed_lists()

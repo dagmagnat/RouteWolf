@@ -4593,7 +4593,9 @@ install_stable_runtime() {
     release_archive=$(sed -n 's/^archive=//p' "$release_manifest")
     case "$release_archive" in routewolf-v[0-9]*.tar.gz) ;; *) return 1 ;; esac
     case "$release_archive" in *[!a-zA-Z0-9.-]*) return 1 ;; esac
-    /usr/sbin/routewolf-stable-update.sh --local "$SCRIPT_DIR/releases/$release_archive" "$release_manifest" || return 1
+    # Lists were already applied by the provisioning step. Installing local
+    # runtime files must also succeed when a repeated list download is offline.
+    /usr/sbin/routewolf-stable-update.sh --provision-local "$SCRIPT_DIR/releases/$release_archive" "$release_manifest" || return 1
     install_runtime_script routewolf-watchdog.sh && install_runtime_script routewolf-healthcheck.sh &&
         install_runtime_script routewolf-youtube.sh "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh"
 }
