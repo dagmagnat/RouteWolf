@@ -2240,7 +2240,7 @@ routewolf_prepare_snapshot() {
     stage=$(mktemp /tmp/routewolf-snapshot-feeds.XXXXXX) || return 1
     awk -v root="$root" '
         $1=="src/gz" && $3 ~ /^https:\/\/(downloads.openwrt.org|archive.openwrt.org|mirror-03.infra.openwrt.org)\/releases\/23\.05\.6\// {
-            sub(/^https:\/\/[^/]+\/releases\/23\.05\.6/, root, $3)
+            sub(/^https:\/\/[^\/]+\/releases\/23\.05\.6/, root, $3)
         }
         {print}
     ' "$feed" > "$stage" || { rm -f "$stage"; return 1; }
@@ -2297,7 +2297,7 @@ opkg_update_with_mirrors() {
             # and snapshot feeds retain their original URLs.
             awk -v host="$mirror" '
                 $1=="src/gz" && $3 ~ /^https:\/\/(downloads.openwrt.org|archive.openwrt.org|mirror-03.infra.openwrt.org)\/releases\/[0-9]+\.[0-9]+\.[0-9]+\// {
-                    sub(/^https:\/\/[^/]+\//, "https://"host"/", $3)
+                    sub(/^https:\/\/[^\/]+\//, "https://"host"/", $3)
                 }
                 $1=="src/gz" && $3 ~ /^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\// {
                     sub(/^https:\/\/raw.githubusercontent.com\/dagmagnat\/RouteWolf\/main\/packages\/openwrt-23\.05\.6\//, "https://"host"/releases/23.05.6/", $3)
