@@ -5498,10 +5498,15 @@ add_internal_wg() {
 
 install_awg_packages() {
     AWG_FEED_ROOT="https://slava-shchipunov.github.io/awg-openwrt"
-    AWG_FEED_KEY_URL="${AWG_FEED_ROOT}/keys/awg-openwrt-feed.pem"
     AWG_LOG="/tmp/routewolf-awg-install.log"
 
     detect_pkg_manager || return 1
+    if [ "$PKG_MANAGER" = apk ] && [ "${AWG_PROFILE_VERSION:-1.0}" = 3.1 ]; then
+        AWG_FEED_ROOT="https://2grey.github.io/awg-openwrt"
+        msg "Selecting the AWG 3.1 feed for this profile." \
+            "Для этого конфига выбран репозиторий AWG 3.1."
+    fi
+    AWG_FEED_KEY_URL="${AWG_FEED_ROOT}/keys/awg-openwrt-feed.pem"
 
     awg_openwrt_version() {
         _v="$(ubus call system board 2>/dev/null | jsonfilter -e '@.release.version' 2>/dev/null)"
@@ -5593,8 +5598,11 @@ install_awg_packages() {
         fi
 
         mkdir -p /etc/apk/keys /etc/apk/repositories.d || return 1
-        cp "$AWG_TMP_KEY" /etc/apk/keys/awg-openwrt-feed.pem || return 1
-        chmod 644 /etc/apk/keys/awg-openwrt-feed.pem 2>/dev/null || true
+        AWG_KEY_FILE=/etc/apk/keys/awg-openwrt-feed.pem
+        [ "$AWG_FEED_ROOT" != https://2grey.github.io/awg-openwrt ] ||
+            AWG_KEY_FILE=/etc/apk/keys/awg-2grey.pem
+        cp "$AWG_TMP_KEY" "$AWG_KEY_FILE" || return 1
+        chmod 644 "$AWG_KEY_FILE" 2>/dev/null || true
 
         AWG_REPO_FILE="/etc/apk/repositories.d/customfeeds.list"
         AWG_REPO_BACKUP="/tmp/routewolf-awg-customfeeds.list.backup.$$"
@@ -5606,7 +5614,7 @@ install_awg_packages() {
 
         AWG_REPO_TMP="/tmp/routewolf-awg-customfeeds.list.$$"
         if [ -f "$AWG_REPO_FILE" ]; then
-            grep -v 'slava-shchipunov.github.io/awg-openwrt/' "$AWG_REPO_FILE" > "$AWG_REPO_TMP" 2>/dev/null || true
+            grep -vE '(slava-shchipunov|2grey)\.github\.io/awg-openwrt/' "$AWG_REPO_FILE" > "$AWG_REPO_TMP" 2>/dev/null || true
         else
             : > "$AWG_REPO_TMP"
         fi

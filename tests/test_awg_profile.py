@@ -233,4 +233,28 @@ install_awg_packages
         self.assertIn('support 3.1; installation is skipped',result.stdout)
         self.assertNotIn('Installing AmneziaWG packages',result.stdout)
 
+    def test_apk_dispatcher_selects_31_feed_for_31_profile(self):
+        installer=function('install_awg_packages')
+        start=installer.index('    install_awg_with_apk_feed() {')
+        end=installer.index('    awg_valid_ipk() {',start)
+        installer=installer[:start]+r'''    install_awg_with_apk_feed() {
+            printf 'FEED:%s\nKEY:%s\n' "$AWG_FEED_ROOT" "$AWG_FEED_KEY_URL"
+            TEST_CAPABILITY=3.1
+        }
+''' +installer[end:]
+        start=installer.index('    awg_already_installed() {')
+        end=installer.index('    awg_verify_install() {',start)
+        installer=installer[:start]+'    awg_already_installed() { return 0; }\n'+installer[end:]
+        result=self.shell(installer+'''
+detect_pkg_manager() { PKG_MANAGER=apk; }
+awg_installed_generation() { echo "$TEST_CAPABILITY"; }
+AWG_PROFILE_VERSION=3.1
+TEST_CAPABILITY=2.0
+install_awg_packages
+''')
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertIn('FEED:https://2grey.github.io/awg-openwrt',result.stdout)
+        self.assertIn('KEY:https://2grey.github.io/awg-openwrt/keys/awg-openwrt-feed.pem',result.stdout)
+        self.assertIn('package capability: 3.1',result.stdout)
+
 if __name__=='__main__': unittest.main()

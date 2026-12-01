@@ -262,11 +262,14 @@ native_profile() (
             awg_resolve_profile_version
             capability=$(awg_installed_generation || :)
             if ! awg_generation_supports "$capability" "$AWG_PROFILE_VERSION"; then
-                [ -z "$capability" ] || fail 'The installed AmneziaWG version is too old for this profile.'
                 prepare_package_index "$protocol"
                 phase packages
                 reason package-install
                 install_awg_packages
+                reason awg-version
+                capability=$(awg_installed_generation || :)
+                awg_generation_supports "$capability" "$AWG_PROFILE_VERSION" ||
+                    fail 'Installed AmneziaWG cannot support this profile version.'
             fi
         elif [ -n "$(missing_components "$protocol")" ]; then
             prepare_package_index "$protocol"
