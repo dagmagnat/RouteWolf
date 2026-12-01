@@ -1193,7 +1193,20 @@ function profileForm(openNodes, removeProfile, awgInfo) {
     option = section.option(form.DummyValue, '_awg_support', _('Поддержка AmneziaWG'));
     option.modalonly = true;
     option.depends('protocol', 'amneziawg');
-    option.cfgvalue = () => awgSupportText(awgInfo);
+    option.renderWidget = () => {
+        const parts = [E('span', {}, ['OpenWrt ' + (awgInfo.release || '—')])];
+        if (awgInfo.installed) {
+            parts.push(E('span', {}, ['AWG ' + awgInfo.installed]));
+            parts.push(E('span', {}, [_('Конфиги: %s').format(awgInfo.installed_profiles)]));
+        }
+        if (awgInfo.available && awgInfo.available !== awgInfo.installed) {
+            parts.push(E('span', {}, [_('В каталоге: AWG %s').format(awgInfo.available)]));
+            parts.push(E('span', {}, [_('Конфиги: %s').format(awgInfo.available_profiles)]));
+        }
+        if (!awgInfo.installed && !awgInfo.available)
+            parts.push(E('span', {}, [_('Требуется проверка пакетов')]));
+        return E('div', { class: 'rw-awg-support', title: awgSupportText(awgInfo) }, parts);
+    };
 
     option = section.option(form.TextValue, 'config', _('Конфигурация клиента'));
     option.rows = 6;
@@ -1666,7 +1679,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=35' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=36' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],

@@ -310,3 +310,13 @@
     .rw-luci .rw-existing-interface .rw-actions { display:flex; flex-wrap:wrap; }
     .rw-luci .rw-existing-interface .rw-actions button { width:100%; }
 }
+
+.rw-awg-support {
+    display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px;
+    box-sizing:border-box; width:100%; padding:7px 10px;
+    font-size:12px; line-height:1.4; color:inherit;
+    background:rgba(70,170,195,.12); border:1px solid rgba(70,170,195,.45);
+    border-radius:4px;
+}
+.rw-awg-support > span { white-space:nowrap; }
+.rw-awg-support > span + span::before { content:'·'; margin-right:8px; opacity:.65; }
