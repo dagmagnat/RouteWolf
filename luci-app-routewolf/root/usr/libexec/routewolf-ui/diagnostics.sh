@@ -30,6 +30,9 @@ case "$proto" in amneziawg|wireguard|openvpn|vless|singbox|outline) ;; *) proto=
 json_add_string protocol "$proto"
 dev=$(sed -n "s/^VPN_ROUTE_DEV='\([A-Za-z0-9_.-]*\)'$/\1/p" /etc/routewolf/route.conf 2>/dev/null | head -n 1)
 case "$dev" in ''|*[!A-Za-z0-9_.-]*) dev= ;; esac
+case "$proto" in
+    vless|singbox|outline) [ -e /etc/routewolf-ui/native-active ] || dev=rwsub0 ;;
+esac
 up=0
 if [ -n "$dev" ]; then
     flags=$(cat "/sys/class/net/$dev/flags" 2>/dev/null || echo 0)

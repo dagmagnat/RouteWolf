@@ -313,6 +313,15 @@ native_profile() (
             fi
         done
     fi
+    if [ "$service" != yes ] && [ "$tool" != openvpn ]; then
+        for existing in $(uci -q -X show network | sed -n 's/^network\.\([a-zA-Z0-9_]*\)=interface$/\1/p'); do
+            [ "$(uci -q get "network.$existing.routewolf_ui_service" || :)" = 1 ] || continue
+            if [ "$(uci -q get "network.$existing.private_key" || :)" = "$private" ]; then
+                reason service-profile-in-use
+                fail 'This client key is assigned to a service tunnel. Use a separate client key.'
+            fi
+        done
+    fi
     peer="routewolf_ui_$dev"
     zone="routewolf_ui_$dev"
     forwarding="${zone}_lan"
