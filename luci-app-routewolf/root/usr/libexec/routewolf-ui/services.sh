@@ -126,9 +126,14 @@ prepare() (
     [ "$(get ui.services_enabled)" = 1 ] || { /etc/init.d/routewolf-ui-services disable; /etc/init.d/routewolf-ui-services stop; exit 0; }
     mkdir -p "$state" "$run"
     [ ! -e /etc/routewolf-ui/paused-route.conf ] && [ ! -e /etc/routewolf-ui/paused-singbox ] || return 1
-    local draft lan profile dev old=0
+    local draft lan profile dev old=0 monitor_paused=0
     draft=$(mktemp -d /tmp/routewolf-services.XXXXXX)
-    trap 'rm -rf "$draft"' EXIT
+    cleanup_prepare() {
+        if [ "$monitor_paused" = 1 ]; then /etc/init.d/routewolf-ui-services start >/dev/null 2>&1 || :; fi
+        rm -rf "$draft"
+    }
+    trap cleanup_prepare EXIT
+    trap 'exit 1' HUP INT TERM
     build_plan "$draft" || exit 1
     lan=$(ubus call network.interface.lan status | jsonfilter -e '@.l3_device')
     render "$draft" "$lan" || exit 1
@@ -145,6 +150,13 @@ prepare() (
     [ ! -f "$state/profiles" ] || cp "$state/profiles" "$draft/old.profiles"
     [ ! -f "$state/body.nft" ] || { cp "$state/body.nft" "$draft/old.nft"; old=1; }
     [ ! -f "$dns" ] || cp "$dns" "$draft/old.conf"
+    # Freeze pool selection while replacing category IDs and their policy.
+    # Deleting the procd instance does not call stop_service: old leases expire
+    # safely if staging takes too long. A failed transaction resumes the old plan.
+    if /etc/init.d/routewolf-ui-services running >/dev/null 2>&1; then
+        ubus call service delete '{"name":"routewolf-ui-services"}' >/dev/null || exit 1
+        monitor_paused=1
+    fi
     if ! load_policy "$draft"; then exit 1; fi
     mkdir -p /tmp/dnsmasq.d
     cp "$draft/dns.conf" "$dns"
@@ -168,6 +180,7 @@ prepare() (
     printf '%s\n' "$lan" > "$state/lan"
     /etc/init.d/routewolf-ui-services enable
     /etc/init.d/routewolf-ui-services restart
+    monitor_paused=0
 )
 
 healthy() {
