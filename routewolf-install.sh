@@ -5668,6 +5668,14 @@ add_internal_wg() {
     exit 0
 }
 
+awg_external_build_required() {
+    # Standard release repositories use numeric x.y.z tags. Fork build IDs
+    # cannot be mapped to another kernel by stripping their suffix.
+    [ -z "${ROUTEWOLF_AWG_IPK_DIR:-}" ] || return 1
+    printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
+    return 0
+}
+
 install_awg_packages() {
     AWG_FEED_ROOT="https://slava-shchipunov.github.io/awg-openwrt"
     AWG_LOG="/tmp/routewolf-awg-install.log"
@@ -6044,6 +6052,12 @@ install_awg_packages() {
             return 0
         fi
         AWG_UPGRADE_PACKAGES=1
+    fi
+    if awg_external_build_required "$(awg_openwrt_version)"; then
+        command -v reason >/dev/null 2>&1 && reason awg-custom-build || :
+        msgc "$C_RED" "This firmware needs an AmneziaWG build for its exact kernel. No standard release URL applies." \
+            "Для этой прошивки нужна сборка AmneziaWG под точное ядро. Стандартный каталог OpenWrt к ней не подходит."
+        return 1
     fi
     if ! awg_can_install_profile "${AWG_PROFILE_VERSION:-1.0}" "${AWG_VERSION:-}" "$(awg_openwrt_version)"; then
         msgc "$C_RED" "The configured package sources have no build for this profile version." \

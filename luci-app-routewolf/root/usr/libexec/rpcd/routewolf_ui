@@ -306,6 +306,11 @@ awg_support() (
     if awg_generation_supports "$installed" "$available"; then available=; fi
     json_init
     json_add_string release "$release"
+    json_add_string distribution "$(ubus call system board | jsonfilter -e '@.release.distribution')"
+    custom_build=0
+    if [ -z "$installed" ] && awg_external_build_required "$release"; then custom_build=1; fi
+    json_add_boolean custom_build "$custom_build"
+    json_add_string kernel "$(uname -r)"
     json_add_string installed "$installed"
     json_add_string installed_profiles "$(awg_supported_profiles "$installed" || :)"
     json_add_string available "$available"
@@ -329,7 +334,7 @@ preflight() (
     if [ "$role" = backup ]; then
         missing="$missing $(missing_backup_tools "$protocol")"
     fi
-    required= installed= available= release= available_profiles= blocked=0
+    required= installed= available= release= available_profiles= blocked=0 custom_build=0
     if [ "$protocol" = amneziawg ] &&
         [ -z "$(uci -q get "routewolf_ui.$profile.existing_ref" || :)" ]; then
         set -- --luci-profile
@@ -346,11 +351,15 @@ preflight() (
             available=$(awg_release_generation "$release" || :)
             available_profiles=$(awg_supported_profiles "$available" || :)
             awg_can_install_profile "$required" "$installed" "$release" || blocked=1
+            if ! awg_generation_supports "$installed" "$required" && awg_external_build_required "$release"; then
+                custom_build=1
+            fi
         fi
     fi
     json_init
     json_add_string protocol "$protocol"
     json_add_boolean awg_blocked "$blocked"
+    json_add_boolean awg_custom_build "$custom_build"
     json_add_string awg_required "$required"
     json_add_string awg_available "$available"
     json_add_string awg_available_profiles "$available_profiles"

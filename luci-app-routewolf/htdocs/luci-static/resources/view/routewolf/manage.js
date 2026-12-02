@@ -52,6 +52,7 @@ const jobErrors = {
     'service-profile-in-use': _('Этот профиль используется сервисным маршрутом. Сначала уберите его из сервисного пула и примените изменения.'),
     'service-routes': _('Не удалось применить сервисные маршруты. Проверьте отдельные клиентские ключи, категории, свободную память и совместимость профилей.'),
     'package-install': _('Не удалось установить компоненты. Проверьте DNS, доступ к репозиторию OpenWrt и свободное место.'),
+    'awg-custom-build': _('Для этой прошивки нужна отдельная сборка AmneziaWG под точное ядро. Готовый пакет стандартной OpenWrt использовать нельзя.'),
     'awg-version': _('Версия AmneziaWG на роутере не поддерживает параметры этого конфига. После обновления модуля может потребоваться перезагрузка роутера.'),
     'awg-profile-too-new': _('Для этой OpenWrt в подключённых источниках нет нужной версии AWG. Выберите конфиг версии, указанной в подсказке поддержки AmneziaWG.'),
     'source-download': _('Не удалось загрузить подписку или её компоненты. Проверьте ссылку и доступ в интернет.'),
@@ -1175,7 +1176,10 @@ function listPanel(result, save, action) {
 }
 
 function awgSupportText(info) {
-    const text = [info.release ? _('OpenWrt %s.').format(info.release) : 'OpenWrt.'];
+    const firmware = info.distribution || 'OpenWrt';
+    const text = [firmware + (info.release ? ' ' + info.release : '') + '.'];
+    if (info.custom_build)
+        text.push(_('Нужна отдельная сборка AmneziaWG под ядро %s. Автоустановка из стандартного каталога недоступна.').format(info.kernel || '?'));
     if (info.installed)
         text.push(_('Установлен AmneziaWG %s. Поддерживаемые конфиги %s.').format(info.installed, info.installed_profiles));
     if (info.available && info.available !== info.installed)
@@ -1312,7 +1316,9 @@ function profileForm(openNodes, removeProfile, awgInfo) {
     option.modalonly = true;
     option.depends('protocol', 'amneziawg');
     option.renderWidget = () => {
-        const parts = [E('span', {}, ['OpenWrt ' + (awgInfo.release || '—')])];
+        const parts = [E('span', {}, [(awgInfo.distribution || 'OpenWrt') + ' ' + (awgInfo.release || '—')])];
+        if (awgInfo.custom_build)
+            parts.push(E('span', { class: 'rw-awg-build-note' }, [_('Нужна сборка AWG под ядро %s').format(awgInfo.kernel || '?')]));
         if (awgInfo.installed) {
             parts.push(E('span', {}, ['AWG ' + awgInfo.installed]));
             parts.push(E('span', {}, [_('Конфиги: %s').format(awgInfo.installed_profiles)]));
@@ -1321,7 +1327,7 @@ function profileForm(openNodes, removeProfile, awgInfo) {
             parts.push(E('span', {}, [_('В каталоге: AWG %s').format(awgInfo.available)]));
             parts.push(E('span', {}, [_('Конфиги: %s').format(awgInfo.available_profiles)]));
         }
-        if (!awgInfo.installed && !awgInfo.available)
+        if (!awgInfo.installed && !awgInfo.available && !awgInfo.custom_build)
             parts.push(E('span', {}, [_('Требуется проверка пакетов')]));
         return E('div', { class: 'rw-awg-support', title: awgSupportText(awgInfo) }, parts);
     };
@@ -1464,6 +1470,14 @@ async function confirmActivation(profile, action, backup = false, quick = false)
     try {
         const role = backup ? 'backup' : 'primary';
         const check = await preflight(profile, role);
+        if (check.awg_custom_build) {
+            ui.showModal(_('Совместимость AmneziaWG'), [
+                E('p', {}, [_('Для прошивки %s нужна сборка AmneziaWG под её точное ядро. Готового пакета в стандартном каталоге нет.').format(check.openwrt_release || '?')]),
+                E('p', {}, [_('Возможны отдельная сборка модуля или реализация в пользовательском пространстве. Пакеты от другой версии OpenWrt принудительно не устанавливаются.')]),
+                E('div', { class: 'right' }, [button(_('Закрыть'), () => ui.hideModal())])
+            ]);
+            return false;
+        }
         if (check.awg_blocked) {
             ui.showModal(_('Несовместимая версия AmneziaWG'), [
                 E('p', {}, [_('Вставленный конфиг требует AWG %s.').format(check.awg_required)]),
@@ -1807,7 +1821,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=37' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=38' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],
