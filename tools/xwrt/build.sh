@@ -46,7 +46,7 @@ curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
     "https://downloads.x-wrt.com/rom/$firmware" -o "$work_dir/firmware.bin"
 echo 'dcd174e13324eee70e238b4bef667ce44c5a511b9f19c10b4d9c619bbb19b13a  firmware.bin' \
     | (cd "$work_dir"; sha256sum --check)
-python3 "$source_dir/inspect.py" "$work_dir/output" "$sdk" "$work_dir/firmware.bin"
+python3 "$source_dir/verify_packages.py" "$work_dir/output" "$sdk" "$work_dir/firmware.bin"
 cp "$source_dir/install-local.sh" "$work_dir/output/"
 mkdir -p "$work_dir/output/sources"
 cp dl/amneziawg-linux-kernel-module-*.tar.gz dl/amneziawg-tools-*.tar.gz "$work_dir/output/sources/"

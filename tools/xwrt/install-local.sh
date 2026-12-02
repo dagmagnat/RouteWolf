@@ -14,20 +14,17 @@ board=$(cat /tmp/sysinfo/board_name)
 kernel=$(opkg status kernel | sed -n 's/^Version: //p')
 [ "$distribution" = X-WRT ] && [ "$release" = "$BUILD_RELEASE" ] && \
 [ "$target" = ramips/mt7620 ] && [ "$board" = xiaomi,miwifi-r3 ] && \
-[ "$kernel" = "$BUILD_KERNEL" ] || {
+[ "$(uname -r)" = "$BUILD_KERNEL_RELEASE" ] && \
+{ [ -z "$kernel" ] || [ "$kernel" = "$BUILD_KERNEL" ]; } || {
     echo "Incompatible firmware: $distribution $release $board $kernel" >&2
     echo "Required: X-WRT $BUILD_RELEASE xiaomi,miwifi-r3 $BUILD_KERNEL" >&2
     exit 1
 }
 (cd "$dir" && sha256sum -c SHA256SUMS)
-# Refuse missing kernel dependencies before OPKG can fetch a module from other feeds.
-for dependency in kmod-udptunnel4 kmod-udptunnel6 kmod-crypto-lib-chacha20poly1305 kmod-crypto-lib-curve25519; do
-    opkg status "$dependency" | grep -q '^Status: .* installed$' || {
-        echo "Missing matching kernel dependency: $dependency. Do not fetch a different kernel build." >&2
-        exit 1
-    }
-done
-echo 'Firmware, kernel ABI, checksums and installed kernel dependencies match.'
+# This X-Wrt image strips OPKG records and defaults force_depends=1 upstream.
+# Verify the actual original modules independently of its dependency resolver.
+(cd / && sha256sum -c "$dir/firmware-modules.sha256")
+echo 'Firmware, module fingerprints, kernel release and package checksums match.'
 [ "${1:---check}" = --install ] || exit 0
 opkg install "$dir/$BUILD_MODULE" "$dir/$BUILD_TOOLS"
 modprobe amneziawg
