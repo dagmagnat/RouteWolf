@@ -161,6 +161,10 @@ if [ "$current" != "$version" ]; then
 fi
 [ "$(cat "$state/runtime_version" 2>/dev/null)" = "$version" ] ||
     { echo 'Runtime has not reached the requested release; retry the update.' >&2; exit 1; }
+if [ "$channel" = main ] && [ -x /etc/init.d/routewolf-ui-services ]; then
+    /etc/init.d/routewolf-ui-services stop || exit 1
+    /etc/init.d/routewolf-ui-services disable || exit 1
+fi
 if [ "$panel" = 1 ]; then
     sh "$work/luci/routewolf-install.sh" --luci-panel
     printf '%s\n' "$panel_sha" > "$state/luci_revision.new"

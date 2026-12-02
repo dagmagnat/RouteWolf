@@ -83,14 +83,27 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
-uci -q get "routewolf_ui.$profile.source" > "$stage/source"
-[ "$(wc -c < "$stage/source")" -le 8192 ] || fail 'Subscription URL or access key is too long.'
+json_input=no
+if [ "$(uci -q get "routewolf_ui.$profile.input_mode" || :)" = json ]; then
+    case "$protocol" in vless|singbox) ;; *) fail 'JSON input requires a subscription engine.' ;; esac
+    json_input=yes
+    uci -q get "routewolf_ui.$profile.config" > "$stage/source"
+    [ "$(wc -c < "$stage/source")" -le 65536 ] || fail 'JSON configuration exceeds 64 KiB.'
+else
+    uci -q get "routewolf_ui.$profile.source" > "$stage/source"
+    [ "$(wc -c < "$stage/source")" -le 8192 ] || fail 'Subscription URL or access key is too long.'
+fi
 if [ "$reserve" = preview ]; then
     case "$protocol" in vless|singbox) ;; *) exit 1 ;; esac
     phase download
     reason source-download
-    grep -q '^https://' "$stage/source" || exit 1
-    sh "$lib/subscription/install.sh" download "$stage" names
+    if [ "$json_input" = yes ]; then
+        cp "$stage/source" "$stage/input"
+        sh "$lib/subscription/install.sh" helper "$stage" names
+    else
+        grep -q '^https://' "$stage/source" || exit 1
+        sh "$lib/subscription/install.sh" download "$stage" names
+    fi
     render=render
     [ "$protocol" != vless ] || render=render-xray
     [ "$mode" != inverse ] || mode=full
@@ -99,7 +112,7 @@ if [ "$reserve" = preview ]; then
     "$lib/nodes.sh" preview "$profile" "$stage/config.json" "$stage/names.json" "$stage/expiry"
     exit
 fi
-if [ "$protocol" = vless ]; then
+if [ "$protocol" = vless ] && [ "$json_input" != yes ]; then
     case "$(cat "$stage/source")" in https://*|vless://*) ;; *) fail 'Expected a VLESS link or HTTPS subscription.' ;; esac
 fi
 prepare_package_index "$protocol"
@@ -113,6 +126,10 @@ fi
 [ -z "$(missing_components "$protocol")" ] || exit 1
 phase download
 reason source-download
+if [ "$json_input" = yes ]; then
+    cp "$stage/source" "$stage/input"
+    sh "$lib/subscription/install.sh" helper "$stage" "$protocol"
+else
 case "$(cat "$stage/source")" in
     https://*)
         sh "$lib/subscription/install.sh" download "$stage" "$protocol"
@@ -140,6 +157,7 @@ case "$(cat "$stage/source")" in
         ;;
     *) fail 'Invalid access key or HTTPS subscription.' ;;
 esac
+fi
 phase config
 reason config-invalid
 if sh "$lib/subscription/install.sh" prepare "$stage" "$mode" "$protocol"; then

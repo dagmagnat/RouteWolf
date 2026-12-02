@@ -229,7 +229,7 @@ library() (
     json_get_var group group
     json_get_var limit limit
     case "$kind" in all|domains|ipv4|ipv6) ;; *) return 1 ;; esac
-    case "${group:-all}" in all|4pda|youtube|meta|telegram) ;; *) return 1 ;; esac
+    case "${group:-all}" in all|4pda|youtube|meta|telegram|ai|discord) ;; *) return 1 ;; esac
     case "$offset" in ''|*[!0-9]*) return 1 ;; esac
     case "${limit:-35}" in 35|150) ;; *) return 1 ;; esac
     [ "${#offset}" -le 6 ] && [ "${#query}" -le 80 ] || return 1
@@ -373,8 +373,9 @@ job_start() {
 }
 
 case "${1:-}:${2:-}" in
-    list:) printf '%s\n' '{"awg_support":{},"status":{},"job_status":{},"preflight":{"profile":"string","role":"string"},"geodata":{"kind":"string","category":"string"},"library":{"kind":"string","query":"string","offset":"string","group":"string","limit":"string"},"nodes":{"profile":"string"},"list_report":{},"components":{},"interfaces":{},"job":{"action":"string","profile":"string"},"startup":{"action":"string"},"code_updates":{"action":"string"},"list_schedule":{"action":"string"}}' ;;
+    list:) printf '%s\n' '{"diagnostics":{},"awg_support":{},"status":{},"job_status":{},"preflight":{"profile":"string","role":"string"},"geodata":{"kind":"string","category":"string"},"library":{"kind":"string","query":"string","offset":"string","group":"string","limit":"string"},"nodes":{"profile":"string"},"list_report":{},"components":{},"interfaces":{},"job":{"action":"string","profile":"string"},"startup":{"action":"string"},"code_updates":{"action":"string"},"list_schedule":{"action":"string"}}' ;;
     call:status) status ;;
+    call:diagnostics) /usr/libexec/routewolf-ui/diagnostics.sh ;;
     call:awg_support) awg_support ;;
     call:job_status) job_status ;;
     call:preflight) preflight ;;

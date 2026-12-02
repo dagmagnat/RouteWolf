@@ -5,6 +5,7 @@
       "ubus": {
         "routewolf_ui": [
           "status",
+          "diagnostics",
           "awg_support",
           "job_status",
           "preflight",
