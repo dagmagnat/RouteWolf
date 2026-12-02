@@ -1,0 +1,37 @@
+Package: kernel
+Version: 6.18.64~3184648b45779bbd00eb79855ba7b3a3-r1
+Status: install ok installed
+Architecture: mipsel_24kc
+Description: Verified original X-Wrt firmware component
+
+Package: libc
+Version: 1.2.6-r5
+Status: install ok installed
+Essential: yes
+Architecture: mipsel_24kc
+Description: Verified original X-Wrt firmware component
+
+Package: kmod-udptunnel4
+Version: 6.18.64-r1
+Status: install ok installed
+Architecture: mipsel_24kc
+Description: Verified original X-Wrt firmware component
+
+Package: kmod-udptunnel6
+Version: 6.18.64-r1
+Status: install ok installed
+Architecture: mipsel_24kc
+Description: Verified original X-Wrt firmware component
+
+Package: kmod-crypto-lib-chacha20poly1305
+Version: 6.18.64-r1
+Status: install ok installed
+Architecture: mipsel_24kc
+Description: Verified original X-Wrt firmware component
+
+Package: kmod-crypto-lib-curve25519
+Version: 6.18.64-r1
+Status: install ok installed
+Architecture: mipsel_24kc
+Description: Verified original X-Wrt firmware component
+

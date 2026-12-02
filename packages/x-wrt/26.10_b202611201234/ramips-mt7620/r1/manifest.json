@@ -1,0 +1,36 @@
+{
+  "distribution": "X-WRT",
+  "firmware": "26.10_b202611201234",
+  "target": "ramips/mt7620",
+  "architecture": "mipsel_24kc",
+  "board": "xiaomi,miwifi-r3",
+  "hardware_tested": false,
+  "kernel_package_version": "6.18.64~3184648b45779bbd00eb79855ba7b3a3-r1",
+  "package_database_stripped": true,
+  "original_modules": {
+    "lib/modules/6.18.64/libcurve25519.ko": "80e0fc10656e0b82711dad285c4de5a59453101823d3186026884d9224199ffd",
+    "lib/modules/6.18.64/libchacha20poly1305.ko": "d911be6048ff28e02a86678a92e9e0a286fb6c9be7110723c4fd4fdd11405b1b",
+    "lib/modules/6.18.64/libchacha.ko": "b10c659b01bf21421eec3697373998887cfdad0e0206d42fc8a40992dce2c1e3",
+    "lib/modules/6.18.64/libpoly1305.ko": "7b4a43232669857667c21fa80b9fc0daf3c107bbad44bd2c54a43c8c9e088f28",
+    "lib/modules/6.18.64/ip6_udp_tunnel.ko": "97bd2fd7e09d8e292ae9a58411e0e1f1ca65a804255edd18c521665f457bb392",
+    "lib/modules/6.18.64/udp_tunnel.ko": "625720d484b576f9584f81ed6c1702114e56ae32784fcd8cf59b613247b04e2c",
+    "lib/modules/6.18.64/wireguard.ko": "9867908162fdb2166e36d0683232b76bbea5b890d9b328b2f1f69a3ff46409b4",
+    "lib/libc.so": "cf668c1149f6294b27fb80b6b7d0531a980e61ef765c5711cba208933b17a729"
+  },
+  "firmware_sha256": "dcd174e13324eee70e238b4bef667ce44c5a511b9f19c10b4d9c619bbb19b13a",
+  "vermagic": [
+    "vermagic=6.18.64 mod_unload MIPS32_R2 32BIT "
+  ],
+  "packages": [
+    {
+      "file": "amneziawg-tools_3.1.20260812-r1_mipsel_24kc.ipk",
+      "sha256": "885d3eec7368fbbcaa6bb0f5d37abbbac62291f0ee74d5bbed0f0bca8d774986",
+      "control": "Package: amneziawg-tools\nVersion: 3.1.20260812-r1\nDepends: libc, kmod-amneziawg\nProvides: amneziawg-tools-any\nSource: feeds/base/routewolf-awg/amneziawg-tools\nSourceName: amneziawg-tools\nLicense: GPL-2.0-only AND Apache-2.0\nLicenseFiles: COPYING\nSection: net\nSourceDateEpoch: 1786573489\nURL: https://github.com/amnezia-vpn/amneziawg-tools\nArchitecture: mipsel_24kc\nInstalled-Size: 81920\nDescription:  AmneziaWG control utility and netifd protocol\n"
+    },
+    {
+      "file": "kmod-amneziawg_6.18.64.3.1.20261113.02-r1_mipsel_24kc.ipk",
+      "sha256": "73eb52906887dd8f987cc4a5ca5ae2e215a9bbcfee5749171c69a54f901e5ca7",
+      "control": "Package: kmod-amneziawg\nVersion: 6.18.64.3.1.20261113.02-r1\nDepends: kernel (=6.18.64~3184648b45779bbd00eb79855ba7b3a3-r1), kmod-udptunnel4, kmod-udptunnel6, kmod-crypto-lib-chacha20poly1305, kmod-crypto-lib-curve25519\nProvides: kmod-amneziawg-any\nSource: feeds/base/routewolf-awg/kmod-amneziawg\nSourceName: amneziawg\nLicense: GPL-2.0-only\nLicenseFiles: COPYING\nSection: kernel\nSourceDateEpoch: 1794573248\nArchitecture: mipsel_24kc\nInstalled-Size: 102400\nDescription:  AmneziaWG 3.1 for the exact X-Wrt SDK kernel\n"
+    }
+  ]
+}

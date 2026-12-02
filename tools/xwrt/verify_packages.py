@@ -79,6 +79,13 @@ with tempfile.TemporaryDirectory(prefix='rw-firmware-') as scratch:
         if deps:
             pending.extend(n.replace('-', '_') for n in deps[1].decode().split(',') if n)
     print('Original firmware module hashes and vermagic verified:', original_vermagic)
+    # This firmware uses musl 1.2.6, package/libs/toolchain PKG_RELEASE=5
+    # at the pinned X-Wrt source revision. Verify its actual loader as well.
+    libc_path = 'lib/libc.so'
+    libc = subprocess.check_output(['unsquashfs', '-cat', str(root), libc_path])
+    if b'1.2.6' not in libc:
+        raise SystemExit('Unexpected firmware musl version.')
+    module_hashes[libc_path] = hashlib.sha256(libc).hexdigest()
 modules = list((sdk / 'build_dir').rglob('amneziawg.ko'))
 vermagic = []
 for module in modules:
@@ -108,3 +115,12 @@ for value in [kernel_version, kernel_package['file'], tools['file']]:
     f"BUILD_TOOLS='{tools['file']}'\n")
 (output / 'firmware-modules.sha256').write_text(''.join(f'{digest}  {path}\n'
                                                        for path, digest in sorted(module_hashes.items())))
+inventory = {'kernel': kernel_version, 'libc': '1.2.6-r5'}
+inventory.update({name: kernel_release + '-r1' for name in [
+    'kmod-udptunnel4', 'kmod-udptunnel6', 'kmod-crypto-lib-chacha20poly1305',
+    'kmod-crypto-lib-curve25519']})
+(output / 'firmware-inventory').write_text(''.join(
+    f'Package: {name}\nVersion: {version}\nStatus: install ok installed\n'
+    + ('Essential: yes\n' if name == 'libc' else '') +
+    'Architecture: mipsel_24kc\nDescription: Verified original X-Wrt firmware component\n\n'
+    for name, version in inventory.items()))
