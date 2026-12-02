@@ -2054,6 +2054,14 @@ handle_existing_routing_config() {
 # Keep all package operations behind these helpers.
 detect_pkg_manager() {
     local release_major
+    # Forks such as X-Wrt 26.x can retain OPKG. A single installed manager
+    # is authoritative; use release defaults only when both binaries exist.
+    if command -v opkg >/dev/null 2>&1 && ! command -v apk >/dev/null 2>&1; then
+        PKG_MANAGER=opkg; return 0
+    fi
+    if command -v apk >/dev/null 2>&1 && ! command -v opkg >/dev/null 2>&1; then
+        PKG_MANAGER=apk; return 0
+    fi
     release_major=${VERSION_ID:-$(sed -n "s/^DISTRIB_RELEASE=['\"]*\([0-9][0-9]*\)\..*/\1/p" /etc/openwrt_release 2>/dev/null)}
     case "$release_major" in
         23|24) PKG_MANAGER=opkg ;;
