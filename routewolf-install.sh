@@ -4795,8 +4795,8 @@ add_routewolf() {
             uci set firewall.@ipset[-1].match='dst_net'
             uci set firewall.@ipset[-1].loadfile='/tmp/lst/ipv4.lst'
         else
-            uci set "$set_ref.match='dst_net'"
-            uci set "$set_ref.loadfile='/tmp/lst/ipv4.lst'"
+            uci set "$set_ref.match=dst_net"
+            uci set "$set_ref.loadfile=/tmp/lst/ipv4.lst"
         fi
 
         rule_ref=$(uci_sections_by_option firewall rule name mark_subnet | head -n 1)
@@ -4812,13 +4812,13 @@ add_routewolf() {
             uci set firewall.@rule[-1].target='MARK'
             uci set firewall.@rule[-1].family='ipv4'
         else
-            uci set "$rule_ref.src='lan'"
-            uci set "$rule_ref.dest='*'"
-            uci set "$rule_ref.proto='all'"
-            uci set "$rule_ref.ipset='vpn_subnets'"
-            uci set "$rule_ref.set_mark='0x1'"
-            uci set "$rule_ref.target='MARK'"
-            uci set "$rule_ref.family='ipv4'"
+            uci set "$rule_ref.src=lan"
+            uci set "$rule_ref.dest=*"
+            uci set "$rule_ref.proto=all"
+            uci set "$rule_ref.ipset=vpn_subnets"
+            uci set "$rule_ref.set_mark=0x1"
+            uci set "$rule_ref.target=MARK"
+            uci set "$rule_ref.family=ipv4"
         fi
         uci commit firewall
     }
@@ -4831,8 +4831,8 @@ add_routewolf() {
             uci set firewall.@ipset[-1].match='dst_ip'
             uci set firewall.@ipset[-1].family='ipv6'
         else
-            uci set "$set_ref.match='dst_ip'"
-            uci set "$set_ref.family='ipv6'"
+            uci set "$set_ref.match=dst_ip"
+            uci set "$set_ref.family=ipv6"
         fi
 
         rule_ref=$(uci_sections_by_option firewall rule name mark_domains6 | head -n 1)
@@ -4847,13 +4847,13 @@ add_routewolf() {
             uci set firewall.@rule[-1].target='MARK'
             uci set firewall.@rule[-1].family='ipv6'
         else
-            uci set "$rule_ref.src='lan'"
-            uci set "$rule_ref.dest='*'"
-            uci set "$rule_ref.proto='all'"
-            uci set "$rule_ref.ipset='vpn_domains6'"
-            uci set "$rule_ref.set_mark='0x1'"
-            uci set "$rule_ref.target='MARK'"
-            uci set "$rule_ref.family='ipv6'"
+            uci set "$rule_ref.src=lan"
+            uci set "$rule_ref.dest=*"
+            uci set "$rule_ref.proto=all"
+            uci set "$rule_ref.ipset=vpn_domains6"
+            uci set "$rule_ref.set_mark=0x1"
+            uci set "$rule_ref.target=MARK"
+            uci set "$rule_ref.family=ipv6"
         fi
         uci commit firewall
     }
@@ -4867,9 +4867,9 @@ add_routewolf() {
             uci set firewall.@ipset[-1].family='ipv6'
             uci set firewall.@ipset[-1].loadfile='/tmp/lst/ipv6.lst'
         else
-            uci set "$set_ref.match='dst_net'"
-            uci set "$set_ref.family='ipv6'"
-            uci set "$set_ref.loadfile='/tmp/lst/ipv6.lst'"
+            uci set "$set_ref.match=dst_net"
+            uci set "$set_ref.family=ipv6"
+            uci set "$set_ref.loadfile=/tmp/lst/ipv6.lst"
         fi
 
         rule_ref=$(uci_sections_by_option firewall rule name mark_subnet6 | head -n 1)
@@ -4884,13 +4884,13 @@ add_routewolf() {
             uci set firewall.@rule[-1].target='MARK'
             uci set firewall.@rule[-1].family='ipv6'
         else
-            uci set "$rule_ref.src='lan'"
-            uci set "$rule_ref.dest='*'"
-            uci set "$rule_ref.proto='all'"
-            uci set "$rule_ref.ipset='vpn_subnets6'"
-            uci set "$rule_ref.set_mark='0x1'"
-            uci set "$rule_ref.target='MARK'"
-            uci set "$rule_ref.family='ipv6'"
+            uci set "$rule_ref.src=lan"
+            uci set "$rule_ref.dest=*"
+            uci set "$rule_ref.proto=all"
+            uci set "$rule_ref.ipset=vpn_subnets6"
+            uci set "$rule_ref.set_mark=0x1"
+            uci set "$rule_ref.target=MARK"
+            uci set "$rule_ref.family=ipv6"
         fi
         uci commit firewall
     }
