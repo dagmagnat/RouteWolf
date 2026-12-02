@@ -5672,6 +5672,7 @@ awg_external_build_required() {
     # Standard release repositories use numeric x.y.z tags. Fork build IDs
     # cannot be mapped to another kernel by stripping their suffix.
     [ -z "${ROUTEWOLF_AWG_IPK_DIR:-}" ] || return 1
+    [ -n "$1" ] || return 1
     printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
     return 0
 }
