@@ -436,7 +436,7 @@ const serviceCategories = [
 const readDiagnostics = rpc.declare({ object: 'routewolf_ui', method: 'diagnostics', reject: true });
 
 function diagnosticsPanel() {
-    const output = E('div');
+    const output = E('div', { class: 'rw-diagnostic-output' });
     let report = null;
     const download = button(_('Скачать отчёт'), () => {
         if (!report) return;
@@ -478,7 +478,7 @@ function diagnosticsPanel() {
     };
     return { panel: E('div', {}, [
         E('h3', {}, [_('Диагностика и использование списков')]),
-        E('div', { class: 'rw-actions' }, [button(_('Обновить снимок'), ui.createHandlerFn(null, load)), download]), output
+        E('div', { class: 'rw-actions rw-diagnostic-actions' }, [button(_('Обновить снимок'), ui.createHandlerFn(null, load)), download]), output
     ]), open: load };
 }
 
@@ -1821,7 +1821,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=38' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=39' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],
