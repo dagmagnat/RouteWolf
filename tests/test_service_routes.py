@@ -66,6 +66,11 @@ class ServicePacketTests(unittest.TestCase):
         self.cmd('ip', 'link', 'add', 'rws-test-lan', 'type', 'veth', 'peer', 'name', 'rws-test-client')
         for dev in ('rws-test-lan', 'rws-test-client'):
             self.cmd('ip', 'link', 'set', dev, 'up')
+        for dev, address in (('rws-test-wan', '198.18.11.1/24'), ('rws-test-vpn', '198.18.12.1/24')):
+            self.cmd('ip', 'link', 'add', dev, 'type', 'dummy')
+            self.cmd('ip', 'link', 'set', dev, 'up')
+            self.cmd('ip', 'addr', 'add', address, 'dev', dev)
+        self.cmd('ip', '-4', 'route', 'add', '203.0.113.11/32', 'dev', 'rws-test-wan')
         script = definitions(self.root)+f'''
 lib="{LIB.as_posix()}"
 state="{self.root.as_posix()}"
@@ -77,13 +82,17 @@ load_policy "$state"
         self.cmd('nft', 'add', 'chain', 'inet', 'routewolf_services', 'audit',
                  '{ type filter hook prerouting priority -138; policy accept; }')
         for mark in ('0x10010000', '0x30010000', '0x40000000', '0'):
-            self.cmd('nft', 'add', 'rule', 'inet', 'routewolf_services', 'audit', 'meta', 'mark', mark, 'counter')
+            self.cmd('nft', 'add', 'rule', 'inet', 'routewolf_services', 'audit',
+                     'iifname', 'rws-test-lan', 'ip', 'saddr', '192.0.2.2',
+                     'meta', 'l4proto', 'udp', 'meta', 'mark', mark, 'counter')
         self.cmd('nft', 'add', 'element', 'inet', 'routewolf_services', 'd1', '{ 203.0.113.11 }')
 
     def tearDown(self):
         script = FUNCTIONS+f'\nstate="{self.root.as_posix()}"\nstop\n'
         subprocess.run(['sh', '-s'], input=script, text=True, capture_output=True, timeout=10)
         subprocess.run(['ip', 'link', 'del', 'rws-test-lan'], capture_output=True)
+        for dev in ('rws-test-wan', 'rws-test-vpn'):
+            subprocess.run(['ip', 'link', 'del', dev], capture_output=True)
         self.temp.cleanup()
 
     def send_udp(self, destination):
@@ -107,10 +116,13 @@ load_policy "$state"
         return [e['counter']['packets'] for row in data['nftables'] if 'rule' in row for e in row['rule']['expr'] if 'counter' in e]
 
     def test_udp_is_classified_and_expired_tunnel_cannot_fall_through_to_wan(self):
+        self.assertIn('dev rws-test-wan', self.cmd('ip', '-4', 'route', 'get', '203.0.113.11'))
         self.send_udp('203.0.113.11')
         self.assertEqual(self.counters()[0], 1)
         blocked = subprocess.run(['ip', '-4', 'route', 'get', '203.0.113.11', 'mark', '0x10010000'], capture_output=True)
         self.assertNotEqual(blocked.returncode, 0)
+        self.cmd('ip', '-4', 'route', 'add', 'default', 'dev', 'rws-test-vpn', 'metric', '10', 'table', '221')
+        self.assertIn('dev rws-test-vpn', self.cmd('ip', '-4', 'route', 'get', '203.0.113.11', 'mark', '0x30010000'))
         self.cmd('nft', 'add', 'element', 'inet', 'routewolf_services', 'live1', '{ "rws-test-lan" timeout 1s }')
         self.send_udp('203.0.113.11')
         self.assertEqual(self.counters()[1], 1)
@@ -120,3 +132,6 @@ load_policy "$state"
         self.send_udp('198.51.100.20')
         counts = self.counters()
         self.assertEqual(counts, [2, 1, 1, 1])
+        blocked = subprocess.run(['ip', '-4', 'route', 'get', '203.0.113.11', 'mark', '0x10010000'], capture_output=True)
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertIn('dev rws-test-wan', self.cmd('ip', '-4', 'route', 'get', '203.0.113.11'))
