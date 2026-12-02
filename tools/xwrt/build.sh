@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Build only in a disposable Linux directory, never on a router.
+set -euo pipefail
+source_dir=$(cd "$(dirname "$0")" && pwd)
+work_dir=${1:?Usage: build.sh ABSOLUTE_EMPTY_BUILD_DIRECTORY}
+[[ "$work_dir" = /* && ! -e "$work_dir" ]] || {
+    echo 'Supply an absolute, new build directory.' >&2; exit 1;
+}
+mkdir -p "$work_dir/output"
+exec > >(tee "$work_dir/output/build.log") 2>&1
+sdk_name=x-wrt-sdk-26.10_b202611201234-ramips-mt7620_gcc-15.3.0_musl.Linux-x86_64
+curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+    "https://downloads.x-wrt.com/rom/sdk/$sdk_name.tar.zst" -o "$work_dir/sdk.tar.zst"
+sha256sum "$work_dir/sdk.tar.zst" | tee "$work_dir/output/sdk.sha256"
+if [[ -f "$source_dir/sdk.sha256" ]]; then
+    (cd "$work_dir"; sha256sum --check "$source_dir/sdk.sha256")
+fi
+tar --zstd -xf "$work_dir/sdk.tar.zst" -C "$work_dir"
+sdk="$work_dir/$sdk_name"
+[[ -d "$sdk/staging_dir" && -f "$sdk/include/kernel.mk" ]] || exit 1
+cp -a "$source_dir/packages" "$sdk/package/routewolf-awg"
+cd "$sdk"
+cp .config "$work_dir/output/sdk.config"
+find build_dir -name Module.symvers -o -name .vermagic -o -name kernel.release \
+    | tee "$work_dir/output/kernel-files.txt"
+find build_dir -name .vermagic -exec sh -c 'printf "%s: " "$1"; cat "$1"' sh {} \; \
+    | tee "$work_dir/output/kernel-abi.txt"
+cat >> .config <<'EOF'
+CONFIG_PACKAGE_kmod-amneziawg=m
+CONFIG_PACKAGE_amneziawg-tools=m
+EOF
+make defconfig
+make -j2 package/routewolf-awg/kmod-amneziawg/compile V=s
+make -j2 package/routewolf-awg/amneziawg-tools/compile V=s
+find bin -type f \( -name '*amneziawg*.ipk' -o -name '*amneziawg*.apk' \) \
+    -exec cp {} "$work_dir/output/" \;
+find build_dir -name amneziawg.ko -exec file {} \; | tee "$work_dir/output/module-file.txt"
+python3 "$source_dir/inspect.py" "$work_dir/output" "$sdk"

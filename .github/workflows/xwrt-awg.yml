@@ -1,0 +1,30 @@
+name: X-Wrt AmneziaWG packages
+on:
+  push:
+    branches: [testing, 'feature/**']
+    paths: ['tools/xwrt/**', '.github/workflows/xwrt-awg.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  xiaomi-r3:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDK build prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison gawk gettext \
+            libncurses-dev libssl-dev libelf-dev python3-setuptools rsync swig \
+            unzip zlib1g-dev zstd file squashfs-tools
+      - name: Build exact X-Wrt 26.10 MT7620 packages
+        run: bash tools/xwrt/build.sh "$RUNNER_TEMP/xwrt-awg"
+      - name: Retain build results and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xwrt-26.10-mt7620-amneziawg
+          path: ${{ runner.temp }}/xwrt-awg/output/
+          if-no-files-found: warn
+          retention-days: 30
