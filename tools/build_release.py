@@ -14,9 +14,9 @@ NAME = re.search(r'^PROJECT_VERSION="([a-zA-Z0-9._-]+)"$', (ROOT / 'routewolf-in
 RELEASES = ROOT / 'releases'
 MANIFEST = RELEASES / (f'v{VERSION}.manifest' if VERSION >= 60 else 'stable.manifest')
 PANEL = RELEASES / f'routewolf-luci-v{VERSION}.tar.gz'
-PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r68.tar.gz' if VERSION == 60 else None
-PANEL_MANIFEST = RELEASES / 'luci-v60-r68.manifest' if VERSION == 60 else None
-MAINTENANCE = RELEASES / 'runtime-v60-r68.tar.gz'
+PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r69.tar.gz' if VERSION == 60 else None
+PANEL_MANIFEST = RELEASES / 'luci-v60-r69.manifest' if VERSION == 60 else None
+MAINTENANCE = RELEASES / 'runtime-v60-r69.tar.gz'
 PANEL_CURRENT = RELEASES / 'luci-current.manifest'
 MIGRATION_AGENT = RELEASES / 'routewolf-migrate-v60-r3.sh' if VERSION == 60 else None
 AGENT_PATH = 'usr/sbin/routewolf-stable-update.sh'
@@ -68,6 +68,7 @@ def panel_files():
     paths.extend(p for directory in ('root', 'htdocs') for p in (app / directory).rglob('*') if p.is_file())
     paths.extend(ROOT / 'subscription' / p for p in ('install.sh', 'controller.sh', 'engine.init', 'monitor.init',
                                                      'assets.txt', 'assets-vless.txt', 'assets-names.txt'))
+    paths.extend(p for p in (ROOT / 'platforms').rglob('*') if p.is_file())
     text = {'.sh', '.init', '.js', '.css', '.json', '.awk', '.uc', '.txt', '.lst'}
     files = {}
     for path in paths:

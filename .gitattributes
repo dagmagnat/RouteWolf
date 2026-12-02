@@ -10,3 +10,7 @@
 *.ipk binary
 *.gz binary
 *.sig binary
+SHA256SUMS text eol=lf
+*.sha256 text eol=lf
+*.env text eol=lf
+firmware-inventory text eol=lf
