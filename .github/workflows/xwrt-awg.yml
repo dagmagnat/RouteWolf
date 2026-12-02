@@ -18,8 +18,22 @@ jobs:
           sudo apt-get install -y -qq build-essential clang flex bison gawk gettext \
             libncurses-dev libssl-dev libelf-dev python3-setuptools rsync swig \
             unzip zlib1g-dev zstd file squashfs-tools
+      - name: Restore pinned SDK
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/xwrt-sdk.tar.zst
+          key: xwrt-sdk-dd9bbe793e011ca17d5e534757cf5815cd0df53bd842d6c48fc0cac670584806
       - name: Build exact X-Wrt 26.10 MT7620 packages
+        env:
+          XWRT_SDK_ARCHIVE: ${{ runner.temp }}/xwrt-sdk.tar.zst
         run: bash tools/xwrt/build.sh "$RUNNER_TEMP/xwrt-awg"
+      - name: Cache verified SDK for repeat builds
+        if: always() && steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/xwrt-sdk.tar.zst
+          key: xwrt-sdk-dd9bbe793e011ca17d5e534757cf5815cd0df53bd842d6c48fc0cac670584806
       - name: Retain build results and diagnostics
         if: always()
         uses: actions/upload-artifact@v4

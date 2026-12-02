@@ -9,10 +9,17 @@ work_dir=${1:?Usage: build.sh ABSOLUTE_EMPTY_BUILD_DIRECTORY}
 mkdir -p "$work_dir/output"
 exec > >(tee "$work_dir/output/build.log") 2>&1
 sdk_name=x-wrt-sdk-26.10_b202611201234-ramips-mt7620_gcc-15.3.0_musl.Linux-x86_64
-curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
-    "https://downloads.x-wrt.com/rom/sdk/$sdk_name.tar.zst" -o "$work_dir/sdk.tar.zst"
+if [[ -n "${XWRT_SDK_ARCHIVE:-}" && -f "$XWRT_SDK_ARCHIVE" ]]; then
+    cp "$XWRT_SDK_ARCHIVE" "$work_dir/sdk.tar.zst"
+else
+    curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+        "https://downloads.x-wrt.com/rom/sdk/$sdk_name.tar.zst" -o "$work_dir/sdk.tar.zst"
+fi
 sha256sum "$work_dir/sdk.tar.zst" | tee "$work_dir/output/sdk.sha256"
 (cd "$work_dir"; sha256sum --check "$source_dir/sdk.sha256")
+if [[ -n "${XWRT_SDK_ARCHIVE:-}" && ! -f "$XWRT_SDK_ARCHIVE" ]]; then
+    cp "$work_dir/sdk.tar.zst" "$XWRT_SDK_ARCHIVE"
+fi
 tar --zstd -xf "$work_dir/sdk.tar.zst" -C "$work_dir"
 sdk="$work_dir/$sdk_name"
 [[ -d "$sdk/staging_dir" && -f "$sdk/include/kernel.mk" ]] || exit 1
@@ -40,6 +47,7 @@ curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
 echo 'dcd174e13324eee70e238b4bef667ce44c5a511b9f19c10b4d9c619bbb19b13a  firmware.bin' \
     | (cd "$work_dir"; sha256sum --check)
 python3 "$source_dir/inspect.py" "$work_dir/output" "$sdk" "$work_dir/firmware.bin"
+cp "$source_dir/install-local.sh" "$work_dir/output/"
 mkdir -p "$work_dir/output/sources"
 cp dl/amneziawg-linux-kernel-module-*.tar.gz dl/amneziawg-tools-*.tar.gz "$work_dir/output/sources/"
 cp -a "$source_dir/packages" "$work_dir/output/sources/recipes"
