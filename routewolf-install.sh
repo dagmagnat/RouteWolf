@@ -6109,9 +6109,17 @@ routewolf_save_channel() {
 }
 
 install_project_entrypoints() {
+    local staged
     mkdir -p /usr/libexec/routewolf || return 1
-    cp "$SCRIPT_DIR/update.sh" /usr/libexec/routewolf/project-update.sh &&
-        cp "$SCRIPT_DIR/project-entrypoint.sh" /usr/sbin/routewolf-update.sh &&
+    # rw update can be executing this file while its child installs the panel.
+    # Rename a verified new inode instead of truncating the running shell input.
+    staged=$(mktemp /usr/libexec/routewolf/project-update.sh.XXXXXX) || return 1
+    if ! sh -n "$SCRIPT_DIR/update.sh" || ! cp "$SCRIPT_DIR/update.sh" "$staged" ||
+       ! chmod 755 "$staged" || ! mv -f "$staged" /usr/libexec/routewolf/project-update.sh; then
+        rm -f "$staged"
+        return 1
+    fi
+    cp "$SCRIPT_DIR/project-entrypoint.sh" /usr/sbin/routewolf-update.sh &&
         cp "$SCRIPT_DIR/routewolf-uninstall.sh" /usr/sbin/routewolf-uninstall.sh &&
         cp "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/components.sh" \
             "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/dependencies.sh" /usr/libexec/routewolf/ &&
