@@ -14,8 +14,15 @@ Linux-команда для повторения: `bash tools/xwrt/build.sh /tmp
 - [Модуль AmneziaWG 3.1](https://github.com/amnezia-vpn/amneziawg-linux-kernel-module/tree/63ed35de3d3f135b17e8eae0b84949e7700303be), GPL-2.0.
 - [Утилита awg 3.1](https://github.com/amnezia-vpn/amneziawg-tools/tree/ee0f0a9aa34ff0a0da4b3433b9512781cfe02843), GPL-2.0.
 - [Обработчик netifd и watchdog](https://github.com/2Grey/awg-openwrt/tree/b757104ca63c04c9d11bf95dcaae42523cbf8552/amneziawg-tools/files),
-  авторы и Apache-2.0 указаны в самих файлах; сохранены без изменений.
+  Apache-2.0 для обработчика, GPL-2.0 для watchdog; авторы указаны в самих
+  файлах, которые сохранены без изменений.
 - [Официальный SDK X-Wrt](https://downloads.x-wrt.com/rom/sdk/).
+
+SDK содержит Linux **6.18.64**. SHA-256 SDK закреплён в `sdk.sha256` после
+загрузки по HTTPS с официального сайта. Дополнительно сборка извлекает
+оригинальную прошивку (её SHA-256 сверен с официальным `sha256sums.txt`) и
+сравнивает полную зависимость `kernel`, включая ABI, с модулем. Сборка
+останавливается при несовпадении.
 
 После сборки необходимо сравнить зависимость `kernel` пакета с установленной
 прошивкой, проверить загрузку модуля и netifd, затем рукопожатие, TCP/UDP,

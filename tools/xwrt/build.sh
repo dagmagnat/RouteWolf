@@ -12,14 +12,13 @@ sdk_name=x-wrt-sdk-26.10_b202611201234-ramips-mt7620_gcc-15.3.0_musl.Linux-x86_6
 curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
     "https://downloads.x-wrt.com/rom/sdk/$sdk_name.tar.zst" -o "$work_dir/sdk.tar.zst"
 sha256sum "$work_dir/sdk.tar.zst" | tee "$work_dir/output/sdk.sha256"
-if [[ -f "$source_dir/sdk.sha256" ]]; then
-    (cd "$work_dir"; sha256sum --check "$source_dir/sdk.sha256")
-fi
+(cd "$work_dir"; sha256sum --check "$source_dir/sdk.sha256")
 tar --zstd -xf "$work_dir/sdk.tar.zst" -C "$work_dir"
 sdk="$work_dir/$sdk_name"
 [[ -d "$sdk/staging_dir" && -f "$sdk/include/kernel.mk" ]] || exit 1
 cp -a "$source_dir/packages" "$sdk/package/routewolf-awg"
 cd "$sdk"
+make defconfig
 cp .config "$work_dir/output/sdk.config"
 find build_dir -name Module.symvers -o -name .vermagic -o -name kernel.release \
     | tee "$work_dir/output/kernel-files.txt"
@@ -35,4 +34,12 @@ make -j2 package/routewolf-awg/amneziawg-tools/compile V=s
 find bin -type f \( -name '*amneziawg*.ipk' -o -name '*amneziawg*.apk' \) \
     -exec cp {} "$work_dir/output/" \;
 find build_dir -name amneziawg.ko -exec file {} \; | tee "$work_dir/output/module-file.txt"
-python3 "$source_dir/inspect.py" "$work_dir/output" "$sdk"
+firmware=x-wrt-26.10-b202611201234-ramips-mt7620-xiaomi_miwifi-r3-squashfs-sysupgrade.bin
+curl --fail --location --retry 3 --proto '=https' --tlsv1.2 \
+    "https://downloads.x-wrt.com/rom/$firmware" -o "$work_dir/firmware.bin"
+echo 'dcd174e13324eee70e238b4bef667ce44c5a511b9f19c10b4d9c619bbb19b13a  firmware.bin' \
+    | (cd "$work_dir"; sha256sum --check)
+python3 "$source_dir/inspect.py" "$work_dir/output" "$sdk" "$work_dir/firmware.bin"
+mkdir -p "$work_dir/output/sources"
+cp dl/amneziawg-linux-kernel-module-*.tar.gz dl/amneziawg-tools-*.tar.gz "$work_dir/output/sources/"
+cp -a "$source_dir/packages" "$work_dir/output/sources/recipes"
