@@ -6087,6 +6087,27 @@ install_luci_panel() {
     msg "Open LuCI → Services → RouteWolf." "Откройте LuCI → Службы → RouteWolf."
 }
 
+routewolf_save_channel() {
+    local channel=$1 directory=${2:-/etc/routewolf} previous
+    case "$channel" in main|testing) ;; *) return 2 ;; esac
+    mkdir -p "$directory" || return 1
+    if [ "$channel" = testing ]; then
+        if [ ! -f "$directory/testing-previous-auto" ]; then
+            previous=1
+            grep -qx 'AUTO_CODE_UPDATES=0' "$directory/update.conf" 2>/dev/null && previous=0
+            printf '%s\n' "$previous" > "$directory/testing-previous-auto" || return 1
+        fi
+        printf 'AUTO_CODE_UPDATES=0\n' > "$directory/update.conf" || return 1
+    elif [ -f "$directory/testing-previous-auto" ]; then
+        previous=$(cat "$directory/testing-previous-auto")
+        case "$previous" in 0|1) ;; *) return 1 ;; esac
+        printf 'AUTO_CODE_UPDATES=%s\n' "$previous" > "$directory/update.conf" || return 1
+        rm -f "$directory/testing-previous-auto"
+    fi
+    printf '%s\n' "$channel" > "$directory/channel.new" &&
+        mv "$directory/channel.new" "$directory/channel"
+}
+
 install_project_entrypoints() {
     mkdir -p /usr/libexec/routewolf || return 1
     cp "$SCRIPT_DIR/update.sh" /usr/libexec/routewolf/project-update.sh &&
@@ -6094,7 +6115,8 @@ install_project_entrypoints() {
         cp "$SCRIPT_DIR/routewolf-uninstall.sh" /usr/sbin/routewolf-uninstall.sh &&
         cp "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/components.sh" \
             "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/dependencies.sh" /usr/libexec/routewolf/ &&
-        chmod 755 /usr/libexec/routewolf/project-update.sh /usr/sbin/routewolf-update.sh /usr/sbin/routewolf-uninstall.sh
+        chmod 755 /usr/libexec/routewolf/project-update.sh /usr/sbin/routewolf-update.sh /usr/sbin/routewolf-uninstall.sh || return 1
+    routewolf_save_channel "${ROUTEWOLF_BRANCH:-$(cat /etc/routewolf/channel 2>/dev/null || echo main)}"
 }
 
 routewolf_runtime_files_present() {
