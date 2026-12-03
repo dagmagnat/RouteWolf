@@ -5,17 +5,29 @@ REPO=dagmagnat/RouteWolf
 BRANCH=${ROUTEWOLF_BRANCH:-main}
 case "$BRANCH" in main|testing) ;; *) echo 'Error: select main or testing.' >&2; exit 1 ;; esac
 export ROUTEWOLF_BRANCH="$BRANCH"
+if [ "$BRANCH" = testing ]; then
+    printf '%s\n' 'RouteWolf Beta — установка beta-версии' \
+        'Здесь тестируются новые функции. Они ещё в разработке и могут работать нестабильно.' \
+        'Beta: new features are under development and may be unstable.'
+else
+    printf '%s\n' 'RouteWolf — стабильная версия / Stable (main)'
+fi
 DIR=$(CDPATH= cd "$(dirname "$0")" 2>/dev/null && pwd)
 CHECK_ONLY=no
 if [ "${1:-}" = --check-download ]; then CHECK_ONLY=yes; shift; fi
 run_installer() {
+    local rc=0
     if [ "$CHECK_ONLY" = yes ]; then
         echo 'RouteWolf: download checks passed; installer was NOT started.'
         return 0
     fi
-    if [ -t 0 ]; then sh ./routewolf-install.sh "$@"
-    elif ( : </dev/tty ) 2>/dev/null; then sh ./routewolf-install.sh "$@" </dev/tty
-    else sh ./routewolf-install.sh "$@"; fi
+    if [ -t 0 ]; then sh ./routewolf-install.sh "$@" || rc=$?
+    elif ( : </dev/tty ) 2>/dev/null; then sh ./routewolf-install.sh "$@" </dev/tty || rc=$?
+    else sh ./routewolf-install.sh "$@" || rc=$?; fi
+    if [ "$rc" = 0 ] && [ "$BRANCH" = testing ]; then
+        printf '%s\n' 'RouteWolf Beta установлена. Выбран канал Beta; новые функции могут работать нестабильно.'
+    fi
+    return "$rc"
 }
 if [ "${0##*/}" = install.sh ] && [ -f "$DIR/routewolf-install.sh" ]; then
     cd "$DIR" || exit 1

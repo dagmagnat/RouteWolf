@@ -7,13 +7,13 @@ from pathlib import Path
 import build_release as release
 
 ROOT = release.ROOT
-NAME = 'routewolf-install-v60-r70.tar.gz'
+NAME = 'routewolf-install-v60-r71.tar.gz'
 POINTER = ROOT / 'releases/install-current.manifest'
-MANIFEST = ROOT / 'releases/install-v60-r70.manifest'
+MANIFEST = ROOT / 'releases/install-v60-r71.manifest'
 
 
 def files():
-    paths = [ROOT / name for name in ('install.sh', 'routewolf-install.sh', 'routewolf-uninstall.sh',
+    paths = [ROOT / name for name in ('install.sh', 'install-beta.sh', 'routewolf-install.sh', 'routewolf-uninstall.sh',
              'update.sh', 'project-entrypoint.sh', 'version')]
     for folder in ('runtime', 'lists', 'luci-app-routewolf', 'subscription', 'platforms'):
         paths.extend(p for p in (ROOT / folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts)

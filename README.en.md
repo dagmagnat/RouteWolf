@@ -6,13 +6,15 @@
 
 VPN profiles, subscriptions, list-based routing and a backup tunnel for OpenWrt. Manage through LuCI or SSH.
 
-## Installation
+## Stable installation
 
 ```sh
-/bin/uclient-fetch -O /tmp/routewolf-install.sh https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/install.sh && sh /tmp/routewolf-install.sh
+/bin/uclient-fetch -O /tmp/routewolf-install.sh https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/install.sh && ROUTEWOLF_BRANCH=main sh /tmp/routewolf-install.sh
 ```
 
 Run on your own server/router with the required privileges. Review the downloaded script before running it.
+
+This installs the stable `main` branch. Use the separate Beta command at the bottom of this page to try upcoming features.
 
 ## Main commands
 
@@ -32,3 +34,15 @@ rw uninstall
 ```
 
 [Detailed guide (Russian)](GUIDE.ru.md) · [Releases](https://github.com/dagmagnat/RouteWolf/releases)
+
+## Beta installation
+
+**Beta is a preview release for testing.** New features are still under development and may be unstable. Use a dedicated test router and save its settings first.
+
+```sh
+/bin/uclient-fetch -O /tmp/routewolf-beta-install.sh https://raw.githubusercontent.com/dagmagnat/RouteWolf/testing/install-beta.sh && sh /tmp/routewolf-beta-install.sh
+```
+
+This entry point always selects Beta (the internal `testing` branch), regardless of a previous channel environment variable. The installer displays the Beta warning and repeats the channel after successful installation. Subsequent `rw update` commands retain that channel. A download failure never switches to stable automatically.
+
+[Beta updates and returning to stable (Russian)](TESTING.md).

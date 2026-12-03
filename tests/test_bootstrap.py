@@ -21,6 +21,7 @@ class BootstrapTests(unittest.TestCase):
             marker = folder/'ran'
             good = folder/'complete.tgz'
             installer = b'#!/bin/sh\nprintf "%s %s" "$ROUTEWOLF_BRANCH" "$1" > "$MARKER"\n'
+            if scenario == 'installer-fails': installer += b'exit 9\n'
             with tarfile.open(good, 'w:gz') as archive:
                 member = tarfile.TarInfo('routewolf-install.sh')
                 member.size = len(installer)
@@ -90,6 +91,17 @@ esac
         self.assertIn('/testing/releases/',urls)
         self.assertNotIn('/main/',urls)
         self.assertNotIn('codeload',urls)
+        self.assertIn('RouteWolf Beta', r.stdout)
+        self.assertIn('могут работать нестабильно', r.stdout)
+        self.assertIn('Beta установлена', r.stdout)
+
+    def test_stable_entry_is_labelled_stable(self):
+        r,ran,urls=self.run_bootstrap(branch='main')
+        self.assertEqual(r.returncode,0,r.stderr)
+        self.assertEqual(ran,'main --fixture')
+        self.assertIn('Stable (main)',r.stdout)
+        self.assertNotIn('Beta установлена',r.stdout)
+        self.assertNotIn('/testing/',urls)
 
     def test_low_memory_fails_before_download(self):
         r,ran,urls=self.run_bootstrap(memory=4000)
@@ -132,6 +144,26 @@ esac
         r,ran,_=self.run_bootstrap(check_only=True)
         self.assertEqual(r.returncode,0,r.stderr);self.assertIsNone(ran)
         self.assertIn('installer was NOT started',r.stdout)
+        self.assertNotIn('Beta установлена',r.stdout)
+
+    def test_beta_entry_overrides_inherited_main_channel(self):
+        wrapper=(Path(__file__).resolve().parents[1]/'install-beta.sh').read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory(prefix='rw-beta-entry-') as name:
+            folder=Path(name)
+            beta=folder/'install-beta.sh';beta.write_text(wrapper,encoding='utf-8',newline='\n')
+            (folder/'routewolf-install.sh').write_text('# local marker\n',newline='\n')
+            (folder/'install.sh').write_text('#!/bin/sh\nprintf "CHANNEL=%s ARG=%s\\n" "$ROUTEWOLF_BRANCH" "$1"\n',newline='\n')
+            r=subprocess.run(['sh',beta.as_posix(),'--check-download'],capture_output=True,encoding='utf-8',
+                             env=dict(os.environ,ROUTEWOLF_BRANCH='main'),timeout=10)
+            self.assertEqual(r.returncode,0,r.stderr)
+            self.assertIn('CHANNEL=testing ARG=--check-download',r.stdout)
+            self.assertIn('RouteWolf Beta',r.stdout)
+
+    def test_failed_install_keeps_exit_code_and_does_not_claim_success(self):
+        r,ran,_=self.run_bootstrap('installer-fails')
+        self.assertEqual(r.returncode,9,r.stderr)
+        self.assertIsNotNone(ran)
+        self.assertNotIn('Beta установлена',r.stdout)
 
 
 if __name__ == '__main__': unittest.main()

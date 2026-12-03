@@ -1,6 +1,6 @@
-# Тестовый канал RouteWolf
+# Beta-версия RouteWolf
 
-`main` — стабильный канал для обычных установок. `testing` — проверяемые изменения.
+`main` — стабильный канал для обычных установок. **Beta** — предварительная версия с новыми функциями в разработке; она может работать нестабильно. Внутреннее имя ветки Beta остаётся `testing`.
 Новые функции сначала разрабатываются в `feature/*`, затем попадают в `testing`.
 В `main` переносится проверенный набор изменений отдельным pull request после
 автоматических проверок и подтверждения испытаний на реальных роутерах.
@@ -9,7 +9,7 @@
 ## Установка на отдельный тестовый роутер
 
 ```sh
-/bin/uclient-fetch -O /tmp/routewolf-testing-install.sh https://raw.githubusercontent.com/dagmagnat/RouteWolf/testing/install.sh && ROUTEWOLF_BRANCH=testing sh /tmp/routewolf-testing-install.sh
+/bin/uclient-fetch -O /tmp/routewolf-beta-install.sh https://raw.githubusercontent.com/dagmagnat/RouteWolf/testing/install-beta.sh && sh /tmp/routewolf-beta-install.sh
 ```
 
 ## Перевод существующей установки в тестовый канал
@@ -145,7 +145,7 @@ RAW/TCP, XHTTP и gRPC, а не с WebSocket. Реальное ядро допо
 ## Компактный первичный установщик
 
 `install.sh` загружает `releases/install-current.manifest` выбранного канала,
-затем только архив `routewolf-install-v60-r70.tar.gz`. Полный tarball GitHub,
+затем только архив `routewolf-install-v60-r71.tar.gz`. Полный tarball GitHub,
 история выпусков, исходники тестов и хранилище IPK на роутер не загружаются.
 Пакеты VPN остаются отдельными загрузками по необходимости.
 
@@ -160,7 +160,7 @@ RAW/TCP, XHTTP и gRPC, а не с WebSocket. Реальное ядро допо
 Проверка загрузки без установки:
 
 ```sh
-ROUTEWOLF_BRANCH=testing sh /tmp/routewolf-testing-install.sh --check-download
+sh /tmp/routewolf-beta-install.sh --check-download
 ```
 
 Она сверяет и распаковывает комплект, выводит результат и удаляет временные
