@@ -1,0 +1,66 @@
+name: Experimental WR2543ND v1 16 MiB firmware
+on:
+  push:
+    branches: ['feature/wr2543nd-16m']
+    paths: ['tools/firmware/**', '.github/workflows/wr2543-firmware.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['23.05.6', '24.10.8']
+    env:
+      WR2543_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validators
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential device-tree-compiler squashfs-tools
+      - name: Build known-size LZMA SDK encoder
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o lzma.tar.bz2 https://sources.openwrt.org/lzma-4.65.tar.bz2
+          echo 'dcbdb5f4843eff638e4a5e8be0e2486a3c5483df73c70823618db8e66f609ec2  lzma.tar.bz2' | sha256sum -c -
+          tar -xjf lzma.tar.bz2
+          cc -O2 -I lzma-4.65/C "$GITHUB_WORKSPACE/tools/firmware/windows/lzma_known_size.c" lzma-4.65/C/LzmaEnc.c lzma-4.65/C/LzFind.c -o lzma-known-size
+          echo "WR2543_ENCODER=$RUNNER_TEMP/lzma-known-size" >> "$GITHUB_ENV"
+      - name: Verify official source and test protected mapping
+        run: |
+          set -eu
+          export WR2543_IMAGE="$RUNNER_TEMP/official.bin"
+          python3 tools/firmware/wr2543_16m.py download --version "$WR2543_VERSION" --output "$WR2543_IMAGE"
+          python3 -m unittest discover -s tools/firmware -p 'test_wr2543_16m.py' -v
+          python3 tools/firmware/wr2543_16m.py prepare --source "$WR2543_IMAGE" --version "$WR2543_VERSION" --out "$RUNNER_TEMP/output" --lzma-tool "$WR2543_ENCODER"
+      - name: Independently reproduce TP-Link header and fwtool metadata
+        run: |
+          set -eu
+          git clone -q https://github.com/openwrt/firmware-utils.git "$RUNNER_TEMP/firmware-utils"
+          git -C "$RUNNER_TEMP/firmware-utils" checkout -q 1638f3755972e25abd14055369465bd6e253a6d7
+          cd "$RUNNER_TEMP/firmware-utils/src"
+          cc -O2 -fgnu89-inline -o "$RUNNER_TEMP/mktplinkfw" mktplinkfw.c mktplinkfw-lib.c md5.c
+          git clone -q https://github.com/openwrt/fwtool.git "$RUNNER_TEMP/fwtool"
+          git -C "$RUNNER_TEMP/fwtool" checkout -q 04cd252e4e9394ffacd51f56f1f124abc534f715
+          cc -O2 -o "$RUNNER_TEMP/fwtool-bin" "$RUNNER_TEMP/fwtool/fwtool.c"
+          cd "$RUNNER_TEMP/output"
+          dtc -I dtb -O dts -o device-16m.dts device-16m.dtb 2>dtc-warnings.txt
+          unsquashfs -s rootfs-official.squashfs > squashfs-info.txt
+          sudo unsquashfs -no-progress -d "$RUNNER_TEMP/rootfs" rootfs-official.squashfs > squashfs-extract.txt
+          "$RUNNER_TEMP/mktplinkfw" -H 0x25430001 -W 1 -F 16Mlzma -v 3.13.99 -a 0x4 -j -s -k kernel-16m.lzma -r rootfs-official.squashfs -o upstream.bin
+          cmp firmware-16m-payload.bin upstream.bin
+          "$RUNNER_TEMP/mktplinkfw" -i firmware-16m-payload.bin > header-check.txt
+          grep 'MD5Sum1.*(ok)' header-check.txt
+          "$RUNNER_TEMP/fwtool-bin" -I sysupgrade-metadata.json upstream.bin
+          cmp "openwrt-$WR2543_VERSION-tl-wr2543nd-v1-16m-UNTESTED-sysupgrade.bin" upstream.bin
+          "$RUNNER_TEMP/fwtool-bin" -i extracted-metadata.json upstream.bin
+          cmp sysupgrade-metadata.json extracted-metadata.json
+          rm upstream.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wr2543nd-v1-16m-${{ matrix.version }}-UNTESTED
+          path: ${{ runner.temp }}/output/
+          retention-days: 30
