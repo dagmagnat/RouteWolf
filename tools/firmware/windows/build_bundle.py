@@ -27,7 +27,7 @@ def build(work, output):
         archive.extractall(work, filter='data')
     native = work / 'native'
     subprocess.run(['cmake', '-S', str(HERE), '-B', str(native),
-                    '-DSDK_C=' + str(work / 'lzma-4.65/C')], check=True)
+                    '-DSDK_C:PATH=' + (work / 'lzma-4.65/C').as_posix()], check=True)
     subprocess.run(['cmake', '--build', str(native), '--config', 'Release'], check=True)
     folder = output / 'OpenWrt-C20-ISP-8-to-16-Windows'
     folder.mkdir(exist_ok=False)
