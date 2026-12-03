@@ -50,7 +50,8 @@ jobs:
           dtc -I dtb -O dts -o device-16m.dts device-16m.dtb 2>dtc-warnings.txt
           unsquashfs -s rootfs-official.squashfs > squashfs-info.txt
           sudo unsquashfs -no-progress -d "$RUNNER_TEMP/rootfs" rootfs-official.squashfs > squashfs-extract.txt
-          "$RUNNER_TEMP/mktplinkfw" -H 0x25430001 -W 1 -F 16Mlzma -v 3.13.99 -a 0x4 -j -s -k kernel-16m.lzma -r rootfs-official.squashfs -o upstream.bin
+          revision=$(python3 -c 'import json; print(json.load(open("sysupgrade-metadata.json"))["version"]["revision"])')
+          "$RUNNER_TEMP/mktplinkfw" -N OpenWrt -V "$revision" -H 0x25430001 -W 1 -F 16Mlzma -v 3.13.99 -a 0x4 -j -s -k kernel-16m.lzma -r rootfs-official.squashfs -o upstream.bin
           cmp firmware-16m-payload.bin upstream.bin
           "$RUNNER_TEMP/mktplinkfw" -i firmware-16m-payload.bin > header-check.txt
           grep 'MD5Sum1.*(ok)' header-check.txt
