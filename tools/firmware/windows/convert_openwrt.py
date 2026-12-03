@@ -106,6 +106,14 @@ def gui():
     ttk.Label(box, textvariable=status, wraplength=650).pack(anchor='w', pady=8)
     progress = ttk.Progressbar(box, mode='indeterminate')
     progress.pack(fill='x', pady=8)
+    busy = [False]
+
+    def close():
+        if busy[0]:
+            messagebox.showinfo('Конвертация выполняется', 'Дождись завершения проверки файлов.', parent=root)
+        else:
+            root.destroy()
+    root.protocol('WM_DELETE_WINDOW', close)
 
     def start():
         dump = read2 = None
@@ -125,11 +133,13 @@ def gui():
             messagebox.showerror('Проверка входного файла', str(e), parent=root)
             return
         button.configure(state='disabled')
+        busy[0] = True
         progress.start()
         status.set('Конвертация ' + version + '. Проверка DTB, ядра, rootfs и контрольных сумм…')
 
         def finish(result=None, error=None):
             progress.stop()
+            busy[0] = False
             button.configure(state='normal')
             if error:
                 status.set('Конвертация остановлена.')

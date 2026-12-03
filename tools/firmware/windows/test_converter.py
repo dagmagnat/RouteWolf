@@ -15,6 +15,7 @@ class ConverterTests(unittest.TestCase):
         bundle = Path(os.environ['C20_WINDOWS_BUNDLE'])
         with tempfile.TemporaryDirectory(prefix='c20-конвертер-') as name:
             root = Path(name)
+            env = dict(os.environ, TMP=str(root), TEMP=str(root), TMPDIR=str(root))
             for version in ('23.05.6', '24.10.8'):
                 original = Path(os.environ['C20_OFFICIAL_' + version.replace('.', '_')])
                 source = root / ('прошивка-' + version + '.bin')
@@ -22,7 +23,7 @@ class ConverterTests(unittest.TestCase):
                 digest = hashlib.sha256(source.read_bytes()).hexdigest()
                 output = root / ('результат-' + version)
                 argv = [sys.executable, str(bundle / 'convert_openwrt.py'), str(source), '--output', str(output)]
-                result = subprocess.run(argv, capture_output=True, text=True, encoding='utf-8', timeout=150)
+                result = subprocess.run(argv, capture_output=True, text=True, encoding='utf-8', timeout=150, env=env)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 report = json.loads((output / 'conversion-report.json').read_text(encoding='utf-8'))
                 self.assertTrue(report['original_file_unchanged'])
