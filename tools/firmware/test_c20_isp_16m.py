@@ -20,7 +20,9 @@ class ImageTests(unittest.TestCase):
         cls.source = Path(os.environ['C20_BASE_IMAGE'])
         cls.out = cls.root / 'prepared'
         cls.version = os.environ.get('C20_VERSION', '23.05.6')
-        fw.prepare(cls.source, cls.out, Path(os.environ['C20_LZMA_TOOL']), cls.version)
+        cls.customize_web = os.environ.get('C20_CUSTOMIZE_WEB', '1') != '0'
+        fw.prepare(cls.source, cls.out, Path(os.environ['C20_LZMA_TOOL']), cls.version,
+                   customize_web=cls.customize_web)
         cls.payload_path = cls.out / 'firmware-16m-payload.bin'
         cls.payload = cls.payload_path.read_bytes()
         cls.original = fw.strip_trailers(cls.source.read_bytes())
@@ -72,7 +74,7 @@ class ImageTests(unittest.TestCase):
         self.assertEqual((self.out / 'rootfs-official.squashfs').read_bytes(), self.original[roff:roff + rsize])
         fw.check_md5(self.payload)
         report = json.loads((self.out / 'build-report.json').read_text())
-        self.assertEqual(report['rootfs_unchanged'], self.version != '24.10.8')
+        self.assertEqual(report['rootfs_unchanged'], not (self.version == '24.10.8' and self.customize_web))
         roff, rsize = struct.unpack_from('>II', self.payload, 0x7c)
         self.assertEqual(self.payload[roff:roff+rsize], (self.out / 'rootfs-16m.squashfs').read_bytes())
 

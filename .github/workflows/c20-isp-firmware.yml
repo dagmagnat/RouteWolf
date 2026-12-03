@@ -79,3 +79,50 @@ jobs:
           name: c20-isp-16m-${{ matrix.version }}-experimental
           path: ${{ runner.temp }}/c20-output/
           retention-days: 30
+
+  windows-converter:
+    needs: validate
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: c20-isp-16m-23.05.6-experimental
+          path: ${{ runner.temp }}/linux-23
+      - uses: actions/download-artifact@v4
+        with:
+          name: c20-isp-16m-24.10.8-experimental
+          path: ${{ runner.temp }}/linux-24
+      - name: Build native static Windows encoder and offline bundle
+        run: python tools/firmware/windows/build_bundle.py --work "$env:RUNNER_TEMP/native-work" --output "$env:RUNNER_TEMP/windows-output"
+      - name: Test both releases with the shipped encoder
+        run: |
+          $bundle = "$env:RUNNER_TEMP/windows-output/OpenWrt-C20-ISP-8-to-16-Windows"
+          $env:C20_WINDOWS_BUNDLE = $bundle
+          $env:C20_LZMA_TOOL = "$bundle/lzma-known-size.exe"
+          $env:C20_CUSTOMIZE_WEB = '0'
+          foreach ($version in @('23.05.6', '24.10.8')) {
+            $env:C20_VERSION = $version
+            $env:C20_BASE_IMAGE = "$env:RUNNER_TEMP/official-$version.bin"
+            python tools/firmware/c20_isp_16m.py download --version $version --output $env:C20_BASE_IMAGE
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            python -m unittest discover -s tools/firmware -p 'test_c20_isp_16m.py' -v
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $env:C20_OFFICIAL_23_05_6 = "$env:RUNNER_TEMP/official-23.05.6.bin"
+          $env:C20_OFFICIAL_24_10_8 = "$env:RUNNER_TEMP/official-24.10.8.bin"
+          $env:C20_LINUX_23_05_6 = "$env:RUNNER_TEMP/linux-23"
+          $env:C20_LINUX_24_10_8 = "$env:RUNNER_TEMP/linux-24"
+          python -m unittest discover -s tools/firmware/windows -p 'test_converter.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c20-isp-offline-windows-converter
+          path: ${{ runner.temp }}/windows-output/*.zip*
+          retention-days: 30

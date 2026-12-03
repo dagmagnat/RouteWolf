@@ -328,7 +328,7 @@ def web_timeout_rootfs(rootfs):
         return target.read_bytes()
 
 
-def prepare(source, out, lzma_tool, version='23.05.6'):
+def prepare(source, out, lzma_tool, version='23.05.6', customize_web=True):
     original = source.read_bytes()
     require(version in BASES and sha(original) == BASES[version],
             f'Source is not the pinned official {version} C20 v4 image')
@@ -365,7 +365,8 @@ def prepare(source, out, lzma_tool, version='23.05.6'):
     require(new_raw[:dtb_offset] == raw[:dtb_offset], 'Kernel machine code changed')
     require(512 + len(new_kernel) < LOW_SIZE, 'Kernel cannot cross the protected factory area')
     official_rootfs = rootfs
-    if version == '24.10.8':
+    web_fix = version == '24.10.8' and customize_web
+    if web_fix:
         rootfs = web_timeout_rootfs(rootfs)
     modified = make_payload(payload[:512], new_kernel, rootfs, LOGICAL_SIZE)
     out.mkdir(parents=True, exist_ok=True)
@@ -386,9 +387,9 @@ def prepare(source, out, lzma_tool, version='23.05.6'):
     report = {'openwrt_version': version, 'base_sha256': BASES[version], 'payload_sha256': sha(modified), 'payload_size': len(modified),
               'logical_firmware_size': LOGICAL_SIZE, 'kernel_machine_code_unchanged': True,
               'rootfs_unchanged': rootfs == official_rootfs, 'factory_offsets_unchanged': True,
-              'web_script_timeout_seconds': 300 if version == '24.10.8' else 60,
-              'rootfs_changes': ['etc/config/uhttpd', 'etc/uci-defaults/99-c20-isp-web-timeout'] if version == '24.10.8' else [],
-              'method': 'Repack pinned official kernel with modified DTB; 24.10.8 also includes the verified web timeout fix',
+              'web_script_timeout_seconds': 300 if web_fix else 60,
+              'rootfs_changes': ['etc/config/uhttpd', 'etc/uci-defaults/99-c20-isp-web-timeout'] if web_fix else [],
+              'method': 'Repack pinned official kernel with modified DTB; optional web timeout fix is listed in rootfs_changes',
               'hardware_tested': False, 'raw_payload_programmer_only': True,
               'sysupgrade_file': upgrade_name, 'sysupgrade_sha256': sha(upgrade),
               'sysupgrade_size': len(upgrade), 'sysupgrade_hardware_tested': False}
