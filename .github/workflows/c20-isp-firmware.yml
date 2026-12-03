@@ -1,0 +1,63 @@
+name: Experimental Archer C20 ISP 16 MiB firmware
+on:
+  push:
+    branches: ['feature/archer-c20-isp-16m']
+    paths: ['tools/firmware/**', '.github/workflows/c20-isp-firmware.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install independent validators
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential device-tree-compiler squashfs-tools
+      - name: Fetch and verify official OpenWrt 23.05.6 image
+        run: python3 tools/firmware/c20_isp_16m.py download --output "$RUNNER_TEMP/official.bin"
+      - name: Build the OpenWrt LZMA 4.65 encoder
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o lzma.tar.bz2 https://sources.openwrt.org/lzma-4.65.tar.bz2
+          echo 'dcbdb5f4843eff638e4a5e8be0e2486a3c5483df73c70823618db8e66f609ec2  lzma.tar.bz2' | sha256sum -c -
+          tar -xjf lzma.tar.bz2
+          for name in 001-large_files.patch 002-lzmp.patch 003-compile_fixes.patch 100-static_library.patch 101-move-copyright-to-usage-info.patch; do
+            curl --fail --location --retry 3 -sS -o "$name" "https://raw.githubusercontent.com/openwrt/openwrt/v23.05.6/tools/lzma/patches/$name"
+            patch -d lzma-4.65 -p1 < "$name"
+          done
+          make -s -C lzma-4.65/C/LzmaUtil -f makefile.gcc
+          make -s -C lzma-4.65/CPP/7zip/Compress/LZMA_Alone -f makefile.gcc
+          echo "C20_LZMA_TOOL=$RUNNER_TEMP/lzma-4.65/CPP/7zip/Compress/LZMA_Alone/lzma_alone" >> "$GITHUB_ENV"
+      - name: Run mapping and preservation tests with synthetic device data
+        env:
+          C20_BASE_IMAGE: ${{ runner.temp }}/official.bin
+        run: python3 -m unittest discover -s tools/firmware -p 'test_c20_isp_16m.py' -v
+      - name: Prepare generic payload without any owner dump
+        run: python3 tools/firmware/c20_isp_16m.py prepare --source "$RUNNER_TEMP/official.bin" --out "$RUNNER_TEMP/c20-output" --lzma-tool "$C20_LZMA_TOOL"
+      - name: Validate DTB, SquashFS and reproduce payload with upstream firmware-utils
+        run: |
+          set -eu
+          git clone -q https://github.com/openwrt/firmware-utils.git "$RUNNER_TEMP/firmware-utils"
+          git -C "$RUNNER_TEMP/firmware-utils" checkout -q 1638f3755972e25abd14055369465bd6e253a6d7
+          cd "$RUNNER_TEMP/firmware-utils/src"
+          cc -O2 -o "$RUNNER_TEMP/mktplinkfw2" mktplinkfw2.c mktplinkfw-lib.c md5.c
+          cd "$RUNNER_TEMP/c20-output"
+          dtc -I dtb -O dts -o device-16m.dts device-16m.dtb 2>dtc-warnings.txt
+          dtc -I dts -O dtb -o roundtrip.dtb device-16m.dts 2>>dtc-warnings.txt
+          unsquashfs -s rootfs-official.squashfs > squashfs-info.txt
+          unsquashfs -d "$RUNNER_TEMP/c20-rootfs" rootfs-official.squashfs > squashfs-extract.txt
+          "$RUNNER_TEMP/mktplinkfw2" -H 0x0c200004 -W 1 -w 4 -F 16Mmtk -T 3 -V 'ver. 2.0' -a 0x4 -j -s -e -k kernel-16m.lzma -r rootfs-official.squashfs -o upstream-repacked.bin
+          cmp firmware-16m-payload.bin upstream-repacked.bin
+          "$RUNNER_TEMP/mktplinkfw2" -i firmware-16m-payload.bin > header-check.txt
+          grep 'MD5Sum1.*(ok)' header-check.txt
+          rm roundtrip.dtb upstream-repacked.bin
+      - name: Upload generic test payload and validation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: c20-isp-16m-23.05.6-experimental
+          path: ${{ runner.temp }}/c20-output/
+          retention-days: 30
