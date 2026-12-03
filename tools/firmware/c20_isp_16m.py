@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Experimental C20 ISP 16 MiB image, using the official 23.05.6 kernel/rootfs.
+"""Experimental C20 ISP 16 MiB image, using a pinned official OpenWrt kernel/rootfs.
 
 No machine code, module ABI, GPIO, network configuration or calibration changes.
-Only the appended DTB is rebuilt; the original boot and factory offsets stay put.
+The appended DTB is rebuilt; original boot/factory offsets stay put.
+24.10.8 additionally gets a verified CGI timeout fix in its SquashFS.
 Owner dumps are consumed locally by assemble(), never needed by the CI job.
 """
 import argparse
@@ -11,15 +12,25 @@ import copy
 import hashlib
 import json
 import lzma
+import os
+import stat
 from pathlib import Path
 import struct
 import subprocess
 import tempfile
 import urllib.request
+import zlib
 
-BASE_NAME = 'openwrt-23.05.6-ramips-mt76x8-tplink_archer-c20-v4-squashfs-sysupgrade.bin'
-BASE_URL = 'https://archive.openwrt.org/releases/23.05.6/targets/ramips/mt76x8/'
-BASE_SHA256 = 'c7ae92c2755818a9189c4c7255c3060f15f587df25450323e9eff0178c71b8aa'
+BASES = {
+    '23.05.6': 'c7ae92c2755818a9189c4c7255c3060f15f587df25450323e9eff0178c71b8aa',
+    '24.10.8': '00e365818b8e6ff78e4e95a49297294eea43af23c8d7a8d54566fd9e38adb35a',
+}
+BASE_SHA256 = BASES['23.05.6']  # compatibility for existing callers
+
+def base_url(version):
+    require(version in BASES, 'Unsupported OpenWrt release')
+    return (f'https://archive.openwrt.org/releases/{version}/targets/ramips/mt76x8/'
+            f'openwrt-{version}-ramips-mt76x8-tplink_archer-c20-v4-squashfs-sysupgrade.bin')
 SALT = bytes.fromhex('dcd73aa5c39598fbdcf9e7f40eae4737')
 LOW_START, LOW_SIZE = 0x20000, 0x7a0000
 FACTORY_START, HIGH_START, FLASH_SIZE = 0x7c0000, 0x800000, 0x1000000
@@ -195,9 +206,32 @@ def strip_trailers(image):
     while image[-16:-12] == b'FWx0':
         size = struct.unpack_from('>I', image, len(image) - 4)[0]
         require(16 <= size <= len(image), 'Invalid fwtool trailer')
+        stored = struct.unpack_from('>I', image, len(image) - 12)[0]
+        require(stored == (zlib.crc32(image[:-16]) ^ 0xffffffff), 'fwtool trailer CRC mismatch')
         image = image[:-size]
     check_md5(image)
     return image
+
+
+def extract_metadata(image):
+    # Official images are SHA-pinned before this is called. Check each trailer,
+    # including the CRC over the preceding image, rather than copying a signature.
+    strip_trailers(image)
+    while image[-16:-12] == b'FWx0':
+        _, _, kind, size = struct.unpack('>IIB3xI', image[-16:])
+        if kind == 1:
+            require(image[-size:-size + 8] == b'\0' * 8, 'Unknown metadata format')
+            return json.loads(image[-size + 8:-16])
+        image = image[:-size]
+    raise ValueError('Missing official metadata')
+
+
+def append_metadata(payload, metadata):
+    check_md5(payload)
+    body = b'\0' * 8 + (json.dumps(metadata, separators=(',', ':')) + '\n').encode()
+    require(len(body) <= 30 * 1024, 'Metadata too large')
+    data = payload + body
+    return data + struct.pack('>IIB3xI', 0x46577830, zlib.crc32(data) ^ 0xffffffff, 1, len(body) + 16)
 
 
 def check_md5(image):
@@ -232,9 +266,76 @@ def make_payload(header, kernel, rootfs, size):
     return bytes(result)
 
 
-def prepare(source, out, lzma_tool):
+def web_timeout_rootfs(rootfs):
+    """Rebuild only 24.10.8 SquashFS with the measured CGI timeout fix.
+
+    Needs Linux squashfs-tools and root to preserve /dev/console. Every existing
+    file, symlink, uid/gid, mode and device number is checked after extraction;
+    only uhttpd config and one first-boot script may differ.
+    """
+    require(os.name == 'posix' and os.geteuid() == 0, 'Rootfs customization needs Linux root')
+    require(struct.unpack_from('<H', rootfs, 20)[0] == 4, 'Expected official XZ SquashFS')
+    block_size, timestamp = struct.unpack_from('<I', rootfs, 12)[0], struct.unpack_from('<I', rootfs, 8)[0]
+    script_name = 'etc/uci-defaults/99-c20-isp-web-timeout'
+    script = (b'#!/bin/sh\n# Package updates on the tested 64 MiB C20 exceed the stock 60 s CGI limit.\n'
+              b'uci -q set uhttpd.main.script_timeout=300\nuci -q commit uhttpd\nexit 0\n')
+
+    def snapshot(root):
+        result = {}
+        for path in root.rglob('*'):
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode):
+                content = ('link', os.readlink(path))
+            elif stat.S_ISREG(info.st_mode):
+                content = ('file', sha(path.read_bytes()))
+            elif stat.S_ISDIR(info.st_mode):
+                content = ('dir',)
+            else:
+                content = ('special', info.st_rdev)
+            result[path.relative_to(root).as_posix()] = (info.st_mode, info.st_uid, info.st_gid, content)
+        return result
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        source, target = tmp / 'source.squashfs', tmp / 'custom.squashfs'
+        before_dir, after_dir = tmp / 'before', tmp / 'after'
+        source.write_bytes(rootfs)
+        subprocess.run(['unsquashfs', '-no-progress', '-d', str(before_dir), str(source)],
+                       check=True, stdout=subprocess.DEVNULL)
+        before = snapshot(before_dir)
+        config = before_dir / 'etc/config/uhttpd'
+        data = config.read_bytes()
+        import re
+        updated, count = re.subn(rb"(option\s+script_timeout\s+)'?60'?", rb"\g<1>'300'", data)
+        require(count == 1, 'Expected exactly one stock uhttpd timeout')
+        config.write_bytes(updated)
+        firstboot = before_dir / script_name
+        require(not firstboot.exists(), 'First-boot path already exists')
+        firstboot.write_bytes(script)
+        firstboot.chmod(0o755)
+        subprocess.run(['mksquashfs', str(before_dir), str(target), '-noappend', '-no-progress',
+                        '-processors', '1', '-comp', 'xz', '-b', str(block_size),
+                        '-mkfs-time', str(timestamp)], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(['unsquashfs', '-no-progress', '-d', str(after_dir), str(target)],
+                       check=True, stdout=subprocess.DEVNULL)
+        after = snapshot(after_dir)
+        require(after.keys() - before.keys() == {script_name} and not before.keys() - after.keys(),
+                'Unexpected files added/removed from rootfs')
+        require({name for name in before if before[name] != after[name]} == {'etc/config/uhttpd'},
+                'Unexpected rootfs content or permission change')
+        require((after_dir / 'etc/config/uhttpd').read_bytes() == updated
+                and (after_dir / script_name).read_bytes() == script, 'Timeout fix failed to roundtrip')
+        return target.read_bytes()
+
+
+def prepare(source, out, lzma_tool, version='23.05.6'):
     original = source.read_bytes()
-    require(sha(original) == BASE_SHA256, 'Source is not the pinned official 23.05.6 C20 v4 image')
+    require(version in BASES and sha(original) == BASES[version],
+            f'Source is not the pinned official {version} C20 v4 image')
+    metadata = extract_metadata(original)
+    require(metadata['version']['version'] == version
+            and metadata['version']['target'] == 'ramips/mt76x8'
+            and 'tplink,archer-c20-v4' in metadata['supported_devices'], 'Wrong source metadata')
     payload = strip_trailers(original)
     off, size, roff, rsize = struct.unpack_from('>4I', payload, 0x74)
     kernel, rootfs = payload[off:off + size], payload[roff:roff + rsize]
@@ -263,16 +364,34 @@ def prepare(source, out, lzma_tool):
     require(lzma.decompress(new_kernel, format=lzma.FORMAT_ALONE) == new_raw, 'Kernel compression roundtrip failed')
     require(new_raw[:dtb_offset] == raw[:dtb_offset], 'Kernel machine code changed')
     require(512 + len(new_kernel) < LOW_SIZE, 'Kernel cannot cross the protected factory area')
+    official_rootfs = rootfs
+    if version == '24.10.8':
+        rootfs = web_timeout_rootfs(rootfs)
     modified = make_payload(payload[:512], new_kernel, rootfs, LOGICAL_SIZE)
     out.mkdir(parents=True, exist_ok=True)
     for name, data in [('firmware-16m-payload.bin', modified), ('kernel-16m.lzma', new_kernel),
-                       ('rootfs-official.squashfs', rootfs), ('device-16m.dtb', dtb)]:
+                       ('rootfs-official.squashfs', official_rootfs), ('rootfs-16m.squashfs', rootfs), ('device-16m.dtb', dtb)]:
         (out / name).write_bytes(data)
-    report = {'base_sha256': BASE_SHA256, 'payload_sha256': sha(modified), 'payload_size': len(modified),
+    # Keep upstream board compatibility for migration from the tested 23.05.6
+    # image, whose board_name is v4. This is ONLY for the modified ISP/16M unit.
+    metadata['c20_isp_16m'] = {'experimental': True, 'physical_flash_size': FLASH_SIZE,
+                              'protected_factory_start': FACTORY_START,
+                              'source_sha256': BASES[version]}
+    upgrade = append_metadata(modified, metadata)
+    require(strip_trailers(upgrade) == modified, 'Sysupgrade metadata roundtrip failed')
+    upgrade_name = f'openwrt-{version}-archer-c20-isp-v5-16m-EXPERIMENTAL-sysupgrade.bin'
+    (out / upgrade_name).write_bytes(upgrade)
+    (out / 'sysupgrade-metadata.json').write_text(json.dumps(metadata, separators=(',', ':')) + '\n', encoding='utf-8')
+    (out / (upgrade_name + '.sha256')).write_text(sha(upgrade) + '  ' + upgrade_name + '\n', encoding='ascii')
+    report = {'openwrt_version': version, 'base_sha256': BASES[version], 'payload_sha256': sha(modified), 'payload_size': len(modified),
               'logical_firmware_size': LOGICAL_SIZE, 'kernel_machine_code_unchanged': True,
-              'rootfs_unchanged': True, 'factory_offsets_unchanged': True,
-              'method': 'Repack official kernel with modified appended DTB; original kernel code and rootfs retained',
-              'hardware_tested': False, 'flash_with_programmer_only': True}
+              'rootfs_unchanged': rootfs == official_rootfs, 'factory_offsets_unchanged': True,
+              'web_script_timeout_seconds': 300 if version == '24.10.8' else 60,
+              'rootfs_changes': ['etc/config/uhttpd', 'etc/uci-defaults/99-c20-isp-web-timeout'] if version == '24.10.8' else [],
+              'method': 'Repack pinned official kernel with modified DTB; 24.10.8 also includes the verified web timeout fix',
+              'hardware_tested': False, 'raw_payload_programmer_only': True,
+              'sysupgrade_file': upgrade_name, 'sysupgrade_sha256': sha(upgrade),
+              'sysupgrade_size': len(upgrade), 'sysupgrade_hardware_tested': False}
     (out / 'build-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report, indent=2))
 
@@ -322,19 +441,21 @@ def main():
     p.add_argument('--source', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--lzma-tool', type=Path, required=True)
+    p.add_argument('--version', choices=BASES, default='23.05.6')
     p = commands.add_parser('assemble')
     for flag in ['dump', 'read2', 'payload', 'output']:
         p.add_argument('--' + flag, type=Path, required=True)
     p = commands.add_parser('download')
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--version', choices=BASES, default='23.05.6')
     args = parser.parse_args()
     if args.command == 'prepare':
-        prepare(args.source, args.out, args.lzma_tool)
+        prepare(args.source, args.out, args.lzma_tool, args.version)
     elif args.command == 'assemble':
         assemble(args.dump, args.read2, args.payload, args.output)
     else:
-        data = urllib.request.urlopen(BASE_URL + BASE_NAME, timeout=120).read()
-        require(sha(data) == BASE_SHA256, 'Official image checksum mismatch')
+        data = urllib.request.urlopen(base_url(args.version), timeout=120).read()
+        require(sha(data) == BASES[args.version], 'Official image checksum mismatch')
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_bytes(data)
 

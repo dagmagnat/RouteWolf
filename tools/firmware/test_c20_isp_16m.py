@@ -19,7 +19,8 @@ class ImageTests(unittest.TestCase):
         cls.root = Path(cls.temp.name)
         cls.source = Path(os.environ['C20_BASE_IMAGE'])
         cls.out = cls.root / 'prepared'
-        fw.prepare(cls.source, cls.out, Path(os.environ['C20_LZMA_TOOL']))
+        cls.version = os.environ.get('C20_VERSION', '23.05.6')
+        fw.prepare(cls.source, cls.out, Path(os.environ['C20_LZMA_TOOL']), cls.version)
         cls.payload_path = cls.out / 'firmware-16m-payload.bin'
         cls.payload = cls.payload_path.read_bytes()
         cls.original = fw.strip_trailers(cls.source.read_bytes())
@@ -63,13 +64,17 @@ class ImageTests(unittest.TestCase):
                 self.assertEqual(props, after[path], path)
         fw.validate_tree(self.tree)
 
-    def test_kernel_code_and_rootfs_are_bit_identical_to_official(self):
+    def test_kernel_code_source_rootfs_and_final_payload_integrity(self):
         raw = lzma.decompress((self.out / 'kernel-16m.lzma').read_bytes(), format=lzma.FORMAT_ALONE)
         offset, _ = fw.find_dtb(self.original_raw)
         self.assertEqual(raw[:offset], self.original_raw[:offset])
         roff, rsize = struct.unpack_from('>II', self.original, 0x7c)
         self.assertEqual((self.out / 'rootfs-official.squashfs').read_bytes(), self.original[roff:roff + rsize])
         fw.check_md5(self.payload)
+        report = json.loads((self.out / 'build-report.json').read_text())
+        self.assertEqual(report['rootfs_unchanged'], self.version != '24.10.8')
+        roff, rsize = struct.unpack_from('>II', self.payload, 0x7c)
+        self.assertEqual(self.payload[roff:roff+rsize], (self.out / 'rootfs-16m.squashfs').read_bytes())
 
     def test_programmer_image_keeps_boot_and_factory_at_original_offsets(self):
         target = self.root / 'device-test-only.bin'
@@ -107,11 +112,27 @@ class ImageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'separate'):
             fw.assemble(self.dump1, self.dump1, self.payload_path, self.root / 'same.bin')
 
+    def test_upgrade_metadata_crc_and_source_version(self):
+        name = f'openwrt-{self.version}-archer-c20-isp-v5-16m-EXPERIMENTAL-sysupgrade.bin'
+        upgrade = (self.out / name).read_bytes()
+        self.assertEqual(fw.strip_trailers(upgrade), self.payload)
+        meta = fw.extract_metadata(upgrade)
+        self.assertEqual(meta['version']['version'], self.version)
+        self.assertEqual(meta['c20_isp_16m']['physical_flash_size'], 0x1000000)
+        self.assertEqual(meta['c20_isp_16m']['source_sha256'], fw.BASES[self.version])
+        self.assertEqual(meta['supported_devices'], fw.extract_metadata(self.source.read_bytes())['supported_devices'])
+        altered = bytearray(upgrade)
+        altered[512] ^= 1
+        with self.assertRaisesRegex(ValueError, 'CRC mismatch'):
+            fw.strip_trailers(altered)
+        # Never retain the official signature, which cannot sign a modified image.
+        self.assertEqual(upgrade[-8], 1)
+
     def test_wrong_device_or_source_is_rejected(self):
         altered = self.root / 'wrong.bin'
         altered.write_bytes(self.source.read_bytes()[:-1] + b'x')
         with self.assertRaisesRegex(ValueError, 'pinned'):
-            fw.prepare(altered, self.root / 'wrong-out', Path(os.environ['C20_LZMA_TOOL']))
+            fw.prepare(altered, self.root / 'wrong-out', Path(os.environ['C20_LZMA_TOOL']), self.version)
         tree = copy.deepcopy(self.tree)
         next(n for n in tree.root.walk() if n.props.get('label') == b'factory\0').props['reg'] = fw.cells(0xfd0000, 0x30000)
         with self.assertRaises(ValueError):
