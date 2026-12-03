@@ -44,6 +44,8 @@ jobs:
         run: sudo --preserve-env=C20_VERSION,C20_BASE_IMAGE,C20_LZMA_TOOL python3 -m unittest discover -s tools/firmware -p 'test_c20_isp_16m.py' -v
       - name: Prepare generic payload without any owner dump
         run: sudo python3 tools/firmware/c20_isp_16m.py prepare --version "$C20_VERSION" --source "$RUNNER_TEMP/official.bin" --out "$RUNNER_TEMP/c20-output" --lzma-tool "$C20_LZMA_TOOL"
+      - name: Restore output ownership after rootfs preservation
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/c20-output"
       - name: Validate DTB, SquashFS and reproduce payload with upstream firmware-utils
         run: |
           set -eu

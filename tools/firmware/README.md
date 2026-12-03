@@ -90,7 +90,8 @@ verification, then a UART boot log and checks of LAN/WAN, both Wi-Fi bands, MACs
 available overlay space, persistence across reboot and OpenWrt/RouteWolf packages.
 Keep the original 8 MiB chip and both verified dumps as recovery material.
 
-The output is **only for a 16 MiB replacement chip written by a programmer**.
+The **assembled full programmer image** is only for a 16 MiB replacement chip
+written by a programmer.
 Never upload it to the factory web UI, use it on the original 8 MiB chip, or feed it
 to `sysupgrade`. The generic payload is an intermediate file, not a full dump.
 Do not apply ordinary v4/v5 sysupgrade images after conversion: they replace the
