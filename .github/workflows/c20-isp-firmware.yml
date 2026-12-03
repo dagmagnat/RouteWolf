@@ -44,7 +44,7 @@ jobs:
           git clone -q https://github.com/openwrt/firmware-utils.git "$RUNNER_TEMP/firmware-utils"
           git -C "$RUNNER_TEMP/firmware-utils" checkout -q 1638f3755972e25abd14055369465bd6e253a6d7
           cd "$RUNNER_TEMP/firmware-utils/src"
-          cc -O2 -o "$RUNNER_TEMP/mktplinkfw2" mktplinkfw2.c mktplinkfw-lib.c md5.c
+          cc -O2 -fgnu89-inline -o "$RUNNER_TEMP/mktplinkfw2" mktplinkfw2.c mktplinkfw-lib.c md5.c
           cd "$RUNNER_TEMP/c20-output"
           dtc -I dtb -O dts -o device-16m.dts device-16m.dtb 2>dtc-warnings.txt
           dtc -I dts -O dtb -o roundtrip.dtb device-16m.dts 2>>dtc-warnings.txt
@@ -56,6 +56,7 @@ jobs:
           grep 'MD5Sum1.*(ok)' header-check.txt
           rm roundtrip.dtb upstream-repacked.bin
       - name: Upload generic test payload and validation reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: c20-isp-16m-23.05.6-experimental
