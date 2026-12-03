@@ -23,7 +23,7 @@ SALT = bytes.fromhex('dcd73aa5c39598fbddf9e7f40eae4738')
 BOOT_SIZE, ART_START, HIGH_START, FLASH_SIZE = 0x20000, 0x7f0000, 0x800000, 0x1000000
 LOW_SIZE = ART_START - BOOT_SIZE
 LOGICAL_SIZE = LOW_SIZE + FLASH_SIZE - HIGH_START
-HEADER_MAX = 0xfc0000  # upstream 16Mlzma layout, with its normal 64 KiB reserve
+HEADER_MAX = 0xf80000  # conservative maximum from upstream 16Mlzma layout
 
 
 def base_url(version):
