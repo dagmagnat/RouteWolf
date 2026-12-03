@@ -26,6 +26,7 @@ jobs:
       - name: Verify immutable release against source and manifest
         run: |
           python3 tools/build_release.py --check
+          python3 tools/build_install_bundle.py --check
           git diff --exit-code -- releases/
       - name: Build isolated test environment
         run: docker build -t routewolf-tests -f tests/Dockerfile .
