@@ -142,16 +142,21 @@ def find_tree(raw):
     return found[0]
 
 
-def kernel16(kernel, encoder):
+def kernel_for_capacity(kernel, encoder, mib):
     check_kernel(kernel)
     raw = lzma.decompress(kernel[64:], format=lzma.FORMAT_ALONE)
     pos, tree = find_tree(raw)
     before = copy.deepcopy(tree)
+    ethernet = [n for n in tree.root.walk() if 'mediatek,portmap' in n.props]
+    require(len(ethernet)==1 and ethernet[0].props['mediatek,portmap']==b'wllll\0', 'Unexpected initial switch mapping')
+    # This driver mapping is active before userspace configures the switch.
+    ethernet[0].props['mediatek,portmap']=b'llllw\0'
     firmware = next(n for n in tree.root.walk() if n.props.get('label') == b'firmware\0')
     require(firmware.props['reg'] == cells(START, 0x7b0000), 'Unexpected original flash layout')
-    firmware.props['reg'] = cells(START, 0xfb0000)
-    tree.root.props['model'] = b'Zyxel Keenetic Omni II 16M experimental\0'
-    tree.root.props['openwrt,compat-version'] = b'2.0\0'
+    if mib==16:
+        firmware.props['reg'] = cells(START, 0xfb0000)
+        tree.root.props['model'] = b'Zyxel Keenetic Omni II 16M experimental\0'
+        tree.root.props['openwrt,compat-version'] = b'2.0\0'
     require(next(n for n in before.root.walk() if n.props.get('label') == b'factory\0').props['reg'] == cells(0x40000,0x10000), 'Unexpected factory location')
     changed = raw[:pos]+tree.encode()
     with tempfile.TemporaryDirectory() as name:
@@ -219,10 +224,10 @@ def prepare(source, version, out, encoder):
     out.mkdir(parents=True,exist_ok=True)
     reports={}
     for mib in (8,16):
-        new_kernel=kernel if mib==8 else kernel16(kernel,encoder)
+        new_kernel=kernel_for_capacity(kernel,encoder,mib)
         firmware=pad_payload(new_kernel+changed)
         require(len(firmware)<mib*1048576-START,'Payload exceeds physical flash')
-        meta=copy.deepcopy(metadata);meta['omni_ports']={'wan_switch_port':4,'lan_switch_ports':[0,1,2,3],'physical_flash_bytes':mib*1048576,'experimental_image':True,'live_config_fix_verified':True}
+        meta=copy.deepcopy(metadata);meta['omni_ports']={'wan_switch_port':4,'early_kernel_switch_mapping':'llllw','lan_switch_ports':[0,1,2,3],'physical_flash_bytes':mib*1048576,'experimental_image':True,'live_config_fix_verified':True,'kernel_boot_fix_hardware_tested':False}
         if mib==16:
             meta['compat_version']='2.0'
             meta['compat_message']='Only for a physically converted and verified 16 MiB Omni II. First installation requires its private programmer image. Never force this onto an 8 MiB unit.'
@@ -234,7 +239,7 @@ def prepare(source, version, out, encoder):
         (out/(stem+'-payload.bin')).write_bytes(firmware)
         (out/(stem+'-metadata.json')).write_text(json.dumps(meta,separators=(',',':'))+'\n')
         (out/(stem+'-sysupgrade.bin.sha256')).write_text(sha(image)+'  '+stem+'-sysupgrade.bin\n')
-        reports[str(mib)]={'sysupgrade_sha256':sha(image),'payload_sha256':sha(firmware),'size':len(image),'kernel_code_unchanged':True,'rootfs_existing_files_changed':['etc/board.d/02_network'],'rootfs_added_files':[FIRSTBOOT],'repacked_firmware_hardware_tested':False,'replacement_flash_bootloader_tested':False}
+        reports[str(mib)]={'sysupgrade_sha256':sha(image),'payload_sha256':sha(firmware),'size':len(image),'kernel_code_unchanged':True,'dtb_initial_switch_mapping':'llllw','rootfs_existing_files_changed':['etc/board.d/02_network'],'rootfs_added_files':[FIRSTBOOT],'repacked_firmware_hardware_tested':False,'replacement_flash_bootloader_tested':False}
     report={'version':version,'source_sha256':sha(original),'live_fix_verified_on':'Omni II running 25.12.0','outputs':reports,'private_boot_env_factory_included':False,'automatic_flashing':False}
     (out/'build-report.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

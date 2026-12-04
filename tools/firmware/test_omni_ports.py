@@ -38,13 +38,13 @@ class ImageTests(unittest.TestCase):
             end=64+struct.unpack_from('>I',b,12)[0];fw.check_kernel(b[:end])
             raw=lzma.decompress(b[64:end],format=lzma.FORMAT_ALONE);pos,tree=fw.find_tree(raw)
             self.assertEqual(raw[:pos],self.raw[:self.pos])
-            if size==8:self.assertEqual(b[:end],self.payload[:self.size])
-            else:
-                expected=copy.deepcopy(self.tree)
+            expected=copy.deepcopy(self.tree)
+            next(n for n in expected.root.walk() if 'mediatek,portmap' in n.props).props['mediatek,portmap']=b'llllw\0'
+            if size==16:
                 expected.root.props['model']=b'Zyxel Keenetic Omni II 16M experimental\0'
                 expected.root.props['openwrt,compat-version']=b'2.0\0'
                 next(n for n in expected.root.walk() if n.props.get('label')==b'firmware\0').props['reg']=fw.cells(0x50000,0xfb0000)
-                self.assertEqual(flat(tree),flat(expected))
+            self.assertEqual(flat(tree),flat(expected))
 
     def test_rootfs_and_default_switch_roles(self):
         for capacity in (8,16):

@@ -14,6 +14,17 @@ subsequent DHCP exchange obtained 192.168.1.x. A repeated LAN probe no longer
 received upstream DHCP. Do not infer the physical yellow-port numbering from
 hardware switch numbers: only their LAN membership and the blue WAN are mapped.
 
+A real reboot then exposed an additional startup window: before userspace
+applied the saved VLANs, the wired PC obtained an upstream DHCP lease again.
+Renewing its lease after startup restored the correct LAN address. The original
+DTB's `mediatek,portmap = "wllll"` is consumed by `mt7530_find_mapping()` in
+the switch driver, whose defaults assign port 0 to WAN and port 4 to LAN.
+Both new image capacities therefore change this early mapping to `llllw` as
+well as the userspace defaults. This kernel-startup correction has **not** been
+boot-tested. The live configuration-only correction cannot eliminate that
+kernel initialization window without changing the booted image. Do not describe
+the original running firmware as completely fixed across startup.
+
 ## Outputs and preservation
 
 The tool starts from SHA-pinned official 23.05.6, 24.10.8 and 25.12.0 sysupgrade
@@ -25,8 +36,9 @@ ownership, permission bits, symlinks and special devices are checked after
 SquashFS reconstruction. The original SquashFS block size and XZ compression
 are retained. No private settings, Wi-Fi keys or original device data enter CI.
 
-The **8 MiB sysupgrade** retains the entire official kernel/uImage unchanged.
-The **16 MiB sysupgrade** changes the appended DTB firmware partition from
+Both capacities change the DTB's initial switch mapping from `wllll` to `llllw`.
+The **8 MiB sysupgrade** retains the original flash layout and model.
+The **16 MiB sysupgrade** additionally changes the appended DTB firmware partition from
 `0x50000 + 0x7b0000` to `0x50000 + 0xfb0000`, model label and upgrade
 compatibility property. Kernel machine code, MAC/calibration references,
 GPIOs and the other DTB properties remain unchanged. The original known-size
