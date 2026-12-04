@@ -1,0 +1,53 @@
+name: Experimental Omni II WAN port correction
+on:
+  push:
+    branches: ['feature/omni-ii-ports']
+    paths: ['tools/firmware/**', '.github/workflows/omni-firmware.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['23.05.6', '24.10.8', '25.12.0']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install image validators
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential squashfs-tools u-boot-tools device-tree-compiler
+      - name: Build known-size LZMA SDK encoder
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 -o lzma.tar.bz2 https://sources.openwrt.org/lzma-4.65.tar.bz2
+          echo 'dcbdb5f4843eff638e4a5e8be0e2486a3c5483df73c70823618db8e66f609ec2  lzma.tar.bz2' | sha256sum -c -
+          tar -xjf lzma.tar.bz2
+          cc -O2 -I lzma-4.65/C "$GITHUB_WORKSPACE/tools/firmware/windows/lzma_known_size.c" lzma-4.65/C/LzmaEnc.c lzma-4.65/C/LzFind.c -o lzma-known-size
+      - name: Build and verify both capacities from pinned official source
+        run: |
+          set -eu
+          python3 tools/firmware/omni_ports.py download --version '${{ matrix.version }}' --output "$RUNNER_TEMP/official.bin"
+          sudo python3 tools/firmware/omni_ports.py prepare --version '${{ matrix.version }}' --source "$RUNNER_TEMP/official.bin" --out "$RUNNER_TEMP/output" --encoder "$RUNNER_TEMP/lzma-known-size"
+          sudo env OMNI_SOURCE="$RUNNER_TEMP/official.bin" OMNI_OUTPUT="$RUNNER_TEMP/output" OMNI_VERSION='${{ matrix.version }}' python3 -m unittest discover -s tools/firmware -p 'test_omni_ports.py' -v
+          sudo chmod -R a+rX "$RUNNER_TEMP/output"
+      - name: Independently validate kernel and fwtool metadata
+        run: |
+          set -eu
+          git clone -q https://github.com/openwrt/fwtool.git "$RUNNER_TEMP/fwtool"
+          git -C "$RUNNER_TEMP/fwtool" checkout -q 04cd252e4e9394ffacd51f56f1f124abc534f715
+          cc -O2 -o "$RUNNER_TEMP/fwtool-bin" "$RUNNER_TEMP/fwtool/fwtool.c"
+          for size in 8 16; do
+            stem="openwrt-${{ matrix.version }}-omni-ii-WAN4-${size}MiB-UNTESTED"
+            "$RUNNER_TEMP/fwtool-bin" -i "$RUNNER_TEMP/extracted.json" "$RUNNER_TEMP/output/$stem-sysupgrade.bin"
+            cmp "$RUNNER_TEMP/extracted.json" "$RUNNER_TEMP/output/$stem-metadata.json"
+            python3 -c 'import struct,sys; from pathlib import Path; b=Path(sys.argv[1]).read_bytes(); n=64+struct.unpack_from(">I",b,12)[0]; Path(sys.argv[2]).write_bytes(b[:n])' "$RUNNER_TEMP/output/$stem-payload.bin" "$RUNNER_TEMP/kernel.uimage"
+            dumpimage -l "$RUNNER_TEMP/kernel.uimage"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omni-ii-WAN4-${{ matrix.version }}-UNTESTED
+          path: ${{ runner.temp }}/output/
+          retention-days: 30
