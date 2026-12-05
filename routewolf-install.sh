@@ -3075,6 +3075,10 @@ case "$ACTION" in
         [ ! -x /usr/sbin/routewolf-watchdog.sh ] ||
             /usr/sbin/routewolf-watchdog.sh wan-up "$INTERFACE" >/dev/null 2>&1 &
         ;;
+    ifdown)
+        [ ! -x /usr/sbin/routewolf-watchdog.sh ] ||
+            /usr/sbin/routewolf-watchdog.sh wan-down >/dev/null 2>&1 &
+        ;;
 esac
 EOF
     chmod +x /etc/hotplug.d/iface/30-routewolf-route
@@ -6392,11 +6396,11 @@ validate_routewolf_installation() {
 
     ready=0
     for attempt in $(seq 1 30); do
-        if ip -4 route show table main default 2>/dev/null | grep -q '^default'; then ready=1; break; fi
+        if /usr/sbin/routewolf-watchdog.sh uplink-ready; then ready=1; break; fi
         sleep 1
     done
     if [ "$ready" != 1 ]; then
-        msgc "$C_RED" "WAN has no IPv4 default route yet; check PPPoE status. VPN settings were retained." "Нет маршрута IPv4 через WAN; проверьте состояние PPPoE. Настройки VPN сохранены."
+        msgc "$C_RED" "No usable IPv4 or IPv6 default route; check the internet interface in OpenWrt." "Нет рабочего маршрута по умолчанию IPv4 или IPv6; проверьте интернет-интерфейс в OpenWrt."
         return 1
     fi
     if ! dnsmasq --test >/tmp/routewolf-final-dnsmasq.log 2>&1; then

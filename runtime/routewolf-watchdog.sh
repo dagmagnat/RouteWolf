@@ -10,6 +10,7 @@ TEST_URL="${WATCHDOG_URL:-https://www.youtube.com/generate_204}"
 LOG_TAG='RouteWolf-watchdog'
 LOCK='/tmp/routewolf-watchdog.lock'
 UNHEALTHY='/tmp/routewolf-tunnel-unhealthy'
+UPLINK_STATE='/var/run/routewolf-uplinks'
 
 log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || echo "$LOG_TAG: $*"; }
 
@@ -174,20 +175,66 @@ configured() {
     [ -n "$DEV" ]
 }
 
+uplink_devices() {
+    local family=$1 routed
+    case "$family" in 4|6) ;; *) return 2 ;; esac
+    routed=$(sed -n "s/^VPN_ROUTE_DEV='\([A-Za-z0-9_.-]*\)'$/\1/p" /etc/routewolf/route.conf 2>/dev/null | head -n 1)
+    # Keep kernel order (preferred routes first) and include equal-cost
+    # next hops. Terminal routes and linkdown devices are not uplinks.
+    ip "-$family" route show table main default 2>/dev/null |
+        awk -v managed="$DEV" -v routed="$routed" '
+            function emit() {
+                if (!down && dev ~ /^[A-Za-z0-9_.-]+$/ && dev != "lo" &&
+                    dev != managed && dev != routed && dev != "rwsub0" &&
+                    dev != "rwsubb0" && !seen[dev]++) print dev
+                dev = ""; down = 0
+            }
+            $1 == "default" || $1 == "nexthop" {
+                for (i = 1; i <= NF; i++) {
+                    if ($i == "nexthop") emit()
+                    if ($i == "dev" && i < NF) dev = $(++i)
+                    if ($i == "linkdown" || $i == "dead") down = 1
+                }
+                emit()
+            }'
+}
+
 wan_ready() {
-    ip -4 route show table main default 2>/dev/null | grep -q '^default'
+    [ -n "$(uplink_devices 4)" ] || [ -n "$(uplink_devices 6)" ]
 }
 
 wan_event() {
-    # Do not react to our own AWG ifup events, or to an unrelated LAN update.
+    local status device
     case "${1:-}" in ''|*[!a-zA-Z0-9_.-]*) return 1 ;; esac
-    case "$(uci -q get "network.$1.proto" 2>/dev/null)" in
-        pppoe|ppp|dhcp|static) ;; *) return 1 ;;
-    esac
-    event_device=$(ubus call "network.interface.$1" status 2>/dev/null | jsonfilter -e '@.l3_device')
-    [ -n "$event_device" ] || return 1
-    ip -4 route show table main default 2>/dev/null |
-        awk -v device="$event_device" '{for(i=1;i<NF;i++) if($i=="dev" && $(i+1)==device) found=1} END{exit !found}'
+    status=$(ubus call "network.interface.$1" status 2>/dev/null) || return 1
+    [ "$(printf '%s\n' "$status" | jsonfilter -e '@.up')" = true ] || return 1
+    device=$(printf '%s\n' "$status" | jsonfilter -e '@.l3_device')
+    [ -n "$device" ] || return 1
+    { uplink_devices 4; uplink_devices 6; } | grep -Fxq -- "$device"
+}
+
+preferred_uplinks() {
+    printf '4 %s\n6 %s\n' "$(uplink_devices 4 | head -n 1)" "$(uplink_devices 6 | head -n 1)"
+}
+
+remember_uplinks() {
+    local stage
+    stage=$(mktemp "$UPLINK_STATE.XXXXXX") || return 1
+    if preferred_uplinks > "$stage" && mv -f "$stage" "$UPLINK_STATE"; then return 0; fi
+    rm -f "$stage"
+    return 1
+}
+
+uplink_changed() {
+    [ -r "$UPLINK_STATE" ] && [ "$(cat "$UPLINK_STATE")" != "$(preferred_uplinks)" ]
+}
+
+defer_without_wan() {
+    wan_ready && return 1
+    printf '%s\n' "$DEV" > "$UNHEALTHY"
+    fail_open_cleanup
+    log 'No usable default route; tunnel recovery deferred until the uplink returns'
+    return 0
 }
 
 run_check() {
@@ -195,19 +242,16 @@ run_check() {
     configured || return 0
     lock_or_exit
     [ "${1:-}" != boot ] || sleep 30
+    remember_uplinks || :
     # PPP negotiation can outlast boot or a network restart. A missing WAN
     # route is not evidence that AWG needs restarting.
-    if ! wan_ready; then
-        printf '%s\n' "$DEV" > "$UNHEALTHY"
-        fail_open_cleanup
-        log 'WAN default route unavailable; tunnel recovery deferred until WAN returns'
-        return 0
-    fi
+    if defer_without_wan; then return 0; fi
     ensure_boot_enabled
     route_repair
 
     if check_or_defer; then rm -f "$UNHEALTHY"; route_repair; exit 0; fi
     sleep 10
+    if defer_without_wan; then return 0; fi
     if check_or_defer; then rm -f "$UNHEALTHY"; route_repair; exit 0; fi
 
     # A WG device may stay UP even when the peer/IP is unavailable.
@@ -228,8 +272,16 @@ run_check() {
 }
 
 case "$1" in
+    uplinks) uplink_devices "${2:-}" ;;
+    uplink-ready) wan_ready ;;
     wan-up)
+        configured || exit 0
         wan_event "${2:-}" || exit 0
+        run_check
+    ;;
+    wan-down)
+        # netifd does not always include the former L3 device on ifdown.
+        configured && uplink_changed || exit 0
         run_check
     ;;
     status) status ;;

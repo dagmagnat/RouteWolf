@@ -18,26 +18,54 @@ class PPPoETests(unittest.TestCase):
             return subprocess.run(['sh', '-s'], input=script, cwd=directory,
                                   text=True, capture_output=True, timeout=10)
 
-    def test_wan_event_accepts_ppp_routes_but_not_tunnel_or_lan(self):
+    def test_wan_event_accepts_any_default_device_without_reading_protocol(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
         fixture = '''
-uci() { echo "$proto"; }
-ubus() { :; }
-jsonfilter() { echo "$device"; }
-ip() { echo "$route"; }
+DEV=awg0
+uci() { return 1; }
+ubus() { [ "$2" = network.interface.provider_connection ]; }
+jsonfilter() {
+    case "$2" in '@.up') echo "$up" ;; '@.l3_device') echo "$fixture_device" ;; esac
+}
+ip() { case "$1" in -4) printf '%s\\n' "$route4" ;; -6) printf '%s\\n' "$route6" ;; esac; }
 '''
-        for proto, device, route, expected in [
-            ('pppoe', 'pppoe-wan', 'default dev pppoe-wan scope link', 0),
-            ('pppoe', 'pppoe-wan', 'default via 192.0.2.1 dev pppoe-wan', 0),
-            ('dhcp', 'eth1', 'default via 192.0.2.1 dev eth1', 0),
-            ('amneziawg', 'awg0', 'default dev awg0', 1),
-            ('static', 'br-lan', 'default dev pppoe-wan', 1),
-            ('pppoe', 'pppoe-wan', '', 1),
+        for device, route4, route6, up, expected in [
+            ('ppp-fiber', 'default dev ppp-fiber scope link', '', 'true', 0),
+            ('wwan0', 'default via 192.0.2.1 dev wwan0', '', 'true', 0),
+            ('wlan-sta', '', 'default via fe80::1 dev wlan-sta', 'true', 0),
+            ('eth2', 'default via 192.0.2.1 dev eth1 metric 10\ndefault dev eth2 metric 20', '', 'true', 0),
+            ('eth3', 'default\n nexthop via 192.0.2.1 dev eth1 weight 1\n nexthop dev eth3 weight 1', '', 'true', 0),
+            ('awg0', 'default dev awg0', '', 'true', 1),
+            ('eth1', 'default dev eth1 linkdown', '', 'true', 1),
+            ('br-lan', 'default dev ppp-fiber', '', 'true', 1),
+            ('ppp-fiber', 'default dev ppp-fiber', '', 'false', 1),
+            ('ppp-fiber', '', '', 'true', 1),
         ]:
-            with self.subTest(proto=proto, route=route):
+            with self.subTest(device=device, route4=route4, route6=route6):
                 result = self.run_shell(functions+fixture+
-                    f"\nproto={proto}\ndevice={device}\nroute='{route}'\nwan_event wan\n")
+                    f"\nup={up}\nfixture_device={device}\nroute4='{route4}'\nroute6='{route6}'\nwan_event provider_connection\n")
                 self.assertEqual(result.returncode, expected, result.stderr)
+
+    def test_existing_secondary_exit_detected_after_primary_disconnect(self):
+        functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
+        result = self.run_shell(functions+'''
+UPLINK_STATE=state
+ip() {
+    if [ "$1" = -4 ]; then
+        [ "$primary" != up ] || echo 'default dev ppp-fiber metric 10'
+        echo 'default dev wwan0 metric 20'
+    fi
+}
+primary=up
+remember_uplinks || exit 2
+uplink_changed && exit 3
+primary=down
+uplink_changed || exit 4
+remember_uplinks || exit 5
+uplink_changed && exit 6
+exit 0
+''')
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_wan_missing_defers_without_restarting_vpn(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
@@ -46,6 +74,7 @@ TYPE=awg
 DEV=awg0
 UNHEALTHY=unhealthy
 lock_or_exit() { :; }
+remember_uplinks() { :; }
 wan_ready() { return 1; }
 fail_open_cleanup() { echo fail-open; }
 log() { :; }
@@ -65,6 +94,7 @@ DEV=awg0
 UNHEALTHY=unhealthy
 echo awg0 > unhealthy
 lock_or_exit() { :; }
+remember_uplinks() { :; }
 wan_ready() { return 0; }
 ensure_boot_enabled() { :; }
 check_or_defer() { echo probe; }
@@ -89,6 +119,7 @@ mtu_set 1280
     def test_install_validation_requires_wan_and_working_dns(self):
         code = function('validate_routewolf_installation')
         code = code.replace('/usr/sbin/routewolf-route.sh', './route.sh')
+        code = code.replace('/usr/sbin/routewolf-watchdog.sh', 'watchdog')
         code = code.replace('/etc/init.d/routewolf-route', 'route_init')
         code = code.replace('/tmp/routewolf-final-', './final-')
         fixture = '''
@@ -96,6 +127,7 @@ printf '#!/bin/sh\\nexit 0\\n' > route.sh
 chmod +x route.sh
 sleep() { :; }
 route_init() { :; }
+watchdog() { [ "$1" = uplink-ready ] && [ "$WAN" = yes ]; }
 ip() {
     case "$*" in
         'rule show') echo '100: from all fwmark 0x1/0x1 lookup vpn' ;;

@@ -5,6 +5,40 @@ set +u
 lib=/usr/libexec/routewolf-ui
 get() { uci -q get "routewolf_ui.$1" || :; }
 number() { case "$1" in ''|*[!0-9]*) echo 0 ;; *) printf '%s\n' "$1" ;; esac; }
+watchdog=/usr/sbin/routewolf-watchdog.sh
+uplinks4=$("$watchdog" uplinks 4 2>/dev/null) || uplinks4=
+uplinks6=$("$watchdog" uplinks 6 2>/dev/null) || uplinks6=
+
+add_uplinks() {
+    local device
+    json_add_array "$1"
+    for device in $2; do json_add_string '' "$device"; done
+    json_close_array
+}
+
+dns_probe() {
+    if ! command -v timeout >/dev/null 2>&1 || ! command -v nslookup >/dev/null 2>&1; then
+        echo not_tested
+    elif timeout 5 nslookup openwrt.org 127.0.0.1 >/dev/null 2>&1; then
+        echo ok
+    else
+        echo failed
+    fi
+}
+
+https_probe() {
+    local family=$1 device=$2
+    if [ -z "$device" ]; then
+        echo no_route
+    elif ! command -v curl >/dev/null 2>&1; then
+        echo not_tested
+    elif curl "-$family" -fsS --noproxy '*' --interface "if!$device" \
+        --connect-timeout 3 --max-time 5 -o /dev/null https://openwrt.org/ 2>/dev/null; then
+        echo ok
+    else
+        echo failed
+    fi
+}
 json_init
 json_add_int format 1
 json_add_int timestamp "$(date +%s)"
@@ -18,8 +52,13 @@ json_add_int uptime_seconds "$(cut -d. -f1 /proc/uptime)"
 json_add_int connections "$(number "$(cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null)")"
 json_close_object
 json_add_object connectivity
-json_add_boolean wan_default "$(if ip -4 route show table main default | grep -q '^default'; then echo 1; else echo 0; fi)"
+json_add_boolean wan_default "$(if [ -n "$uplinks4$uplinks6" ]; then echo 1; else echo 0; fi)"
+add_uplinks ipv4_devices "$uplinks4"
+add_uplinks ipv6_devices "$uplinks6"
 json_add_boolean dns_running "$(if /etc/init.d/dnsmasq running >/dev/null 2>&1; then echo 1; else echo 0; fi)"
+json_add_string dns_probe "$(dns_probe)"
+json_add_string https_ipv4 "$(https_probe 4 "$(printf '%s\n' "$uplinks4" | head -n 1)")"
+json_add_string https_ipv6 "$(https_probe 6 "$(printf '%s\n' "$uplinks6" | head -n 1)")"
 json_add_string tcp_probe not_tested
 json_add_string udp_probe not_tested
 json_add_string video_throughput not_tested

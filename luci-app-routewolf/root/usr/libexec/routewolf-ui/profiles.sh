@@ -333,7 +333,7 @@ native_profile() (
 
     reason network-not-ready
     main=$(ip -4 route show table main default)
-    [ -n "$main" ] || fail 'WAN has no default route.'
+    /usr/sbin/routewolf-watchdog.sh uplink-ready || fail 'No usable internet default route.'
     lan=$(ubus call network.interface.lan status | jsonfilter -e '@.l3_device')
     case "$lan" in ''|*[!a-zA-Z0-9_.-]*) fail 'LAN device unavailable.' ;; esac
     reason tunnel-start

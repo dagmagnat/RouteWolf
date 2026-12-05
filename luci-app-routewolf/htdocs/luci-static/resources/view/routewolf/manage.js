@@ -453,13 +453,19 @@ function diagnosticsPanel() {
             const net = report.connectivity || {};
             const tunnel = report.tunnel || {};
             const routes = report.service_routes || {};
+            const probeStatus = value => ({ ok: _('работает'), failed: _('нет ответа'),
+                no_route: _('маршрута нет'), not_tested: _('не проверено') })[value] || _('не проверено');
             output.replaceChildren(
                 E('p', {}, [_('Канал: %s · Доступно ОЗУ: %s МиБ').format(report.channel || '?', ((resources.available_kib || 0) / 1024).toFixed(1))]),
                 E('p', {}, [_('WAN: %s · Служба DNS: %s · Интерфейс VPN: %s').format(
                     net.wan_default ? _('маршрут есть') : _('маршрута нет'),
                     net.dns_running ? _('запущена') : _('не запущена'),
                     tunnel.link_up ? _('поднят') : _('не поднят'))]),
-                E('p', { class: 'rw-list-hint' }, [_('Снимок состояния не проверяет скорость видео или передачу TCP/UDP. Рукопожатие подтверждает связь с VPN-сервером, но не скорость доступа к сайту.')]),
+                E('p', {}, [_('Интерфейсы выхода: IPv4 — %s · IPv6 — %s').format(
+                    (net.ipv4_devices || []).join(', ') || '—', (net.ipv6_devices || []).join(', ') || '—')]),
+                E('p', {}, [_('DNS-запрос: %s · HTTPS IPv4: %s · HTTPS IPv6: %s').format(
+                    probeStatus(net.dns_probe), probeStatus(net.https_ipv4), probeStatus(net.https_ipv6))]),
+                E('p', { class: 'rw-list-hint' }, [_('Проверка HTTPS обращается к openwrt.org через первый интерфейс каждого типа. UDP и скорость видео не проверяются.')]),
                 E('p', {}, [_('Сервисные маршруты: %s').format(routes.policy_loaded ? _('загружены') : _('не загружены'))]),
                 E('table', { class: 'table' }, [
                     E('tr', {}, [_('Категория'), _('Доменов / IPv4'), _('Использование'), _('Дата библиотеки')].map(t => E('th', {}, [t]))),

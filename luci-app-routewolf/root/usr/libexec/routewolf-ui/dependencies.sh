@@ -28,7 +28,7 @@ network_protocol_loaded() {
 }
 
 network_routing_ready() {
-    ip -4 route show table main default 2>/dev/null | grep -q '^default' &&
+    /usr/sbin/routewolf-watchdog.sh uplink-ready &&
         [ "$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.up')" = true ]
 }
 
