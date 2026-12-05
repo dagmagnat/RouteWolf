@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run inside a disposable OpenWrt rootfs with an isolated network namespace.
-set -eu
+set -eux
 [ -f /.dockerenv ] || exit 2
 . /etc/openwrt_release
 echo "Testing OpenWrt $DISTRIB_RELEASE"
