@@ -1,0 +1,44 @@
+name: RouteWolf on OpenWrt
+on:
+  push:
+    branches: [testing, 'feature/**', 'fix/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  userspace:
+    name: OpenWrt ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '23.05.6'
+            mirror: archive.openwrt.org
+            sha: 79add2eb647ff03d838cc25cc9d0f923fb9aba1e6e738198034d02ca5a2a8622
+          - version: '24.10.8'
+            mirror: downloads.openwrt.org
+            sha: 6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d
+          - version: '25.12.6'
+            mirror: downloads.openwrt.org
+            sha: 55e52bb34de582a1ebe56bd50f94ff54ac7c77f5bca9cae807656d1930456da4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load verified official OpenWrt userspace
+        env:
+          RELEASE: ${{ matrix.version }}
+          MIRROR: ${{ matrix.mirror }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            "https://$MIRROR/releases/$RELEASE/targets/x86/64/openwrt-$RELEASE-x86-64-rootfs.tar.gz" \
+            -o /tmp/openwrt-rootfs.tar.gz
+          printf '%s  %s\n' "$SHA" /tmp/openwrt-rootfs.tar.gz | sha256sum --check
+          docker import /tmp/openwrt-rootfs.tar.gz routewolf-openwrt-test
+      - name: Validate shipped runtime against OpenWrt route, ubus and DNS commands
+        run: |
+          docker run --rm --network none --cap-add NET_ADMIN \
+            -v "$PWD:/work:ro" --entrypoint /bin/sh routewolf-openwrt-test \
+            /work/tests/openwrt-compat.sh
