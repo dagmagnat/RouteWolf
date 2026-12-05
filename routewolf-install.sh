@@ -6409,7 +6409,7 @@ validate_routewolf_installation() {
         return 1
     fi
 
-    if ! nslookup -timeout=4 -retry=1 openwrt.org 127.0.0.1 >/tmp/routewolf-final-dns-query.log 2>&1; then
+    if ! nslookup -type=A -timeout=4 -retry=1 openwrt.org 127.0.0.1 >/tmp/routewolf-final-dns-query.log 2>&1; then
         msgc "$C_RED" "Router DNS query failed; configuration syntax alone does not prove internet access." "DNS роутера не разрешает openwrt.org; проверьте DNS провайдера и профиль VPN."
         return 1
     fi

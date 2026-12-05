@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run inside a disposable OpenWrt rootfs with an isolated network namespace.
-set -eux
+set -eu
 [ -f /.dockerenv ] || exit 2
 . /etc/openwrt_release
 echo "Testing OpenWrt $DISTRIB_RELEASE"
@@ -79,6 +79,7 @@ ip -4 route del default dev pppoe-fiber
 dnsmasq --keep-in-foreground --conf-file=/dev/null --no-resolv --bind-interfaces \
     --listen-address=127.0.0.1 --address=/openwrt.org/192.0.2.42 &
 sleep 1
+nslookup -type=A -timeout=4 -retry=1 openwrt.org 127.0.0.1
 report=$(sh "$scratch/luci-app-routewolf/root/usr/libexec/routewolf-ui/diagnostics.sh")
 [ "$(printf '%s\n' "$report" | jsonfilter -e '@.connectivity.dns_probe')" = ok ]
 [ "$(printf '%s\n' "$report" | jsonfilter -e '@.connectivity.ipv6_devices[0]')" = wwan-test ]

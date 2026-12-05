@@ -19,7 +19,7 @@ add_uplinks() {
 dns_probe() {
     if ! command -v nslookup >/dev/null 2>&1; then
         echo not_tested
-    elif nslookup -timeout=4 -retry=1 openwrt.org 127.0.0.1 >/dev/null 2>&1; then
+    elif nslookup -type=A -timeout=4 -retry=1 openwrt.org 127.0.0.1 >/dev/null 2>&1; then
         echo ok
     else
         echo failed
