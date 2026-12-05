@@ -57,10 +57,14 @@ uplink_changed
 [ "$("$watchdog" uplinks 4)" = wwan-test ]
 ubus call network.interface.provider_modem down >/dev/null
 for i in 1 2 3 4 5; do ! "$watchdog" uplink-ready && break; sleep 1; done
-! "$watchdog" uplink-ready
+if "$watchdog" uplink-ready; then echo 'Both uplinks are down' >&2; exit 1; fi
 
 # A point-to-point-style route has no `via`. RouteWolf's own tunnel may not
 # count as an uplink even if a stale default ended up in the main table.
+killall netifd
+for i in 1 2 3 4 5; do ! pidof netifd >/dev/null && break; sleep 1; done
+ip link set dev pppoe-fiber up
+ip link set dev wwan-test up
 ip -4 route add default dev pppoe-fiber
 ip -6 route add default dev wwan-test
 mkdir -p /etc/routewolf
