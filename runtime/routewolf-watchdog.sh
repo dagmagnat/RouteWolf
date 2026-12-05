@@ -174,11 +174,35 @@ configured() {
     [ -n "$DEV" ]
 }
 
+wan_ready() {
+    ip -4 route show table main default 2>/dev/null | grep -q '^default'
+}
+
+wan_event() {
+    # Do not react to our own AWG ifup events, or to an unrelated LAN update.
+    case "${1:-}" in ''|*[!a-zA-Z0-9_.-]*) return 1 ;; esac
+    case "$(uci -q get "network.$1.proto" 2>/dev/null)" in
+        pppoe|ppp|dhcp|static) ;; *) return 1 ;;
+    esac
+    event_device=$(ubus call "network.interface.$1" status 2>/dev/null | jsonfilter -e '@.l3_device')
+    [ -n "$event_device" ] || return 1
+    ip -4 route show table main default 2>/dev/null |
+        awk -v device="$event_device" '{for(i=1;i<NF;i++) if($i=="dev" && $(i+1)==device) found=1} END{exit !found}'
+}
+
 run_check() {
     # Cron also runs for manual profiles which have no watchdog.
     configured || return 0
     lock_or_exit
     [ "${1:-}" != boot ] || sleep 30
+    # PPP negotiation can outlast boot or a network restart. A missing WAN
+    # route is not evidence that AWG needs restarting.
+    if ! wan_ready; then
+        printf '%s\n' "$DEV" > "$UNHEALTHY"
+        fail_open_cleanup
+        log 'WAN default route unavailable; tunnel recovery deferred until WAN returns'
+        return 0
+    fi
     ensure_boot_enabled
     route_repair
 
@@ -204,6 +228,10 @@ run_check() {
 }
 
 case "$1" in
+    wan-up)
+        wan_event "${2:-}" || exit 0
+        run_check
+    ;;
     status) status ;;
     restart)
         configured || exit 0

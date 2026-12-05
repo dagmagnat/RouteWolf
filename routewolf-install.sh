@@ -3070,6 +3070,12 @@ EOF
 case "$ACTION" in
     ifup|ifupdate|add) /usr/sbin/routewolf-route.sh >/dev/null 2>&1 & ;;
 esac
+case "$ACTION" in
+    ifup|ifupdate)
+        [ ! -x /usr/sbin/routewolf-watchdog.sh ] ||
+            /usr/sbin/routewolf-watchdog.sh wan-up "$INTERFACE" >/dev/null 2>&1 &
+        ;;
+esac
 EOF
     chmod +x /etc/hotplug.d/iface/30-routewolf-route
     cp /etc/hotplug.d/iface/30-routewolf-route /etc/hotplug.d/net/30-routewolf-route
@@ -4369,8 +4375,8 @@ mtu_set() {
         rewrite_route_mtu "$VPN_ROUTE_DEV" "$_mtu" "${VPN_ROUTE_GW:-}"
         apply_mtu_to_dev "$VPN_ROUTE_DEV" "$_mtu"
     fi
-    /etc/init.d/network restart >/dev/null 2>&1 || true
-    sleep 3
+    # apply_mtu_to_dev already updates each live VPN link. Restarting netifd
+    # here also tears down PPPoE, LAN and Wi-Fi for an unrelated VPN change.
     repair_route
 }
 
@@ -6324,6 +6330,7 @@ install_luci_mode() {
     run_step "$(prompt "Installing the LuCI panel" "Установка панели LuCI")" install_luci_panel || return 1
     if [ "$complete_runtime" = 1 ]; then
         run_step "$(prompt "Restarting network" "Перезапуск сети")" /etc/init.d/network restart || return 1
+        validate_routewolf_installation || return 1
         rm -f "$pending" || return 1
     fi
 }
@@ -6383,9 +6390,28 @@ validate_routewolf_installation() {
         return 1
     fi
 
+    ready=0
+    for attempt in $(seq 1 30); do
+        if ip -4 route show table main default 2>/dev/null | grep -q '^default'; then ready=1; break; fi
+        sleep 1
+    done
+    if [ "$ready" != 1 ]; then
+        msgc "$C_RED" "WAN has no IPv4 default route yet; check PPPoE status. VPN settings were retained." "Нет маршрута IPv4 через WAN; проверьте состояние PPPoE. Настройки VPN сохранены."
+        return 1
+    fi
     if ! dnsmasq --test >/tmp/routewolf-final-dnsmasq.log 2>&1; then
         msgc "$C_RED" "dnsmasq configuration test failed" "Проверка конфигурации dnsmasq завершилась ошибкой"
         tail -n 20 /tmp/routewolf-final-dnsmasq.log 2>/dev/null || true
+        return 1
+    fi
+
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 10 nslookup openwrt.org 127.0.0.1 >/tmp/routewolf-final-dns-query.log 2>&1
+    else
+        nslookup openwrt.org 127.0.0.1 >/tmp/routewolf-final-dns-query.log 2>&1
+    fi
+    if [ "$?" -ne 0 ]; then
+        msgc "$C_RED" "Router DNS query failed; configuration syntax alone does not prove internet access." "DNS роутера не разрешает openwrt.org; проверьте DNS провайдера и профиль VPN."
         return 1
     fi
 
