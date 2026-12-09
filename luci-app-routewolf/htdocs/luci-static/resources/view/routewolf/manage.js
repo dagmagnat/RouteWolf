@@ -37,14 +37,14 @@ const preflight = rpc.declare({ object: 'routewolf_ui', method: 'preflight', par
 const listComponents = rpc.declare({ object: 'routewolf_ui', method: 'components', reject: true });
 const installedInterfaces = rpc.declare({ object: 'routewolf_ui', method: 'interfaces', reject: true });
 const jobPhases = {
-    preflight: [5, _('Проверка профиля')],
-    packages: [20, _('Загрузка и установка компонентов')],
-    download: [45, _('Загрузка подписки')],
-    config: [60, _('Проверка конфигурации')],
-    'network-restart': [68, _('Перезапуск сети. Связь с роутером может ненадолго пропасть.')],
-    start: [75, _('Запуск туннеля')],
-    verify: [90, _('Проверка соединения')],
-    done: [100, _('Готово')]
+    preflight: _('Проверка профиля'),
+    packages: _('Загрузка и установка компонентов'),
+    download: _('Загрузка подписки'),
+    config: _('Проверка конфигурации'),
+    'network-restart': _('Перезапуск сети. Связь с роутером может ненадолго пропасть.'),
+    start: _('Запуск туннеля'),
+    verify: _('Проверка соединения'),
+    done: _('Готово')
 };
 const jobErrors = {
     'subscription-unavailable': _('Нет запущенной HTTPS-подписки для проверки.'),
@@ -1149,7 +1149,7 @@ function listPanel(result, save, action) {
         E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, exclusions]),
         E('div', { class: 'rw-list-grid' }, cards),
         checkStatus,
-        E('div', { class: 'rw-actions rw-equal-actions' }, [
+        E('div', { class: 'rw-list-grid rw-list-actions' }, [
             button(_('Применить списки'), ui.createHandlerFn(null, async () => {
                 readFields();
                 for (const [key] of localLists) {
@@ -1195,7 +1195,7 @@ function awgSupportText(info) {
     return text.join(' ');
 }
 
-function profileForm(openNodes, removeProfile, awgInfo) {
+function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved) {
     const map = new form.Map('routewolf_ui');
     const section = map.section(form.GridSection, 'profile', _('Профили туннелей'),
         _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, VLESS · Xray и Outline.'));
@@ -1203,6 +1203,11 @@ function profileForm(openNodes, removeProfile, awgInfo) {
     section.addremove = true;
     section.addbtntitle = _('Добавить профиль');
     section.modaltitle = _('Профиль туннеля');
+    const closeProfileModal = section.handleModalCancel;
+    section.handleModalCancel = async function(modal, event, saved) {
+        await closeProfileModal.call(this, modal, event, saved);
+        if (saved) await onProfileSaved();
+    };
     const editProfile = section.handleEdit;
     section.handleEdit = function(id, ...args) {
         if (!uci.get(settings, id, 'existing_ref'))
@@ -1223,6 +1228,7 @@ function profileForm(openNodes, removeProfile, awgInfo) {
                     await commitProfiles(settings);
                     ui.hideModal();
                     await this.map.render();
+                    await onProfileSaved();
                 }), true)
             ])
         ]);
@@ -1472,115 +1478,6 @@ async function serverDialog(profile, action, save, current) {
     }
 }
 
-async function confirmActivation(profile, action, backup = false, quick = false) {
-    try {
-        const role = backup ? 'backup' : 'primary';
-        const check = await preflight(profile, role);
-        if (check.awg_custom_build) {
-            ui.showModal(_('Совместимость AmneziaWG'), [
-                E('p', {}, [_('Для прошивки %s нужна сборка AmneziaWG под её точное ядро. Готового пакета в стандартном каталоге нет.').format(check.openwrt_release || '?')]),
-                E('p', {}, [_('Возможны отдельная сборка модуля или реализация в пользовательском пространстве. Пакеты от другой версии OpenWrt принудительно не устанавливаются.')]),
-                E('div', { class: 'right' }, [button(_('Закрыть'), () => ui.hideModal())])
-            ]);
-            return false;
-        }
-        if (check.awg_blocked) {
-            ui.showModal(_('Несовместимая версия AmneziaWG'), [
-                E('p', {}, [_('Вставленный конфиг требует AWG %s.').format(check.awg_required)]),
-                E('p', {}, [_('Для OpenWrt %s текущий каталог предлагает AWG %s. Поддерживаемые конфиги %s.').format(
-                    check.openwrt_release, check.awg_available, check.awg_available_profiles)]),
-                E('p', {}, [_('Создайте совместимый конфиг в панели VPN и вставьте его в профиль.')]),
-                E('div', { class: 'right' }, [button(_('Закрыть'), () => ui.hideModal())])
-            ]);
-            return false;
-        }
-        const missing = check.missing || [];
-        if (quick && !missing.length && !check.restart_required)
-            return await action('activate', profile, true);
-        const packageInfo = E('p', {}, []);
-        function updatePackages(packages) {
-            packageInfo.replaceChildren(...(packages.length ? [
-                _('Будут установлены компоненты '), E('code', {}, [packages.join(', ')])
-            ] : []));
-            packageInfo.hidden = !packages.length;
-        }
-        updatePackages(missing);
-        const spinner = E('span', { class: 'rw-install-spinner', 'aria-hidden': 'true', hidden: true });
-        const status = E('span', {}, []);
-        const meter = E('progress', { max: 100, value: 0, 'aria-label': _('Прогресс активации') });
-        const reading = E('span', {}, []);
-        const progress = E('div', { class: 'rw-install-progress', hidden: true }, [
-            E('div', { class: 'rw-install-status', role: 'status' }, [spinner, status, reading]),
-            meter
-        ]);
-        const error = E('p', { class: 'rw-install-error', role: 'alert' });
-        const mayRestartNetwork = ['wireguard', 'amneziawg'].includes(check.protocol) &&
-            (missing.length || check.restart_required);
-        let reloadOnClose = false;
-        const close = button(_('Отмена'), () => {
-            ui.hideModal();
-            if (reloadOnClose)
-                location.reload();
-        });
-        function setProgress(phase) {
-            const [percent, name] = jobPhases[phase] || jobPhases.preflight;
-            meter.value = Math.max(meter.value, percent);
-            reading.textContent = meter.value + '%';
-            status.textContent = name;
-        }
-        const readyLabel = backup ? _('Назначить резерв') : _('Активировать');
-        const confirm = button(missing.length ? (backup ? _('Установить и назначить') : _('Установить и активировать')) : readyLabel,
-            ui.createHandlerFn(null, async () => {
-                close.disabled = true;
-                error.textContent = '';
-                progress.hidden = false;
-                spinner.hidden = false;
-                meter.value = 0;
-                setProgress('preflight');
-                const ok = await action(backup ? 'backup' : 'activate', profile, false, {
-                    update: state => {
-                        setProgress(state.phase);
-                        if (['download', 'config', 'network-restart', 'start', 'verify', 'done'].includes(state.phase) &&
-                            meter.value >= 45)
-                            packageInfo.hidden = true;
-                    },
-                    reconnect: mayRestartNetwork ? () => setProgress('network-restart') : null,
-                    fail: message => { error.textContent = message; }
-                });
-                spinner.hidden = true;
-                close.disabled = false;
-                close.textContent = _('Закрыть');
-                if (ok) {
-                    setProgress('done');
-                    reloadOnClose = true;
-                    confirm.hidden = true;
-                } else {
-                    progress.hidden = true;
-                    try {
-                        const current = await preflight(profile, role);
-                        const remaining = current.missing || [];
-                        updatePackages(remaining);
-                        if (!remaining.length)
-                            confirm.textContent = readyLabel;
-                    } catch (error) {
-                        // Keep the diagnostic from the job when the status check fails.
-                    }
-                }
-            }), true);
-        ui.showModal(backup ? _('Резервный профиль') : _('Активация профиля'), [
-            E('p', {}, [backup ? _('Резерв включится при отказе основного профиля. Для подписки сначала проверяются все серверы.') :
-                _('Маршрут переключится после проверки нового туннеля.')]),
-            ...(mayRestartNetwork ? [E('p', {}, [_('При необходимости роутер сам перезапустит сеть. Соединение может ненадолго прерваться.')])] : []),
-            packageInfo,
-            progress,
-            error,
-            E('div', { class: 'rw-actions rw-activate-actions' }, [confirm, close])
-        ], 'rw-activate-modal');
-    } catch (error) {
-        ui.addNotification(null, E('p', {}, [_('Не удалось проверить компоненты. Сохраните профиль и повторите попытку.')]));
-    }
-}
-
 return view.extend({
     load: function() {
         return Promise.all([status(), uci.load(settings), awgSupport().catch(() => ({}))]);
@@ -1658,8 +1555,10 @@ return view.extend({
         };
         const profileSelect = E('select', { id: 'rw-primary-profile' });
         const backupSelect = E('select', { id: 'rw-backup-profile' });
+        const awgHint = E('p', { class: 'rw-list-hint' }, [awgSupportText(data[2])]);
         let current = result;
         let preferred = uci.get(settings, 'ui', 'preferred_profile');
+        let profileBusy = false;
         const availableProfiles = () => uci.sections(settings, 'profile').filter(section =>
             Object.hasOwn(protocols, section.protocol));
         function primaryProfile() {
@@ -1674,7 +1573,7 @@ return view.extend({
                 document.getElementById('rw-tab-profiles').click();
                 profileSelect.focus();
             } else if (cmd === 'activate') {
-                await confirmActivation(primary, action, false, true);
+                await applyProfiles('primary', primary);
             } else {
                 await action(cmd, '', true);
             }
@@ -1689,34 +1588,95 @@ return view.extend({
             const name = cmd === 'activate' ? uci.get(settings, primary, 'name') : '';
             tunnelToggle.title = cmd === 'pause' ? _('Переключить трафик на WAN') : name || _('Включить маршрутизацию через туннель');
             if (!tunnelToggle.classList.contains('spinning'))
-                tunnelToggle.disabled = !current.project_auth;
+                tunnelToggle.disabled = profileBusy || !current.project_auth;
         }
-        const connect = button(_('Активировать профиль'), ui.createHandlerFn(null, () =>
-            profileSelect.value ? confirmActivation(profileSelect.value, action) : null), true);
-        const saveBackup = button(_('Сохранить резерв'), ui.createHandlerFn(null, () =>
-            backupSelect.value ? confirmActivation(backupSelect.value, action, true) :
-                action('backup', 'none', true)), true);
-        function updateBackupButton() {
-            saveBackup.disabled = !current.project_auth || (!backupSelect.value && !current.backup_profile);
-        }
-        function updateConnect() {
-            connect.disabled = !profileSelect.value || current.paused || !current.project_auth;
-        }
-        backupSelect.addEventListener('change', updateBackupButton);
-        profileSelect.addEventListener('change', updateConnect);
-        function updateProfiles() {
-            const profiles = availableProfiles();
-            const primary = primaryProfile();
-            profileSelect.replaceChildren(E('option', { value: '' }, [_('Выберите профиль')]), ...profiles.map(section => E('option', {
-                value: section['.name'], selected: section['.name'] === primary || null
-            }, [section.name])));
-            updateConnect();
-            const eligible = profiles.filter(section => !section.existing_ref && section['.name'] !== current.active_profile);
-            backupSelect.replaceChildren(E('option', { value: '' }, [_('Без резерва')]), ...eligible.map(section =>
-                E('option', { value: section['.name'], selected: section['.name'] === current.backup_profile || null },
-                    [section.name])));
-            updateBackupButton();
+        const connect = button(_('Активировать профиль'), () => applyProfiles('primary', profileSelect.value), true);
+        const saveBackup = button(_('Сохранить резерв'), () => applyProfiles('backup', profileSelect.value), true);
+        const applyBoth = button(_('Применить оба профиля'), () => applyProfiles('both', profileSelect.value), true);
+
+        function updateProfileActions() {
+            const primary = profileSelect.value;
+            const backup = backupSelect.value;
+            const unavailable = profileBusy || !current.project_auth;
+            const primaryReady = !unavailable && !current.paused && !!primary;
+            profileSelect.disabled = unavailable;
+            backupSelect.disabled = unavailable;
+            connect.disabled = !primaryReady;
+            saveBackup.disabled = unavailable || (backup ? backup === current.active_profile : !current.backup_profile);
+            applyBoth.disabled = !primaryReady || (primary === current.active_profile && backup === (current.backup_profile || ''));
             updateTunnelToggle();
+        }
+
+        function updateBackupChoices(backup) {
+            const primary = profileSelect.value || current.active_profile;
+            const eligible = availableProfiles().filter(section => !section.existing_ref && section['.name'] !== primary);
+            backupSelect.replaceChildren(E('option', { value: '' }, [_('Без резерва')]), ...eligible.map(section =>
+                E('option', { value: section['.name'] }, [section.name])));
+            backupSelect.value = eligible.some(section => section['.name'] === backup) ? backup : '';
+            updateProfileActions();
+        }
+
+        backupSelect.addEventListener('change', updateProfileActions);
+        profileSelect.addEventListener('change', () => {
+            const backup = backupSelect.value;
+            // Selecting the saved reserve as primary offers the current primary as reserve.
+            updateBackupChoices(backup && backup === profileSelect.value && backup === current.backup_profile
+                ? current.active_profile : backup);
+        });
+        function updateProfiles(primary = primaryProfile(), backup = current.backup_profile) {
+            const profiles = availableProfiles();
+            profileSelect.replaceChildren(E('option', { value: '' }, [_('Выберите профиль')]), ...profiles.map(section =>
+                E('option', { value: section['.name'] }, [section.name])));
+            profileSelect.value = profiles.some(section => section['.name'] === primary) ? primary : '';
+            updateBackupChoices(backup);
+        }
+
+        async function runProfileJob(cmd, profile) {
+            if (profile === 'none') return action(cmd, profile);
+            progress.textContent = jobPhases.preflight;
+            const check = await preflight(profile, cmd === 'backup' ? 'backup' : 'primary');
+            if (check.awg_custom_build) throw new Error(jobErrors['awg-custom-build']);
+            if (check.awg_blocked) throw new Error(jobErrors['awg-profile-too-new']);
+            const packages = [...new Set(check.missing || [])];
+            return action(cmd, profile, false, {
+                update: state => {
+                    const label = jobPhases[state.phase] || jobPhases.preflight;
+                    progress.textContent = state.phase === 'packages' && packages.length
+                        ? label + ' · ' + packages.join(', ') : label;
+                },
+                reconnect: () => { progress.textContent = jobPhases['network-restart']; },
+                fail: showError
+            });
+        }
+
+        async function applyProfiles(mode, primary) {
+            if (profileBusy || actionRunning) return;
+            const backup = backupSelect.value;
+            if (mode === 'backup' && backup && backup === current.active_profile) return;
+            if (mode !== 'backup' && (!primary || current.paused)) return;
+            profileBusy = true;
+            updateProfileActions();
+            dismissError();
+            let success = false;
+            try {
+                if (mode !== 'backup' && (mode === 'primary' || primary !== current.active_profile)) {
+                    if (!await runProfileJob('activate', primary)) return;
+                    current = await status();
+                    preferred = current.active_profile || preferred;
+                }
+                if (mode !== 'primary' && ((mode === 'backup' && backup) || backup !== (current.backup_profile || ''))) {
+                    if (!await runProfileJob('backup', backup || 'none')) return;
+                    current = await status();
+                }
+                success = true;
+            } catch (error) {
+                progress.textContent = '';
+                showError(error.message);
+            } finally {
+                profileBusy = false;
+                updateProfiles(primary, success && mode !== 'primary' ? current.backup_profile : backup);
+                if (success) awgSupport().then(info => { awgHint.textContent = awgSupportText(info); }).catch(() => {});
+            }
         }
 
         const existing = E('div', { class: 'rw-component-list' });
@@ -1763,34 +1723,30 @@ return view.extend({
             await reloadProfiles();
             ui.addNotification(null, E('p', {}, [_('Профиль удалён.')]), 'info');
         }
-        this.map = profileForm(id => serverDialog(id, action, save, status), deleteProfile, data[2]);
+        async function onProfileSaved() {
+            try {
+                await commit();
+                updateProfiles(profileSelect.value || primaryProfile(), backupSelect.value);
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+        this.map = profileForm(id => serverDialog(id, action, save, status), deleteProfile, data[2], onProfileSaved);
         return this.map.render().then(node => {
             updateProfiles();
             refreshExisting();
             const listEditor = listPanel(result, save, action);
             const profiles = E('div', {}, [
-                E('p', { class: 'rw-list-hint' }, [awgSupportText(data[2])]),
-                E('div', { class: 'rw-compact-table' }, [node]),
-                E('h3', {}, [_('Существующие интерфейсы OpenWrt')]),
-                existing,
+                awgHint,
+                E('div', { class: 'rw-compact-table rw-profile-table' }, [node]),
+                E('div', { class: 'rw-profile-section' }, [
+                    E('h3', {}, [_('Существующие интерфейсы OpenWrt')]), existing
+                ]),
                 E('div', { class: 'rw-actions rw-profile-actions' }, [
                     E('div', { class: 'rw-profile-picker' }, [
                         E('label', { for: 'rw-primary-profile' }, [_('Основной профиль')]), profileSelect, connect
                     ]),
-                    button(_('Сохранить профили'), ui.createHandlerFn(project, async () => {
-                        try {
-                            const primary = profileSelect.value;
-                            if (primary)
-                                uci.set(settings, 'ui', 'preferred_profile', primary);
-                            await project.map.save();
-                            await commit();
-                            preferred = uci.get(settings, 'ui', 'preferred_profile');
-                            updateProfiles();
-                            ui.addNotification(null, E('p', {}, [_('Профили сохранены.')]), 'info');
-                        } catch (error) {
-                            ui.addNotification(null, E('p', {}, [error.message]));
-                        }
-                    }), true)
+                    applyBoth
                 ]),
                 E('div', { class: 'rw-actions rw-profile-actions' }, [
                     E('div', { class: 'rw-profile-picker' }, [
@@ -1798,7 +1754,7 @@ return view.extend({
                     ])
                 ]),
                 E('p', { class: 'rw-list-hint' }, [
-                    _('Выберите другой сохранённый профиль для резерва.')
+                    _('Чтобы поменять профили местами, выберите текущий резерв основным и примените оба профиля.')
                 ])
             ]);
             const controls = servicePanel(result, action, showError, save);
@@ -1809,17 +1765,18 @@ return view.extend({
             badge.setAttribute('aria-live', 'polite');
             poll.add(async () => {
                 const panel = liveStatus.closest('.rw-panel');
-                if (!panel || document.hidden || actionRunning)
+                if (!panel || document.hidden || actionRunning || profileBusy)
                     return;
                 try {
-                    current = await status();
+                    const snapshot = await status();
+                    if (actionRunning || profileBusy) return;
+                    current = snapshot;
                     liveStatus.replaceChildren(statusPanel(current));
                     const [label, tone] = linkStates[current.link_state] || linkStates.none;
                     if (badge.textContent !== label)
                         badge.textContent = label;
                     badge.dataset.state = tone;
-                    updateTunnelToggle();
-                    updateConnect();
+                    updateProfileActions();
                 } catch (error) {
                     // Leave the previous state visible if a poll was interrupted.
                 }
@@ -1827,7 +1784,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=39' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=40' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],
