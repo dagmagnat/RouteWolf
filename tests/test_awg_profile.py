@@ -15,7 +15,7 @@ def function(name):
     return SOURCE[start:SOURCE.index('\n}\n',start)+3]+'\n'
 
 HELPERS='\n'.join(function(n) for n in [
-    'awg_release_generation','awg_supported_profiles','awg_can_install_profile',
+    'awg_release_generation','awg_supported_profiles','awg_can_install_profile','awg_external_build_required',
     'cfg_get_section_value','cfg_get_endpoint_host','cfg_get_endpoint_port',
     'awg_generation_rank','awg_generation_supports','awg_installed_generation',
     'awg_choose_profile_mode','awg_boolean_value','awg_detect_profile_generation',

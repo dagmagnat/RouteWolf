@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-02",
+  "model": "Xiaomi Mi Router R3",
+  "board": "xiaomi,miwifi-r3",
+  "firmware": "X-WRT 26.10_b202611201234",
+  "kernel": "6.18.64",
+  "tests": {
+    "exact_firmware_fingerprints": true,
+    "native_module_load": true,
+    "awg_tools_version": "3.1.20260812",
+    "netifd_protocol_registered": true,
+    "awg_3_1_loopback_handshake": true,
+    "temporary_interfaces_and_keys_removed": true,
+    "wan_recovered_after_netifd_restart": true,
+    "dns_resolution_after_restart": true,
+    "external_vpn_server": false,
+    "internet_tcp_udp_through_vpn": false,
+    "youtube_tv": false
+  },
+  "memory_kib": {
+    "total": 121236,
+    "available_before": 33136,
+    "available_after_module_and_smoke": 32324
+  },
+  "notes": [
+    "No real VPN profile was configured.",
+    "RAM readings include caches and are not an isolated module memory benchmark.",
+    "RouteWolf itself has not been reinstalled after the firmware reset."
+  ]
+}

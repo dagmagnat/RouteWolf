@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 [ "$(id -u)" = 0 ] || { echo 'Run as root on OpenWrt.' >&2; exit 1; }
+if [ -x /etc/init.d/routewolf-ui-services ]; then
+    /etc/init.d/routewolf-ui-services stop || :
+    /etc/init.d/routewolf-ui-services disable || :
+fi
 if [ "${1:-}" != --panel-only ] && [ -x /etc/init.d/routewolf-ui-backup ]; then
     /etc/init.d/routewolf-ui-backup stop || :
     /etc/init.d/routewolf-ui-backup disable || :

@@ -13,6 +13,8 @@ BEGIN {
     query=tolower(query)
     youtube="youtube.com youtu.be googlevideo.com ytimg.com youtube-nocookie.com youtube-tv.com withyoutube.com yt.be youtubei.googleapis.com youtube.googleapis.com youtubeembedding.googleapis.com"
     meta="facebook.com facebook.net facebook.org fb.com fb.me fb.gg fbcdn.net fbcdn.com fbcdn-sphotos-a.akamaihd.net fbsbx.com instagram.com cdninstagram.com whatsapp.com whatsapp.net wa.me messenger.com threads.net meta.com"
+    ai="openai.com chatgpt.com oaistatic.com oaiusercontent.com anthropic.com claude.ai perplexity.ai perplexity.com gemini.google.com generativelanguage.googleapis.com ai.google.dev"
+    discord="discord.com discord.gg discordapp.com discordapp.net discord.media discordcdn.com"
     telegram="t.me telegram.org telegram.me telegram.dog telegra.ph telesco.pe tdesktop.com telegram.space"
     # Exact published Telegram CIDRs. Only entries also present in the active
     # RouteWolf library are included. Shared IPs are never assigned by name.
@@ -42,6 +44,8 @@ BEGIN {
         } else if(group=="4pda" && !member(item, "4pda.ru 4pda.to 4pda.ws")) next
         else if(group=="youtube" && !member(item,youtube) &&
             item !~ /(^|\.)youtube\.(com\.[a-z][a-z]|co\.[a-z][a-z]|[a-z][a-z])$/) next
+        else if(group=="ai" && !member(item,ai)) next
+        else if(group=="discord" && !member(item,discord)) next
         else if(group=="telegram" && !member(item,telegram)) next
         else if(group=="meta" && !member(item,meta) &&
             item !~ /(^|\.)facebook\.(com\.[a-z][a-z]|[a-z][a-z])$/) next

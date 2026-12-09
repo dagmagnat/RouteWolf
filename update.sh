@@ -3,9 +3,33 @@
 set -eu
 umask 077
 base=https://github.com/dagmagnat/RouteWolf/releases
-mirrors=https://raw.githubusercontent.com/dagmagnat/RouteWolf/main/releases
 agent=/usr/sbin/routewolf-stable-update.sh
 state=/etc/routewolf
+channel=${ROUTEWOLF_BRANCH:-$(cat "$state/channel" 2>/dev/null || echo main)}
+case "$channel" in main|testing) ;; *) echo 'Unknown update channel; use main or testing.' >&2; exit 2 ;; esac
+export ROUTEWOLF_BRANCH="$channel"
+mirrors="https://raw.githubusercontent.com/dagmagnat/RouteWolf/$channel/releases"
+routewolf_save_channel() {
+    local channel=$1 directory=${2:-/etc/routewolf} previous
+    case "$channel" in main|testing) ;; *) return 2 ;; esac
+    mkdir -p "$directory" || return 1
+    if [ "$channel" = testing ]; then
+        if [ ! -f "$directory/testing-previous-auto" ]; then
+            previous=1
+            grep -qx 'AUTO_CODE_UPDATES=0' "$directory/update.conf" 2>/dev/null && previous=0
+            printf '%s\n' "$previous" > "$directory/testing-previous-auto" || return 1
+        fi
+        printf 'AUTO_CODE_UPDATES=0\n' > "$directory/update.conf" || return 1
+    elif [ -f "$directory/testing-previous-auto" ]; then
+        previous=$(cat "$directory/testing-previous-auto")
+        case "$previous" in 0|1) ;; *) return 1 ;; esac
+        printf 'AUTO_CODE_UPDATES=%s\n' "$previous" > "$directory/update.conf" || return 1
+        rm -f "$directory/testing-previous-auto"
+    fi
+    printf '%s\n' "$channel" > "$directory/channel.new" &&
+        mv "$directory/channel.new" "$directory/channel"
+}
+
 mode=check
 requested=
 panel=0
@@ -88,6 +112,7 @@ if [ "$requested" = 60 ] && { [ "$panel" = 1 ] || [ "$console" = 1 ] || [ "$curr
     panel_sha=$(field luci_sha256 "$work/luci.manifest")
     if [ "$current" = "$version" ] && [ "$panel" = 1 ] &&
         [ "$(cat "$state/luci_revision" 2>/dev/null || :)" = "$panel_sha" ] &&
+        [ "$(cat "$state/channel" 2>/dev/null || echo main)" = "$channel" ] &&
         [ -x /usr/libexec/rpcd/routewolf_ui ] && [ -x /usr/libexec/routewolf-ui/interfaces.sh ]; then
         echo 'RouteWolf и панель LuCI уже обновлены.'
         exit 0
@@ -118,7 +143,7 @@ if [ "$panel" = 1 ] || [ "$console" = 1 ]; then
     mkdir "$work/luci"
     if [ "$console" = 1 ]; then
         # This revisioned archive also carries fixes for the console runtime.
-        tar -xzf "$work/luci.tar.gz" -C "$work/luci" runtime/routewolf-watchdog.sh runtime/routewolf-healthcheck.sh luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh
+        tar -xzf "$work/luci.tar.gz" -C "$work/luci" runtime/routewolf-watchdog.sh runtime/routewolf-healthcheck.sh luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh update.sh project-entrypoint.sh
         for script in "$work/luci"/runtime/*.sh "$work/luci/luci-app-routewolf/root/usr/libexec/routewolf-ui/youtube.sh"; do
             sh -n "$script"
         done
@@ -136,6 +161,10 @@ if [ "$current" != "$version" ]; then
 fi
 [ "$(cat "$state/runtime_version" 2>/dev/null)" = "$version" ] ||
     { echo 'Runtime has not reached the requested release; retry the update.' >&2; exit 1; }
+if [ "$channel" = main ] && [ -x /etc/init.d/routewolf-ui-services ]; then
+    /etc/init.d/routewolf-ui-services stop || exit 1
+    /etc/init.d/routewolf-ui-services disable || exit 1
+fi
 if [ "$panel" = 1 ]; then
     sh "$work/luci/routewolf-install.sh" --luci-panel
     printf '%s\n' "$panel_sha" > "$state/luci_revision.new"
@@ -154,5 +183,14 @@ if [ "$console" = 1 ]; then
             exit 1
         fi
     done
+    mkdir -p /usr/libexec/routewolf
+    for pair in 'update.sh:/usr/libexec/routewolf/project-update.sh' 'project-entrypoint.sh:/usr/sbin/routewolf-update.sh'; do
+        source=${pair%%:*}; dest=${pair#*:}
+        sh -n "$work/luci/$source" || exit 1
+        staged=$(mktemp "$dest.XXXXXX")
+        cp "$work/luci/$source" "$staged" && chmod 755 "$staged" && mv -f "$staged" "$dest" || { rm -f "$staged"; exit 1; }
+    done
     echo "RouteWolf console scripts updated from $archive"
 fi
+
+routewolf_save_channel "$channel" "$state"

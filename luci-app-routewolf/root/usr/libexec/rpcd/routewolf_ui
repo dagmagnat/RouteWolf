@@ -162,8 +162,8 @@ EOF
     done
     json_close_array
 
-    wan_device=$(ip -4 route show table main default 2>/dev/null |
-        awk '{for(i=1;i<NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+    wan_device=$(/usr/sbin/routewolf-watchdog.sh uplinks 4 2>/dev/null | head -n 1)
+    [ -n "$wan_device" ] || wan_device=$(/usr/sbin/routewolf-watchdog.sh uplinks 6 2>/dev/null | head -n 1)
     code_auto=1
     grep -qx 'AUTO_CODE_UPDATES=0' "$state/update.conf" 2>/dev/null && code_auto=0
     dns_force=0
@@ -229,7 +229,7 @@ library() (
     json_get_var group group
     json_get_var limit limit
     case "$kind" in all|domains|ipv4|ipv6) ;; *) return 1 ;; esac
-    case "${group:-all}" in all|4pda|youtube|meta|telegram) ;; *) return 1 ;; esac
+    case "${group:-all}" in all|4pda|youtube|meta|telegram|ai|discord) ;; *) return 1 ;; esac
     case "$offset" in ''|*[!0-9]*) return 1 ;; esac
     case "${limit:-35}" in 35|150) ;; *) return 1 ;; esac
     [ "${#offset}" -le 6 ] && [ "${#query}" -le 80 ] || return 1
@@ -306,6 +306,11 @@ awg_support() (
     if awg_generation_supports "$installed" "$available"; then available=; fi
     json_init
     json_add_string release "$release"
+    json_add_string distribution "$(ubus call system board | jsonfilter -e '@.release.distribution')"
+    custom_build=0
+    if [ -z "$installed" ] && awg_external_build_required "$release"; then custom_build=1; fi
+    json_add_boolean custom_build "$custom_build"
+    json_add_string kernel "$(uname -r)"
     json_add_string installed "$installed"
     json_add_string installed_profiles "$(awg_supported_profiles "$installed" || :)"
     json_add_string available "$available"
@@ -329,7 +334,7 @@ preflight() (
     if [ "$role" = backup ]; then
         missing="$missing $(missing_backup_tools "$protocol")"
     fi
-    required= installed= available= release= available_profiles= blocked=0
+    required= installed= available= release= available_profiles= blocked=0 custom_build=0
     if [ "$protocol" = amneziawg ] &&
         [ -z "$(uci -q get "routewolf_ui.$profile.existing_ref" || :)" ]; then
         set -- --luci-profile
@@ -346,11 +351,15 @@ preflight() (
             available=$(awg_release_generation "$release" || :)
             available_profiles=$(awg_supported_profiles "$available" || :)
             awg_can_install_profile "$required" "$installed" "$release" || blocked=1
+            if ! awg_generation_supports "$installed" "$required" && awg_external_build_required "$release"; then
+                custom_build=1
+            fi
         fi
     fi
     json_init
     json_add_string protocol "$protocol"
     json_add_boolean awg_blocked "$blocked"
+    json_add_boolean awg_custom_build "$custom_build"
     json_add_string awg_required "$required"
     json_add_string awg_available "$available"
     json_add_string awg_available_profiles "$available_profiles"
@@ -373,8 +382,9 @@ job_start() {
 }
 
 case "${1:-}:${2:-}" in
-    list:) printf '%s\n' '{"awg_support":{},"status":{},"job_status":{},"preflight":{"profile":"string","role":"string"},"geodata":{"kind":"string","category":"string"},"library":{"kind":"string","query":"string","offset":"string","group":"string","limit":"string"},"nodes":{"profile":"string"},"list_report":{},"components":{},"interfaces":{},"job":{"action":"string","profile":"string"},"startup":{"action":"string"},"code_updates":{"action":"string"},"list_schedule":{"action":"string"}}' ;;
+    list:) printf '%s\n' '{"diagnostics":{},"awg_support":{},"status":{},"job_status":{},"preflight":{"profile":"string","role":"string"},"geodata":{"kind":"string","category":"string"},"library":{"kind":"string","query":"string","offset":"string","group":"string","limit":"string"},"nodes":{"profile":"string"},"list_report":{},"components":{},"interfaces":{},"job":{"action":"string","profile":"string"},"startup":{"action":"string"},"code_updates":{"action":"string"},"list_schedule":{"action":"string"}}' ;;
     call:status) status ;;
+    call:diagnostics) /usr/libexec/routewolf-ui/diagnostics.sh ;;
     call:awg_support) awg_support ;;
     call:job_status) job_status ;;
     call:preflight) preflight ;;

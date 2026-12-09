@@ -147,6 +147,8 @@ stop_old_wireguard_slots() {
 native_profile() (
     profile=$1
     backup=${2:-no}
+    service=no
+    if [ "$backup" = service ]; then service=yes; backup=yes; fi
     reason invalid-profile
     case "$profile" in ''|*[!a-zA-Z0-9_]*) fail 'Invalid profile ID.' ;; esac
     [ "$(uci -q get "routewolf_ui.$profile")" = profile ] || fail 'Profile not found.'
@@ -295,6 +297,31 @@ native_profile() (
         no:openvpn) dev=tunrw0; [ "$active" != "$dev" ] || dev=tunrw1 ;;
         *) dev="${tool}ui0"; [ "$active" != "$dev" ] || dev="${tool}ui1" ;;
     esac
+    if [ "$service" = yes ]; then
+        case "$tool" in awg|wg) ;; *) fail 'Additional service tunnels currently require AmneziaWG or WireGuard.' ;; esac
+        [ -z "$(uci -q get "routewolf_ui.$profile.existing_ref" || :)" ] || fail 'Use an independently saved client configuration.'
+        prefix=wgs; [ "$tool" != awg ] || prefix=aws
+        dev="$prefix$(printf '%s' "$profile" | sha256sum | cut -c1-8)"
+        if uci -q get "network.$dev" >/dev/null 2>&1 &&
+           [ "$(uci -q get "network.$dev.routewolf_profile" || :)" != "$profile" ]; then
+            fail 'The service interface name is already assigned to another profile.'
+        fi
+        for existing in $(uci -q -X show network | sed -n 's/^network\.\([a-zA-Z0-9_]*\)=interface$/\1/p'); do
+            [ "$existing" = "$dev" ] && continue
+            if [ "$(uci -q get "network.$existing.private_key" || :)" = "$private" ]; then
+                fail 'Service tunnels require a separate client key to avoid peer roaming.'
+            fi
+        done
+    fi
+    if [ "$service" != yes ] && [ "$tool" != openvpn ]; then
+        for existing in $(uci -q -X show network | sed -n 's/^network\.\([a-zA-Z0-9_]*\)=interface$/\1/p'); do
+            [ "$(uci -q get "network.$existing.routewolf_ui_service" || :)" = 1 ] || continue
+            if [ "$(uci -q get "network.$existing.private_key" || :)" = "$private" ]; then
+                reason service-profile-in-use
+                fail 'This client key is assigned to a service tunnel. Use a separate client key.'
+            fi
+        done
+    fi
     peer="routewolf_ui_$dev"
     zone="routewolf_ui_$dev"
     forwarding="${zone}_lan"
@@ -306,7 +333,7 @@ native_profile() (
 
     reason network-not-ready
     main=$(ip -4 route show table main default)
-    [ -n "$main" ] || fail 'WAN has no default route.'
+    /usr/sbin/routewolf-watchdog.sh uplink-ready || fail 'No usable internet default route.'
     lan=$(ubus call network.interface.lan status | jsonfilter -e '@.l3_device')
     case "$lan" in ''|*[!a-zA-Z0-9_.-]*) fail 'LAN device unavailable.' ;; esac
     reason tunnel-start
@@ -359,6 +386,7 @@ native_profile() (
     if [ "$backup" = yes ]; then
         uci set "network.$dev.routewolf_ui_backup=1"
         uci set "network.$dev.routewolf_backup_mode=$routing"
+        if [ "$service" = yes ]; then uci set "network.$dev.routewolf_ui_service=1"; fi
     fi
     uci commit network
     ubus call network reload >/dev/null
@@ -441,9 +469,11 @@ native_profile() (
         fw4 check
         uci commit firewall
         fw4 reload
-        uci set "routewolf_ui.ui.backup_device=$dev"
-        uci set "routewolf_ui.ui.backup_profile=$profile"
-        uci commit routewolf_ui
+        if [ "$service" != yes ]; then
+            uci set "routewolf_ui.ui.backup_device=$dev"
+            uci set "routewolf_ui.ui.backup_profile=$profile"
+            uci commit routewolf_ui
+        fi
         done_ok=yes
         return 0
     fi
@@ -618,6 +648,7 @@ case "${1:-}" in
     prune) prune_wireguard_slots ;;
     retire) retire_wireguard_slot "$2" ;;
     backup) native_profile "$2" yes ;;
+    service) native_profile "$2" service ;;
     activate)
         case "${2:-}" in ''|*[!a-zA-Z0-9_]*) exit 2 ;; esac
         if [ -n "$(uci -q get "routewolf_ui.$2.existing_ref" || :)" ]; then

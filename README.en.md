@@ -45,4 +45,4 @@ rw uninstall
 
 This entry point always selects Beta (the internal `testing` branch), regardless of a previous channel environment variable. The installer displays the Beta warning and repeats the channel after successful installation. Subsequent `rw update` commands retain that channel. A download failure never switches to stable automatically.
 
-[Beta updates and returning to stable (Russian)](https://github.com/dagmagnat/RouteWolf/blob/testing/TESTING.md).
+[Beta updates and returning to stable (Russian)](TESTING.md).

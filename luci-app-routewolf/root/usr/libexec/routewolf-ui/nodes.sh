@@ -5,7 +5,7 @@ lib=/usr/libexec/routewolf-ui
 cache=/tmp/routewolf-ui-nodes
 
 source_id() {
-    for field in source protocol routing; do uci -q get "routewolf_ui.$1.$field"; done |
+    for field in source protocol routing input_mode config; do uci -q get "routewolf_ui.$1.$field"; done |
         sha256sum | cut -d ' ' -f1
 }
 
@@ -14,7 +14,9 @@ case "${1:-}" in
         case "$2" in ''|*[!a-zA-Z0-9_]*) exit 2 ;; esac
         [ "$(uci -q get "routewolf_ui.$2")" = profile ] || exit 2
         case "$(uci -q get "routewolf_ui.$2.protocol")" in vless|singbox) ;; *) exit 2 ;; esac
-        uci -q get "routewolf_ui.$2.source" | grep -q '^https://' || exit 2
+        if [ "$(uci -q get "routewolf_ui.$2.input_mode" || :)" != json ]; then
+            uci -q get "routewolf_ui.$2.source" | grep -q '^https://' || exit 2
+        fi
         id=$(source_id "$2")
         if [ -s "$cache/$2.catalog" ] && [ "$(sed -n '1p' "$cache/$2.catalog")" = "$id" ]; then
             updated=$(sed -n '2p' "$cache/$2.catalog")

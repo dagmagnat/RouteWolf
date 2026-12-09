@@ -67,7 +67,7 @@ for script in routewolf-watchdog.sh routewolf-healthcheck.sh; do
         put_file "/usr/sbin/$script" 755 "$here/../runtime/$script"
     fi
 done
-for script in dependencies jobs lists profiles singbox schedule backup backup-proxy dns geodata subscription-refresh nodes components interfaces youtube; do
+for script in dependencies jobs lists profiles singbox schedule backup backup-proxy dns geodata subscription-refresh nodes components interfaces youtube diagnostics services; do
     put_file "/usr/libexec/routewolf-ui/$script.sh" 755 "$here/root/usr/libexec/routewolf-ui/$script.sh"
 done
 put_file /usr/sbin/routewolf-youtube.sh 755 "$here/root/usr/libexec/routewolf-ui/youtube.sh"
@@ -82,6 +82,7 @@ put_file /usr/libexec/routewolf-ui/library.awk 644 "$here/root/usr/libexec/route
 put_file /usr/libexec/routewolf-ui/openvpn.awk 644 "$here/root/usr/libexec/routewolf-ui/openvpn.awk"
 put_file /etc/init.d/routewolf-ui-lists 755 "$here/root/etc/init.d/routewolf-ui-lists"
 put_file /etc/init.d/routewolf-ui-backup 755 "$here/root/etc/init.d/routewolf-ui-backup"
+put_file /etc/init.d/routewolf-ui-services 755 "$here/root/etc/init.d/routewolf-ui-services"
 put_file /etc/init.d/routewolf-ui-backup-engine 755 "$here/root/etc/init.d/routewolf-ui-backup-engine"
 installer="$here/../routewolf-install.sh"
 [ -f "$installer" ] || installer="$here/installer-source.sh"

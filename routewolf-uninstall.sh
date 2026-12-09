@@ -67,7 +67,7 @@ if [ "$remove_packages" = 1 ]; then
     fi
 fi
 
-services='routewolf getdomains routewolf-route routewolf-watchdog routewolf-awg-watchdog vpnroute routewolf-ui-lists routewolf-ui-backup routewolf-ui-backup-engine routewolf-subscription routewolf-subscription-engine'
+services='routewolf getdomains routewolf-route routewolf-watchdog routewolf-awg-watchdog vpnroute routewolf-ui-lists routewolf-ui-services routewolf-ui-backup routewolf-ui-backup-engine routewolf-subscription routewolf-subscription-engine'
 for service in $services; do
     [ ! -x "/etc/init.d/$service" ] || {
         "/etc/init.d/$service" stop 2>/dev/null || :

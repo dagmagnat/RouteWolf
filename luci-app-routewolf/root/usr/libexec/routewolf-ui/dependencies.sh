@@ -28,7 +28,7 @@ network_protocol_loaded() {
 }
 
 network_routing_ready() {
-    ip -4 route show table main default 2>/dev/null | grep -q '^default' &&
+    /usr/sbin/routewolf-watchdog.sh uplink-ready &&
         [ "$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.up')" = true ]
 }
 
@@ -47,15 +47,20 @@ load_network_protocol() {
     return 1
 }
 
+protocol_handler_present() {
+    case "$1" in wireguard|amneziawg|awg) ;; *) return 1 ;; esac
+    [ -r "/lib/netifd/proto/$1.sh" ] || [ -r "/lib/netifd/proto/$1.uc" ]
+}
+
 missing_components() {
     case "$1" in
         wireguard)
-            if ! present wg || [ ! -x /lib/netifd/proto/wireguard.sh ]; then
+            if ! present wg || ! protocol_handler_present wireguard; then
                 printf '%s\n' wireguard-tools kmod-wireguard
             fi
             ;;
         amneziawg)
-            if ! present awg || { [ ! -x /lib/netifd/proto/amneziawg.sh ] && [ ! -x /lib/netifd/proto/awg.sh ]; }; then
+            if ! present awg || { ! protocol_handler_present amneziawg && ! protocol_handler_present awg; }; then
                 printf '%s\n' amneziawg-tools kmod-amneziawg
             fi
             ;;

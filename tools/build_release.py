@@ -14,9 +14,9 @@ NAME = re.search(r'^PROJECT_VERSION="([a-zA-Z0-9._-]+)"$', (ROOT / 'routewolf-in
 RELEASES = ROOT / 'releases'
 MANIFEST = RELEASES / (f'v{VERSION}.manifest' if VERSION >= 60 else 'stable.manifest')
 PANEL = RELEASES / f'routewolf-luci-v{VERSION}.tar.gz'
-PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r56.tar.gz' if VERSION == 60 else None
-PANEL_MANIFEST = RELEASES / 'luci-v60-r56.manifest' if VERSION == 60 else None
-MAINTENANCE = RELEASES / 'runtime-v60-r56.tar.gz'
+PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r75.tar.gz' if VERSION == 60 else None
+PANEL_MANIFEST = RELEASES / 'luci-v60-r75.manifest' if VERSION == 60 else None
+MAINTENANCE = RELEASES / 'runtime-v60-r75.tar.gz'
 PANEL_CURRENT = RELEASES / 'luci-current.manifest'
 MIGRATION_AGENT = RELEASES / 'routewolf-migrate-v60-r3.sh' if VERSION == 60 else None
 AGENT_PATH = 'usr/sbin/routewolf-stable-update.sh'
@@ -68,6 +68,7 @@ def panel_files():
     paths.extend(p for directory in ('root', 'htdocs') for p in (app / directory).rglob('*') if p.is_file())
     paths.extend(ROOT / 'subscription' / p for p in ('install.sh', 'controller.sh', 'engine.init', 'monitor.init',
                                                      'assets.txt', 'assets-vless.txt', 'assets-names.txt'))
+    paths.extend(p for p in (ROOT / 'platforms').rglob('*') if p.is_file())
     text = {'.sh', '.init', '.js', '.css', '.json', '.awk', '.uc', '.txt', '.lst'}
     files = {}
     for path in paths:
@@ -93,7 +94,9 @@ def published_runtime_files(archive_path):
         # These v60 files were published before the separately revisioned LuCI update.
         with tarfile.open(archive_path, 'r:gz') as archive:
             for path in (AGENT_PATH, 'usr/sbin/routewolf-uninstall.sh', 'usr/sbin/routewolf-watchdog.sh',
-                         'usr/sbin/routewolf-healthcheck.sh', 'etc/init.d/routewolf'):
+                         'usr/sbin/routewolf-healthcheck.sh', 'etc/init.d/routewolf',
+                         'usr/sbin/rw', 'etc/hotplug.d/iface/30-routewolf-route',
+                         'etc/hotplug.d/net/30-routewolf-route'):
                 expected[path] = archive.extractfile('payload/' + path).read()
     return expected
 

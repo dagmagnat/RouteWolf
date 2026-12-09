@@ -88,12 +88,53 @@ class Origin(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def verify(directory, xray, helper):
+
+def receive_exact(sock, size):
+    data = b''
+    while len(data) < size:
+        part = sock.recv(size - len(data))
+        if not part:
+            raise RuntimeError('SOCKS control connection closed')
+        data += part
+    return data
+
+
+def udp_through_socks(port, destination):
+    with socket.create_connection(('127.0.0.1', port), timeout=5) as control:
+        control.sendall(bytes([5, 1, 2]))
+        assert receive_exact(control, 2) == bytes([5, 2])
+        user, password = b'routewolf', TOKEN.encode()
+        control.sendall(bytes([1, len(user)]) + user + bytes([len(password)]) + password)
+        assert receive_exact(control, 2) == bytes([1, 0])
+        control.sendall(bytes([5, 3, 0, 1]) + bytes(6))
+        reply = receive_exact(control, 4)
+        assert reply[:2] == bytes([5, 0]), reply
+        assert reply[3] == 1, reply
+        address = socket.inet_ntoa(receive_exact(control, 4))
+        relay_port = int.from_bytes(receive_exact(control, 2), 'big')
+        if address == '0.0.0.0':
+            address = '127.0.0.1'
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            client.settimeout(5)
+            packet = bytes([0, 0, 0, 1]) + socket.inet_aton('127.0.0.1') + destination.to_bytes(2, 'big') + BODY
+            client.sendto(packet, (address, relay_port))
+            response, _ = client.recvfrom(65535)
+            assert response[:4] == bytes([0, 0, 0, 1]), response[:4]
+            assert response[10:] == BODY, response
+
+
+def verify(directory, xray, helper, network='xhttp'):
     server_port, socks_port = free_port(), free_port()
     while server_port == socks_port:
         socks_port = free_port()
-    stream = {'network': 'xhttp', 'security': 'none',
-              'xhttpSettings': {'path': '/routewolf-test', 'mode': 'packet-up'}}
+    streams = {
+        'raw': {'network': 'raw', 'security': 'none'},
+        'ws': {'network': 'ws', 'security': 'none', 'wsSettings': {'path': '/routewolf-test', 'host': 'vpn.example.net'}},
+        'grpc': {'network': 'grpc', 'security': 'none', 'grpcSettings': {'serviceName': 'routewolf-test'}},
+        'httpupgrade': {'network': 'httpupgrade', 'security': 'none', 'httpupgradeSettings': {'path': '/routewolf-test', 'host': 'vpn.example.net'}},
+        'xhttp': {'network': 'xhttp', 'security': 'none', 'xhttpSettings': {'path': '/routewolf-test', 'mode': 'packet-up'}},
+    }
+    stream = streams[network]
     server = directory / 'server.json'
     server_config = {
         'log': {'loglevel': 'debug'},
@@ -117,7 +158,7 @@ def verify(directory, xray, helper):
                    check=True, timeout=10, creationflags=FLAGS)
     validate_config(xray, client)
     config = json.loads(client.read_text(encoding='utf-8'))
-    assert config['outbounds'][0]['streamSettings']['network'] == 'xhttp'
+    assert config['outbounds'][0]['streamSettings']['network'] == network
     backup = directory / 'backup.json'
     worker = Path(__file__).resolve().parents[1] / 'luci-app-routewolf/root/usr/libexec/routewolf-ui/backup-proxy.sh'
     functions = worker.read_text(encoding='utf-8').rsplit('\ncase "${1:-}"', 1)[0]
@@ -138,8 +179,24 @@ def verify(directory, xray, helper):
     config['inbounds'][0]['port'] = socks_port
     client.write_text(json.dumps(config), encoding='utf-8')
     with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Origin) as origin:
+        echo = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        echo.bind(('127.0.0.1', 0))
+        echo.settimeout(0.25)
+        echo_stop = threading.Event()
+        def echo_packets():
+            while not echo_stop.is_set():
+                try:
+                    payload, sender = echo.recvfrom(65535)
+                    echo.sendto(payload, sender)
+                except socket.timeout:
+                    pass
+        echo_thread = threading.Thread(target=echo_packets, daemon=True)
+        echo_thread.start()
+        config['inbounds'][0]['settings']['udp'] = True
+        client.write_text(json.dumps(config), encoding='utf-8')
         server_config['outbounds'][0]['settings'] = {'finalRules': [
             {'action': 'allow', 'network': 'tcp', 'ip': ['127.0.0.1/32'], 'port': origin.server_port},
+            {'action': 'allow', 'network': 'udp', 'ip': ['127.0.0.1/32'], 'port': echo.getsockname()[1]},
         ]}
         server.write_text(json.dumps(server_config), encoding='utf-8')
         thread = threading.Thread(target=origin.serve_forever, daemon=True)
@@ -158,12 +215,16 @@ def verify(directory, xray, helper):
                                            server.with_suffix('.log').read_text(errors='replace'))
                     response = result.stdout
                     assert response == BODY, response
+                    udp_through_socks(socks_port, echo.getsockname()[1])
                 assert subprocess.run(command, capture_output=True, timeout=7,
                                       creationflags=FLAGS).returncode != 0
         finally:
+            echo_stop.set()
+            echo_thread.join(timeout=2)
+            echo.close()
             origin.shutdown()
             thread.join(timeout=2)
-    print('Real Xray: XHTTP traffic passed, and the proxy stopped forwarding when its server stopped.')
+    print('Real Xray: ' + network + ' TCP and encapsulated UDP traffic passed; server outage correctly stopped forwarding.')
 
 
 if __name__ == '__main__':
@@ -173,4 +234,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='routewolf-xhttp-') as scratch:
         directory = Path(scratch)
-        verify(directory, args.xray or download_xray(directory), args.helper)
+        binary = args.xray or download_xray(directory)
+        for transport in ('raw', 'ws', 'grpc', 'httpupgrade', 'xhttp'):
+            test_dir = directory / transport
+            test_dir.mkdir()
+            verify(test_dir, binary, args.helper, transport)

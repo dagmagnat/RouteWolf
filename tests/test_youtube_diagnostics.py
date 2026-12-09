@@ -91,6 +91,8 @@ cat() {
 lock_or_exit() { echo lock; }
 sleep() { echo sleep "$@"; }
 ensure_boot_enabled() { :; }
+wan_ready() { :; }
+remember_uplinks() { :; }
 route_repair() { echo repair; }
 check_or_defer() { echo probe; }
 UNHEALTHY=unused

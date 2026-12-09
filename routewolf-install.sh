@@ -1587,6 +1587,113 @@ routewolf_apply_interface_mtu() {
 
 # Configuration compatibility and installed package capability are different:
 # a 3.1 package may serve an older profile without rewriting its parameters.
+routewolf_xwrt_build() {
+    local release distribution target arch board kernel
+    release=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'$/\1/p" /etc/openwrt_release)
+    [ -z "${1:-}" ] || [ "$1" = "$release" ] || return 1
+    [ "$release" = 26.10_b202611201234 ] || return 1
+    distribution=$(sed -n "s/^DISTRIB_ID='\([^']*\)'$/\1/p" /etc/openwrt_release)
+    target=$(sed -n "s/^DISTRIB_TARGET='\([^']*\)'$/\1/p" /etc/openwrt_release)
+    arch=$(sed -n "s/^DISTRIB_ARCH='\([^']*\)'$/\1/p" /etc/openwrt_release)
+    board=$(cat /tmp/sysinfo/board_name 2>/dev/null)
+    [ "$distribution:$target:$arch:$board" = X-WRT:ramips/mt7620:mipsel_24kc:xiaomi,miwifi-r3 ] || return 1
+    [ "$(uname -r)" = 6.18.64 ] || return 1
+    kernel=$(opkg status kernel 2>/dev/null | sed -n 's/^Version: //p')
+    [ -z "$kernel" ] || [ "$kernel" = '6.18.64~3184648b45779bbd00eb79855ba7b3a3-r1' ]
+}
+
+routewolf_xwrt_fingerprints() {
+    cat <<'XWRT_FILES'
+97bd2fd7e09d8e292ae9a58411e0e1f1ca65a804255edd18c521665f457bb392  lib/modules/6.18.64/ip6_udp_tunnel.ko
+b10c659b01bf21421eec3697373998887cfdad0e0206d42fc8a40992dce2c1e3  lib/modules/6.18.64/libchacha.ko
+d911be6048ff28e02a86678a92e9e0a286fb6c9be7110723c4fd4fdd11405b1b  lib/modules/6.18.64/libchacha20poly1305.ko
+80e0fc10656e0b82711dad285c4de5a59453101823d3186026884d9224199ffd  lib/modules/6.18.64/libcurve25519.ko
+7b4a43232669857667c21fa80b9fc0daf3c107bbad44bd2c54a43c8c9e088f28  lib/modules/6.18.64/libpoly1305.ko
+625720d484b576f9584f81ed6c1702114e56ae32784fcd8cf59b613247b04e2c  lib/modules/6.18.64/udp_tunnel.ko
+9867908162fdb2166e36d0683232b76bbea5b890d9b328b2f1f69a3ff46409b4  lib/modules/6.18.64/wireguard.ko
+cf668c1149f6294b27fb80b6b7d0531a980e61ef765c5711cba208933b17a729  lib/libc.so
+XWRT_FILES
+}
+
+routewolf_xwrt_verify() (
+    routewolf_xwrt_build || exit 1
+    cd / || exit 1
+    routewolf_xwrt_fingerprints | sha256sum -c - >/dev/null 2>&1
+)
+
+routewolf_xwrt_assets() {
+    cat <<'XWRT_ASSETS'
+b0a2ada62dac47c58d96ffe81dda67df1d2c0d69192f4f2928379c23fbc8715d  build.env
+f1514887a2af53cf9a4e402303590aaf0ae8f0156b58fca82c90310a4be3fdd9  SHA256SUMS
+5aeece5c085771ecc966235acced13e887257a0ec4e49218bec1c7512c02e9c4  firmware-modules.sha256
+f30a518e292bef54c5fa94d31fa119cc2273f0b725535ea89f483365e52cf032  firmware-inventory
+8cbef4630ed9548b5ec1ba0051557e66bea4505b084ef0731d847ad7193835a4  install-local.sh
+885d3eec7368fbbcaa6bb0f5d37abbbac62291f0ee74d5bbed0f0bca8d774986  amneziawg-tools_3.1.20260812-r1_mipsel_24kc.ipk
+73eb52906887dd8f987cc4a5ca5ae2e215a9bbcfee5749171c69a54f901e5ca7  kmod-amneziawg_6.18.64.3.1.20261113.02-r1_mipsel_24kc.ipk
+XWRT_ASSETS
+}
+
+routewolf_xwrt_install_awg() (
+    routewolf_xwrt_build && routewolf_xwrt_verify || {
+        msgc "$C_RED" 'X-Wrt model, exact build, kernel or original files do not match the tested AWG package.' \
+            'Модель, точная сборка X-Wrt, ядро или штатные файлы не совпадают с проверенным пакетом AWG.'
+        exit 1
+    }
+    local work branch path url digest file
+    branch=${ROUTEWOLF_BRANCH:-$(cat /etc/routewolf/channel 2>/dev/null || echo main)}
+    case "$branch" in ''|/*|*..*|*[!A-Za-z0-9._/-]*) exit 1 ;; esac
+    path=packages/x-wrt/26.10_b202611201234/ramips-mt7620/r1
+    url="https://raw.githubusercontent.com/dagmagnat/RouteWolf/$branch/$path"
+    work=$(mktemp -d /tmp/routewolf-xwrt-awg.XXXXXX) || exit 1
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+    routewolf_xwrt_assets > "$work/assets.sha256"
+    while read -r digest file; do
+        if [ -f "$SCRIPT_DIR/$path/$file" ]; then
+            cp "$SCRIPT_DIR/$path/$file" "$work/$file" || exit 1
+        else
+            # Bound a response before checksum validation on routers with small RAM.
+            (ulimit -f 128; download_url_to_file "$url/$file" "$work/$file") || exit 1
+        fi
+    done < "$work/assets.sha256"
+    (cd "$work" && sha256sum -c assets.sha256) || exit 1
+    sh "$work/install-local.sh" --install || exit 1
+    mkdir -p /etc/routewolf
+    printf '%s\n' 'xwrt-r3 26.10_b202611201234 ramips/mt7620 r1' > /etc/routewolf/awg-package-source
+)
+
+routewolf_xwrt_base_ready() {
+    local tool
+    routewolf_xwrt_verify || return 1
+    for tool in nft ip uci ubus jsonfilter dnsmasq fw4 uclient-fetch; do
+        command -v "$tool" >/dev/null 2>&1 || return 1
+    done
+    dnsmasq --version 2>/dev/null | grep -q ' nftset' || return 1
+    [ -d /usr/share/luci/menu.d ] && [ -x /etc/init.d/rpcd ]
+}
+
+routewolf_xwrt_prepare_ca() (
+    [ ! -s /etc/ssl/certs/ca-certificates.crt ] || exit 0
+    routewolf_xwrt_base_ready || exit 1
+    local work assets
+    assets="$SCRIPT_DIR/platforms/xwrt-r3-26.10"
+    (cd "$assets" && sha256sum -c SHA256SUMS) || exit 1
+    # CLEAN_IPKG removed the libc record, but its original bytes were checked above.
+    if ! opkg status libc | grep -q '^Status: .* installed$'; then
+        mkdir -p /etc/routewolf /usr/lib/opkg/info
+        [ -e /etc/routewolf/xwrt-opkg-status.before-ca ] ||
+            cp /usr/lib/opkg/status /etc/routewolf/xwrt-opkg-status.before-ca
+        printf '\nPackage: libc\nVersion: 1.2.6-r5\nStatus: install ok installed\nEssential: yes\nArchitecture: mipsel_24kc\n\n' >> /usr/lib/opkg/status
+        [ -e /usr/lib/opkg/info/libc.list ] || printf '/lib/libc.so\n' > /usr/lib/opkg/info/libc.list
+    fi
+    work=$(mktemp -d /tmp/routewolf-xwrt-ca.XXXXXX) || exit 1
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+    mkdir "$work/lists"
+    printf 'dest root /\ndest ram /tmp\nlists_dir ext %s/lists\noption overlay_root /overlay\narch all 1\narch noarch 1\narch mipsel_24kc 10\n' "$work" > "$work/opkg.conf"
+    opkg -f "$work/opkg.conf" install "$assets/ca-bundle_20241223-1_all.ipk" "$assets/ca-certificates_20241223-1_all.ipk"
+)
+
 awg_generation_rank() {
     case "$1" in 1.0) echo 10 ;; 1.5) echo 15 ;; 2.0) echo 20 ;; 3.1) echo 31 ;; *) echo 0 ;; esac
 }
@@ -1600,6 +1707,7 @@ awg_generation_supports() {
 # still validates the exact target and kernel ABI before installing a build.
 awg_release_generation() {
     case "$1" in
+        26.10_b202611201234) routewolf_xwrt_build "$1" || return 1; echo 3.1 ;;
         23.05.6|24.10.[3-7]|25.12.[0-3]) echo 2.0 ;;
         24.10.8|25.12.4|25.12.5) echo 3.1 ;;
         *) return 1 ;;
@@ -2054,6 +2162,14 @@ handle_existing_routing_config() {
 # Keep all package operations behind these helpers.
 detect_pkg_manager() {
     local release_major
+    # Forks such as X-Wrt 26.x can retain OPKG. A single installed manager
+    # is authoritative; use release defaults only when both binaries exist.
+    if command -v opkg >/dev/null 2>&1 && ! command -v apk >/dev/null 2>&1; then
+        PKG_MANAGER=opkg; return 0
+    fi
+    if command -v apk >/dev/null 2>&1 && ! command -v opkg >/dev/null 2>&1; then
+        PKG_MANAGER=apk; return 0
+    fi
     release_major=${VERSION_ID:-$(sed -n "s/^DISTRIB_RELEASE=['\"]*\([0-9][0-9]*\)\..*/\1/p" /etc/openwrt_release 2>/dev/null)}
     case "$release_major" in
         23|24) PKG_MANAGER=opkg ;;
@@ -2525,6 +2641,17 @@ prepare_install_storage() {
 check_repo() {
     prepare_install_storage || return 1
     ROUTEWOLF_OPKG_PARTIAL=0
+    if routewolf_xwrt_build; then
+        routewolf_xwrt_base_ready || {
+            msg 'The known X-Wrt build has changed files or missing built-in components. Package feeds were not used.' \
+                'В известной сборке X-Wrt изменены файлы или отсутствуют встроенные компоненты. Установка из сторонних репозиториев остановлена.'
+            return 1
+        }
+        routewolf_xwrt_prepare_ca || return 1
+        msg 'Verified X-Wrt built-in components are sufficient; no package feed replacement is needed.' \
+            'Встроенные компоненты X-Wrt проверены; замена пакетов из другого репозитория не требуется.'
+        return 0
+    fi
     pkg_update && return 0
     if [ "$PKG_MANAGER" = opkg ]; then
         # opkg retains feeds whose downloads and signature checks succeeded,
@@ -2943,6 +3070,16 @@ EOF
 case "$ACTION" in
     ifup|ifupdate|add) /usr/sbin/routewolf-route.sh >/dev/null 2>&1 & ;;
 esac
+case "$ACTION" in
+    ifup|ifupdate)
+        [ ! -x /usr/sbin/routewolf-watchdog.sh ] ||
+            /usr/sbin/routewolf-watchdog.sh wan-up "$INTERFACE" >/dev/null 2>&1 &
+        ;;
+    ifdown)
+        [ ! -x /usr/sbin/routewolf-watchdog.sh ] ||
+            /usr/sbin/routewolf-watchdog.sh wan-down >/dev/null 2>&1 &
+        ;;
+esac
 EOF
     chmod +x /etc/hotplug.d/iface/30-routewolf-route
     cp /etc/hotplug.d/iface/30-routewolf-route /etc/hotplug.d/net/30-routewolf-route
@@ -3268,6 +3405,9 @@ install_dnsmasq_full_apk() {
 dnsmasqfull() {
     if pkg_is_installed dnsmasq-full; then
         msgc "$C_GREEN" "dnsmasq-full is already installed" "dnsmasq-full уже установлен"
+    elif routewolf_xwrt_base_ready; then
+        msg 'The verified X-Wrt dnsmasq already supports nftset; keeping the built-in binary.' \
+            'Штатный dnsmasq проверенной X-Wrt поддерживает nftset; оставляю встроенный пакет.'
     else
         msgc "$C_BLUE" "Installing dnsmasq-full" "Установка dnsmasq-full"
         detect_pkg_manager || return 1
@@ -4239,8 +4379,8 @@ mtu_set() {
         rewrite_route_mtu "$VPN_ROUTE_DEV" "$_mtu" "${VPN_ROUTE_GW:-}"
         apply_mtu_to_dev "$VPN_ROUTE_DEV" "$_mtu"
     fi
-    /etc/init.d/network restart >/dev/null 2>&1 || true
-    sleep 3
+    # apply_mtu_to_dev already updates each live VPN link. Restarting netifd
+    # here also tears down PPPoE, LAN and Wi-Fi for an unrelated VPN change.
     repair_route
 }
 
@@ -4787,8 +4927,8 @@ add_routewolf() {
             uci set firewall.@ipset[-1].match='dst_net'
             uci set firewall.@ipset[-1].loadfile='/tmp/lst/ipv4.lst'
         else
-            uci set "$set_ref.match='dst_net'"
-            uci set "$set_ref.loadfile='/tmp/lst/ipv4.lst'"
+            uci set "$set_ref.match=dst_net"
+            uci set "$set_ref.loadfile=/tmp/lst/ipv4.lst"
         fi
 
         rule_ref=$(uci_sections_by_option firewall rule name mark_subnet | head -n 1)
@@ -4804,13 +4944,13 @@ add_routewolf() {
             uci set firewall.@rule[-1].target='MARK'
             uci set firewall.@rule[-1].family='ipv4'
         else
-            uci set "$rule_ref.src='lan'"
-            uci set "$rule_ref.dest='*'"
-            uci set "$rule_ref.proto='all'"
-            uci set "$rule_ref.ipset='vpn_subnets'"
-            uci set "$rule_ref.set_mark='0x1'"
-            uci set "$rule_ref.target='MARK'"
-            uci set "$rule_ref.family='ipv4'"
+            uci set "$rule_ref.src=lan"
+            uci set "$rule_ref.dest=*"
+            uci set "$rule_ref.proto=all"
+            uci set "$rule_ref.ipset=vpn_subnets"
+            uci set "$rule_ref.set_mark=0x1"
+            uci set "$rule_ref.target=MARK"
+            uci set "$rule_ref.family=ipv4"
         fi
         uci commit firewall
     }
@@ -4823,8 +4963,8 @@ add_routewolf() {
             uci set firewall.@ipset[-1].match='dst_ip'
             uci set firewall.@ipset[-1].family='ipv6'
         else
-            uci set "$set_ref.match='dst_ip'"
-            uci set "$set_ref.family='ipv6'"
+            uci set "$set_ref.match=dst_ip"
+            uci set "$set_ref.family=ipv6"
         fi
 
         rule_ref=$(uci_sections_by_option firewall rule name mark_domains6 | head -n 1)
@@ -4839,13 +4979,13 @@ add_routewolf() {
             uci set firewall.@rule[-1].target='MARK'
             uci set firewall.@rule[-1].family='ipv6'
         else
-            uci set "$rule_ref.src='lan'"
-            uci set "$rule_ref.dest='*'"
-            uci set "$rule_ref.proto='all'"
-            uci set "$rule_ref.ipset='vpn_domains6'"
-            uci set "$rule_ref.set_mark='0x1'"
-            uci set "$rule_ref.target='MARK'"
-            uci set "$rule_ref.family='ipv6'"
+            uci set "$rule_ref.src=lan"
+            uci set "$rule_ref.dest=*"
+            uci set "$rule_ref.proto=all"
+            uci set "$rule_ref.ipset=vpn_domains6"
+            uci set "$rule_ref.set_mark=0x1"
+            uci set "$rule_ref.target=MARK"
+            uci set "$rule_ref.family=ipv6"
         fi
         uci commit firewall
     }
@@ -4859,9 +4999,9 @@ add_routewolf() {
             uci set firewall.@ipset[-1].family='ipv6'
             uci set firewall.@ipset[-1].loadfile='/tmp/lst/ipv6.lst'
         else
-            uci set "$set_ref.match='dst_net'"
-            uci set "$set_ref.family='ipv6'"
-            uci set "$set_ref.loadfile='/tmp/lst/ipv6.lst'"
+            uci set "$set_ref.match=dst_net"
+            uci set "$set_ref.family=ipv6"
+            uci set "$set_ref.loadfile=/tmp/lst/ipv6.lst"
         fi
 
         rule_ref=$(uci_sections_by_option firewall rule name mark_subnet6 | head -n 1)
@@ -4876,13 +5016,13 @@ add_routewolf() {
             uci set firewall.@rule[-1].target='MARK'
             uci set firewall.@rule[-1].family='ipv6'
         else
-            uci set "$rule_ref.src='lan'"
-            uci set "$rule_ref.dest='*'"
-            uci set "$rule_ref.proto='all'"
-            uci set "$rule_ref.ipset='vpn_subnets6'"
-            uci set "$rule_ref.set_mark='0x1'"
-            uci set "$rule_ref.target='MARK'"
-            uci set "$rule_ref.family='ipv6'"
+            uci set "$rule_ref.src=lan"
+            uci set "$rule_ref.dest=*"
+            uci set "$rule_ref.proto=all"
+            uci set "$rule_ref.ipset=vpn_subnets6"
+            uci set "$rule_ref.set_mark=0x1"
+            uci set "$rule_ref.target=MARK"
+            uci set "$rule_ref.family=ipv6"
         fi
         uci commit firewall
     }
@@ -5660,6 +5800,16 @@ add_internal_wg() {
     exit 0
 }
 
+awg_external_build_required() {
+    # Standard release repositories use numeric x.y.z tags. Fork build IDs
+    # cannot be mapped to another kernel by stripping their suffix.
+    [ -z "${ROUTEWOLF_AWG_IPK_DIR:-}" ] || return 1
+    [ -n "$1" ] || return 1
+    if [ "$1" = 26.10_b202611201234 ] && routewolf_xwrt_build "$1"; then return 1; fi
+    printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
+    return 0
+}
+
 install_awg_packages() {
     AWG_FEED_ROOT="https://slava-shchipunov.github.io/awg-openwrt"
     AWG_LOG="/tmp/routewolf-awg-install.log"
@@ -6037,6 +6187,21 @@ install_awg_packages() {
         fi
         AWG_UPGRADE_PACKAGES=1
     fi
+    if routewolf_xwrt_build "$(awg_openwrt_version)"; then
+        msg 'Selecting the verified Xiaomi R3 / X-Wrt 26.10 AmneziaWG 3.1 package.' \
+            'Выбрана проверенная сборка AmneziaWG 3.1 для Xiaomi R3 / X-Wrt 26.10.'
+        routewolf_xwrt_install_awg || return 1
+        awg_verify_install || return 1
+        AWG_VERSION=$(awg_installed_generation) || return 1
+        awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}" || return 1
+        return 0
+    fi
+    if awg_external_build_required "$(awg_openwrt_version)"; then
+        command -v reason >/dev/null 2>&1 && reason awg-custom-build || :
+        msgc "$C_RED" "This firmware needs an AmneziaWG build for its exact kernel. No standard release URL applies." \
+            "Для этой прошивки нужна сборка AmneziaWG под точное ядро. Стандартный каталог OpenWrt к ней не подходит."
+        return 1
+    fi
     if ! awg_can_install_profile "${AWG_PROFILE_VERSION:-1.0}" "${AWG_VERSION:-}" "$(awg_openwrt_version)"; then
         msgc "$C_RED" "The configured package sources have no build for this profile version." \
             "В подключённых источниках нет сборки для этой версии конфига. Используйте версию из подсказки совместимости."
@@ -6087,14 +6252,44 @@ install_luci_panel() {
     msg "Open LuCI → Services → RouteWolf." "Откройте LuCI → Службы → RouteWolf."
 }
 
+routewolf_save_channel() {
+    local channel=$1 directory=${2:-/etc/routewolf} previous
+    case "$channel" in main|testing) ;; *) return 2 ;; esac
+    mkdir -p "$directory" || return 1
+    if [ "$channel" = testing ]; then
+        if [ ! -f "$directory/testing-previous-auto" ]; then
+            previous=1
+            grep -qx 'AUTO_CODE_UPDATES=0' "$directory/update.conf" 2>/dev/null && previous=0
+            printf '%s\n' "$previous" > "$directory/testing-previous-auto" || return 1
+        fi
+        printf 'AUTO_CODE_UPDATES=0\n' > "$directory/update.conf" || return 1
+    elif [ -f "$directory/testing-previous-auto" ]; then
+        previous=$(cat "$directory/testing-previous-auto")
+        case "$previous" in 0|1) ;; *) return 1 ;; esac
+        printf 'AUTO_CODE_UPDATES=%s\n' "$previous" > "$directory/update.conf" || return 1
+        rm -f "$directory/testing-previous-auto"
+    fi
+    printf '%s\n' "$channel" > "$directory/channel.new" &&
+        mv "$directory/channel.new" "$directory/channel"
+}
+
 install_project_entrypoints() {
+    local staged
     mkdir -p /usr/libexec/routewolf || return 1
-    cp "$SCRIPT_DIR/update.sh" /usr/libexec/routewolf/project-update.sh &&
-        cp "$SCRIPT_DIR/project-entrypoint.sh" /usr/sbin/routewolf-update.sh &&
+    # rw update can be executing this file while its child installs the panel.
+    # Rename a verified new inode instead of truncating the running shell input.
+    staged=$(mktemp /usr/libexec/routewolf/project-update.sh.XXXXXX) || return 1
+    if ! sh -n "$SCRIPT_DIR/update.sh" || ! cp "$SCRIPT_DIR/update.sh" "$staged" ||
+       ! chmod 755 "$staged" || ! mv -f "$staged" /usr/libexec/routewolf/project-update.sh; then
+        rm -f "$staged"
+        return 1
+    fi
+    cp "$SCRIPT_DIR/project-entrypoint.sh" /usr/sbin/routewolf-update.sh &&
         cp "$SCRIPT_DIR/routewolf-uninstall.sh" /usr/sbin/routewolf-uninstall.sh &&
         cp "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/components.sh" \
             "$SCRIPT_DIR/luci-app-routewolf/root/usr/libexec/routewolf-ui/dependencies.sh" /usr/libexec/routewolf/ &&
-        chmod 755 /usr/libexec/routewolf/project-update.sh /usr/sbin/routewolf-update.sh /usr/sbin/routewolf-uninstall.sh
+        chmod 755 /usr/libexec/routewolf/project-update.sh /usr/sbin/routewolf-update.sh /usr/sbin/routewolf-uninstall.sh || return 1
+    routewolf_save_channel "${ROUTEWOLF_BRANCH:-$(cat /etc/routewolf/channel 2>/dev/null || echo main)}"
 }
 
 routewolf_runtime_files_present() {
@@ -6139,6 +6334,7 @@ install_luci_mode() {
     run_step "$(prompt "Installing the LuCI panel" "Установка панели LuCI")" install_luci_panel || return 1
     if [ "$complete_runtime" = 1 ]; then
         run_step "$(prompt "Restarting network" "Перезапуск сети")" /etc/init.d/network restart || return 1
+        validate_routewolf_installation || return 1
         rm -f "$pending" || return 1
     fi
 }
@@ -6198,9 +6394,23 @@ validate_routewolf_installation() {
         return 1
     fi
 
+    ready=0
+    for attempt in $(seq 1 30); do
+        if /usr/sbin/routewolf-watchdog.sh uplink-ready; then ready=1; break; fi
+        sleep 1
+    done
+    if [ "$ready" != 1 ]; then
+        msgc "$C_RED" "No usable IPv4 or IPv6 default route; check the internet interface in OpenWrt." "Нет рабочего маршрута по умолчанию IPv4 или IPv6; проверьте интернет-интерфейс в OpenWrt."
+        return 1
+    fi
     if ! dnsmasq --test >/tmp/routewolf-final-dnsmasq.log 2>&1; then
         msgc "$C_RED" "dnsmasq configuration test failed" "Проверка конфигурации dnsmasq завершилась ошибкой"
         tail -n 20 /tmp/routewolf-final-dnsmasq.log 2>/dev/null || true
+        return 1
+    fi
+
+    if ! nslookup -type=A -timeout=4 -retry=1 openwrt.org 127.0.0.1 >/tmp/routewolf-final-dns-query.log 2>&1; then
+        msgc "$C_RED" "Router DNS query failed; configuration syntax alone does not prove internet access." "DNS роутера не разрешает openwrt.org; проверьте DNS провайдера и профиль VPN."
         return 1
     fi
 

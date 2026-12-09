@@ -204,6 +204,9 @@ request_subscription_refresh() {
 
 remove_profile() {
     local profile=$1
+    reason service-profile-in-use
+    if [ "$(uci -q get routewolf_ui.ui.services_enabled || :)" = 1 ] &&
+       grep -Fxq "$profile" /etc/routewolf-ui/services/profiles 2>/dev/null; then return 1; fi
     reason profile-in-use
     [ "$(uci -q get routewolf_ui.ui.active_profile || :)" != "$profile" ] &&
         [ "$(uci -q get routewolf_ui.ui.backup_profile || :)" != "$profile" ] || return 1
@@ -232,6 +235,12 @@ if [ "${1:-}" = worker ]; then
     # Never return raw VPN diagnostics or provider responses through RPC.
     case "$1" in
         activate|backup)
+            if [ "$(uci -q get routewolf_ui.ui.services_enabled || :)" = 1 ] &&
+               grep -Fxq "$2" /etc/routewolf-ui/services/profiles 2>/dev/null; then
+                reason service-profile-in-use
+                printf '1\n' > "$work/result"
+                exit 1
+            fi
             "$lib/components.sh" snapshot > "$work/packages-before" || rm -f "$work/packages-before"
             ;;
     esac
@@ -289,6 +298,7 @@ if [ "${1:-}" = worker ]; then
             "$lib/interfaces.sh" adopt "$2"
             ;;
         remove_components) "$lib/components.sh" remove "$2" ;;
+        services_apply) reason service-routes; "$lib/services.sh" apply ;;
         local_lists) "$lib/lists.sh" apply ;;
         lists) run_runtime /usr/sbin/routewolf-stable-update.sh --lists-auto ;;
         subscription_refresh) request_subscription_refresh ;;
@@ -313,7 +323,15 @@ if [ "${1:-}" = worker ]; then
             fi
             ;;
         check) run_runtime /usr/sbin/routewolf-reliability.sh check ;;
-        pause|resume) control_routing "$1" ;;
+        pause)
+            if [ -x /etc/init.d/routewolf-ui-services ]; then /etc/init.d/routewolf-ui-services stop; fi
+            control_routing pause
+            ;;
+        resume)
+            control_routing resume && {
+                if [ "$(uci -q get routewolf_ui.ui.services_enabled || :)" = 1 ]; then /etc/init.d/routewolf-ui-services start; fi
+            }
+            ;;
         dns_on) run_runtime /usr/sbin/rw dns on && fw4 reload ;;
         dns_off) run_runtime /usr/sbin/rw dns off && fw4 reload ;;
         restart)
@@ -359,7 +377,7 @@ case "${1:-}" in
         case "${2:-}" in ''|*[!a-zA-Z0-9_.-]*) exit 2 ;; esac
         [ "${#2}" -le 80 ] || exit 2
         ;;
-    local_lists|lists|subscription_refresh|update|reload_project|repair|check|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
+    services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
     *) exit 2 ;;
 esac
 

@@ -275,6 +275,29 @@ done
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.split(), ['opkg', 'opkg', 'apk', 'apk'])
 
+    def test_xwrt_26_uses_its_only_installed_manager(self):
+        for available, expected in (('opkg', 'opkg'), ('apk', 'apk')):
+            result = run("""
+VERSION_ID=26
+command() { [ "$1" = -v ] && [ "$2" = '"""+available+"""' ]; }
+msgc() { :; }
+detect_pkg_manager && echo "$PKG_MANAGER"
+""", 'detect_pkg_manager')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), expected)
+
+    def test_custom_build_ids_require_exact_external_awg_packages(self):
+        result = run(r"""
+ROUTEWOLF_AWG_IPK_DIR=
+if awg_external_build_required 24.10.8; then exit 1; fi
+if awg_external_build_required 25.12.6; then exit 2; fi
+awg_external_build_required 26.04_b202602280042 || exit 3
+awg_external_build_required SNAPSHOT || exit 4
+ROUTEWOLF_AWG_IPK_DIR=/verified/local/packages
+if awg_external_build_required 26.04_b202602280042; then exit 5; fi
+""", 'awg_external_build_required')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_partial_signed_opkg_updates_continue(self):
         result = run(r'''
 prepare_install_storage() { :; }

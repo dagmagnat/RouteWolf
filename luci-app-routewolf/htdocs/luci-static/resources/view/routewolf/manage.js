@@ -49,7 +49,10 @@ const jobPhases = {
 const jobErrors = {
     'subscription-unavailable': _('Нет запущенной HTTPS-подписки для проверки.'),
     'invalid-profile': _('Проверьте адрес, ключи и режим запуска сохранённого профиля.'),
+    'service-profile-in-use': _('Этот профиль используется сервисным маршрутом. Сначала уберите его из сервисного пула и примените изменения.'),
+    'service-routes': _('Не удалось применить сервисные маршруты. Проверьте отдельные клиентские ключи, категории, свободную память и совместимость профилей.'),
     'package-install': _('Не удалось установить компоненты. Проверьте DNS, доступ к репозиторию OpenWrt и свободное место.'),
+    'awg-custom-build': _('Для этой прошивки нужна отдельная сборка AmneziaWG под точное ядро. Готовый пакет стандартной OpenWrt использовать нельзя.'),
     'awg-version': _('Версия AmneziaWG на роутере не поддерживает параметры этого конфига. После обновления модуля может потребоваться перезагрузка роутера.'),
     'awg-profile-too-new': _('Для этой OpenWrt в подключённых источниках нет нужной версии AWG. Выберите конфиг версии, указанной в подсказке поддержки AmneziaWG.'),
     'source-download': _('Не удалось загрузить подписку или её компоненты. Проверьте ссылку и доступ в интернет.'),
@@ -94,7 +97,8 @@ const libraryGroups = [
     ['4pda', '4PDA'],
     ['youtube', 'YouTube'],
     ['telegram', 'Telegram'],
-    ['meta', _('Meta · Instagram, WhatsApp, Facebook')]
+    ['meta', _('Meta · Instagram, WhatsApp, Facebook')],
+    ['ai', _('Искусственный интеллект')], ['discord', 'Discord']
 ];
 const linkStates = {
     active: [_('Активен'), 'on'],
@@ -423,6 +427,111 @@ async function componentsDialog(action) {
         selectAllLabel, list, message, error,
         E('div', { class: 'rw-actions rw-activate-actions' }, [remove, close])
     ], 'rw-activate-modal');
+}
+
+const serviceCategories = [
+    ['youtube', 'YouTube'], ['telegram', 'Telegram'], ['meta', 'Meta / WhatsApp'],
+    ['ai', _('Искусственный интеллект')], ['discord', 'Discord'], ['4pda', '4PDA']
+];
+const readDiagnostics = rpc.declare({ object: 'routewolf_ui', method: 'diagnostics', reject: true });
+
+function diagnosticsPanel() {
+    const output = E('div', { class: 'rw-diagnostic-output' });
+    let report = null;
+    const download = button(_('Скачать отчёт'), () => {
+        if (!report) return;
+        const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+        const link = E('a', { href: url, download: 'routewolf-diagnostic.json' });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    download.disabled = true;
+    const load = async () => {
+        try {
+            report = await readDiagnostics();
+            const resources = report.resources || {};
+            const net = report.connectivity || {};
+            const tunnel = report.tunnel || {};
+            const routes = report.service_routes || {};
+            const probeStatus = value => ({ ok: _('работает'), failed: _('нет ответа'),
+                no_route: _('маршрута нет'), not_tested: _('не проверено') })[value] || _('не проверено');
+            output.replaceChildren(
+                E('p', {}, [_('Канал: %s · Доступно ОЗУ: %s МиБ').format(report.channel || '?', ((resources.available_kib || 0) / 1024).toFixed(1))]),
+                E('p', {}, [_('WAN: %s · Служба DNS: %s · Интерфейс VPN: %s').format(
+                    net.wan_default ? _('маршрут есть') : _('маршрута нет'),
+                    net.dns_running ? _('запущена') : _('не запущена'),
+                    tunnel.link_up ? _('поднят') : _('не поднят'))]),
+                E('p', {}, [_('Интерфейсы выхода: IPv4 — %s · IPv6 — %s').format(
+                    (net.ipv4_devices || []).join(', ') || '—', (net.ipv6_devices || []).join(', ') || '—')]),
+                E('p', {}, [_('DNS-запрос: %s · HTTPS IPv4: %s · HTTPS IPv6: %s').format(
+                    probeStatus(net.dns_probe), probeStatus(net.https_ipv4), probeStatus(net.https_ipv6))]),
+                E('p', { class: 'rw-list-hint' }, [_('Проверка HTTPS обращается к openwrt.org через первый интерфейс каждого типа. UDP и скорость видео не проверяются.')]),
+                E('p', {}, [_('Сервисные маршруты: %s').format(routes.policy_loaded ? _('загружены') : _('не загружены'))]),
+                E('table', { class: 'table' }, [
+                    E('tr', {}, [_('Категория'), _('Доменов / IPv4'), _('Использование'), _('Дата библиотеки')].map(t => E('th', {}, [t]))),
+                    ...(report.categories || []).map(row => E('tr', {}, [
+                        E('td', {}, [(serviceCategories.find(c => c[0] === row.id) || [null, row.id])[1]]),
+                        E('td', {}, [String(row.domains || 0) + ' / ' + String(row.ipv4 || 0)]),
+                        E('td', {}, [row.explicit_rule && routes.enabled ? _('Отдельное правило') : row.library_selected ? _('Общая библиотека') : _('Не выбрано')]),
+                        E('td', {}, [row.domains_updated ? new Date(row.domains_updated * 1000).toLocaleString() : _('Нет данных')])
+                    ]))
+                ])
+            );
+            download.disabled = false;
+        } catch (error) {
+            output.replaceChildren(E('p', {}, [error.message]));
+        }
+    };
+    return { panel: E('div', {}, [
+        E('h3', {}, [_('Диагностика и использование списков')]),
+        E('div', { class: 'rw-actions rw-diagnostic-actions' }, [button(_('Обновить снимок'), ui.createHandlerFn(null, load)), download]), output
+    ]), open: load };
+}
+
+function serviceRoutesPanel(save, action) {
+    const enabled = E('input', { type: 'checkbox', checked: uci.get(settings, 'ui', 'services_enabled') === '1' || null });
+    const rows = [];
+    const targets = [ ['main', _('По общим правилам RouteWolf')], ['wan', _('Напрямую через WAN')], ['pool', _('Отдельный профиль / пул AWG или WG')] ];
+    const profiles = uci.sections(settings, 'profile').filter(p => ['amneziawg', 'wireguard'].includes(p.protocol) && !p.existing_ref);
+    const body = E('div', { class: 'rw-service-categories' });
+    for (const [category, label] of serviceCategories) {
+        const existing = uci.sections(settings, 'service').find(row => row.category === category);
+        const active = E('input', { type: 'checkbox', checked: existing && existing.enabled === '1' || null });
+        const target = E('select', {}, targets.map(([id, name]) => E('option', { value: id, selected: existing && existing.target === id || null }, [name])));
+        const selected = existing ? L.toArray(existing.profiles) : [];
+        const choices = E('div', { class: 'rw-service-pool' }, profiles.map(profile => {
+            const check = E('input', { type: 'checkbox', 'data-profile': profile['.name'], checked: selected.includes(profile['.name']) || null });
+            return E('label', {}, [check, ' ' + (profile.name || profile['.name'])]);
+        }));
+        const refresh = () => { choices.hidden = target.value !== 'pool'; };
+        target.addEventListener('change', refresh);
+        refresh();
+        body.append(E('div', { class: 'rw-service-category' }, [E('label', {}, [active, ' ' + label]), target, choices]));
+        rows.push({ category, existing, active, target, choices });
+    }
+    return E('div', {}, [
+        E('h3', {}, [_('Маршруты по сервисам — тестовый режим')]),
+        E('label', {}, [enabled, ' ' + _('Включить сервисные маршруты')]),
+        E('p', { class: 'rw-list-hint' }, [_('Отдельные выходы и пулы пока доступны для AmneziaWG и WireGuard, только IPv4. Нужны отдельные клиентские ключи. Для OpenVPN, Outline и подписок можно выбрать основной профиль. Используются категории из текущей библиотеки; после её обновления примените правила снова.')]),
+        body,
+        E('p', { class: 'rw-list-hint' }, [_('Пул сохраняет работающий сервер, а при сбое выбирает доступный. Он не измеряет скорость видео. Если все серверы недоступны, блокируется только соответствующая категория; обычный WAN сохраняется. Классификация доменов требует DNS через роутер.')]),
+        button(_('Сохранить и применить сервисные маршруты'), ui.createHandlerFn(null, async () => {
+            for (const row of rows) {
+                const selected = Array.from(row.choices.querySelectorAll('input:checked')).map(e => e.dataset.profile);
+                if (enabled.checked && row.active.checked && row.target.value === 'pool' && (!selected.length || selected.length > 3))
+                    throw new Error(_('Выберите от одного до трёх профилей в пуле.'));
+                const id = row.existing ? row.existing['.name'] : uci.add(settings, 'service');
+                row.existing = { '.name': id };
+                uci.set(settings, id, 'category', row.category);
+                uci.set(settings, id, 'enabled', row.active.checked ? '1' : '0');
+                uci.set(settings, id, 'target', row.target.value);
+                uci.set(settings, id, 'profiles', selected);
+            }
+            uci.set(settings, 'ui', 'services_enabled', enabled.checked ? '1' : '0');
+            await save();
+            return action('services_apply');
+        }), true)
+    ]);
 }
 
 function servicePanel(result, action, showError, save) {
@@ -1073,7 +1182,10 @@ function listPanel(result, save, action) {
 }
 
 function awgSupportText(info) {
-    const text = [info.release ? _('OpenWrt %s.').format(info.release) : 'OpenWrt.'];
+    const firmware = info.distribution || 'OpenWrt';
+    const text = [firmware + (info.release ? ' ' + info.release : '') + '.'];
+    if (info.custom_build)
+        text.push(_('Нужна отдельная сборка AmneziaWG под ядро %s. Автоустановка из стандартного каталога недоступна.').format(info.kernel || '?'));
     if (info.installed)
         text.push(_('Установлен AmneziaWG %s. Поддерживаемые конфиги %s.').format(info.installed, info.installed_profiles));
     if (info.available && info.available !== info.installed)
@@ -1125,7 +1237,7 @@ function profileForm(openNodes, removeProfile, awgInfo) {
         const cell = renderActions.call(this, id, ...args);
         const protocol = uci.get(settings, id, 'protocol');
         const source = uci.get(settings, id, 'source') || '';
-        if ((protocol === 'vless' || protocol === 'singbox') && source.startsWith('https://')) {
+        if ((protocol === 'vless' || protocol === 'singbox') && (source.startsWith('https://') || uci.get(settings, id, 'input_mode') === 'json')) {
             const actions = cell && cell.querySelector('div');
             if (actions) actions.firstElementChild.after(button(_('Серверы'), () => openNodes(id)));
         }
@@ -1172,9 +1284,17 @@ function profileForm(openNodes, removeProfile, awgInfo) {
     option.rmempty = true;
     option.modalonly = true;
 
-    option = section.option(form.Value, 'source', _('Ссылка на подписку или узел'));
-    option.depends('protocol', 'singbox');
+    option = section.option(form.ListValue, 'input_mode', _('Способ добавления'));
+    option.value('url', _('Ссылка или HTTPS-подписка'));
+    option.value('json', _('Вставить JSON-конфигурацию'));
+    option.default = 'url';
+    option.modalonly = true;
     option.depends('protocol', 'vless');
+    option.depends('protocol', 'singbox');
+
+    option = section.option(form.Value, 'source', _('Ссылка на подписку или узел'));
+    option.depends({ protocol: 'singbox', input_mode: 'url' });
+    option.depends({ protocol: 'vless', input_mode: 'url' });
     option.depends('protocol', 'outline');
     option.password = true;
     option.rmempty = false;
@@ -1183,6 +1303,14 @@ function profileForm(openNodes, removeProfile, awgInfo) {
         const protocol = this.section.getOption('protocol').formvalue(sectionId);
         if (protocol === 'outline')
             return (/^ss:\/\/\S+$/.test(value) && value.length <= 8192) || _('Введите ссылку ss://.');
+        if (protocol === 'vless' && value.startsWith('vless://')) {
+            try {
+                const link = new URL(value);
+                const transport = link.searchParams.get('type') || 'raw';
+                if (link.searchParams.get('security') === 'reality' && !['tcp', 'raw', 'xhttp', 'splithttp', 'grpc'].includes(transport))
+                    return _('REALITY поддерживается с TCP/RAW, XHTTP и gRPC. Для WebSocket используйте TLS.');
+            } catch (error) { return _('Проверьте ссылку VLESS.'); }
+        }
         if (protocol === 'vless')
             return (/^(vless|https):\/\/\S+$/.test(value) && value.length <= 8192) ||
                 _('Введите ссылку vless:// или HTTPS-подписку VLESS в формате списка ссылок или JSON Xray.');
@@ -1194,7 +1322,9 @@ function profileForm(openNodes, removeProfile, awgInfo) {
     option.modalonly = true;
     option.depends('protocol', 'amneziawg');
     option.renderWidget = () => {
-        const parts = [E('span', {}, ['OpenWrt ' + (awgInfo.release || '—')])];
+        const parts = [E('span', {}, [(awgInfo.distribution || 'OpenWrt') + ' ' + (awgInfo.release || '—')])];
+        if (awgInfo.custom_build)
+            parts.push(E('span', { class: 'rw-awg-build-note' }, [_('Нужна сборка AWG под ядро %s').format(awgInfo.kernel || '?')]));
         if (awgInfo.installed) {
             parts.push(E('span', {}, ['AWG ' + awgInfo.installed]));
             parts.push(E('span', {}, [_('Конфиги: %s').format(awgInfo.installed_profiles)]));
@@ -1203,7 +1333,7 @@ function profileForm(openNodes, removeProfile, awgInfo) {
             parts.push(E('span', {}, [_('В каталоге: AWG %s').format(awgInfo.available)]));
             parts.push(E('span', {}, [_('Конфиги: %s').format(awgInfo.available_profiles)]));
         }
-        if (!awgInfo.installed && !awgInfo.available)
+        if (!awgInfo.installed && !awgInfo.available && !awgInfo.custom_build)
             parts.push(E('span', {}, [_('Требуется проверка пакетов')]));
         return E('div', { class: 'rw-awg-support', title: awgSupportText(awgInfo) }, parts);
     };
@@ -1214,11 +1344,19 @@ function profileForm(openNodes, removeProfile, awgInfo) {
     option.modalonly = true;
     option.rmempty = false;
     ['amneziawg', 'wireguard', 'openvpn'].forEach(protocol => option.depends('protocol', protocol));
+    option.depends({ protocol: 'vless', input_mode: 'json' });
+    option.depends({ protocol: 'singbox', input_mode: 'json' });
     option.validate = function(sectionId, value) {
         if (uci.get(settings, sectionId, 'existing_ref')) return true;
         if (value.length > 65536)
             return _('Максимальный размер конфигурации 64 КБ.');
         const protocol = this.section.getOption('protocol').formvalue(sectionId);
+        if (protocol === 'vless' || protocol === 'singbox') {
+            try {
+                const parsed = JSON.parse(value);
+                return (parsed && typeof parsed === 'object') || _('Вставьте JSON-конфигурацию.');
+            } catch (error) { return _('JSON содержит синтаксическую ошибку.'); }
+        }
         if (protocol === 'openvpn')
             return /^\s*(client\s*$|remote\s+\S+)/m.test(value) ||
                 _('Вставьте клиентскую конфигурацию OpenVPN.');
@@ -1338,6 +1476,14 @@ async function confirmActivation(profile, action, backup = false, quick = false)
     try {
         const role = backup ? 'backup' : 'primary';
         const check = await preflight(profile, role);
+        if (check.awg_custom_build) {
+            ui.showModal(_('Совместимость AmneziaWG'), [
+                E('p', {}, [_('Для прошивки %s нужна сборка AmneziaWG под её точное ядро. Готового пакета в стандартном каталоге нет.').format(check.openwrt_release || '?')]),
+                E('p', {}, [_('Возможны отдельная сборка модуля или реализация в пользовательском пространстве. Пакеты от другой версии OpenWrt принудительно не устанавливаются.')]),
+                E('div', { class: 'right' }, [button(_('Закрыть'), () => ui.hideModal())])
+            ]);
+            return false;
+        }
         if (check.awg_blocked) {
             ui.showModal(_('Несовместимая версия AmneziaWG'), [
                 E('p', {}, [_('Вставленный конфиг требует AWG %s.').format(check.awg_required)]),
@@ -1656,6 +1802,8 @@ return view.extend({
                 ])
             ]);
             const controls = servicePanel(result, action, showError, save);
+            const diagnostics = diagnosticsPanel();
+            const serviceRoutes = serviceRoutesPanel(save, action);
             const liveStatus = E('div', {}, [statusPanel(result)]);
             const badge = statusBadge(result.link_state);
             badge.setAttribute('aria-live', 'polite');
@@ -1679,11 +1827,13 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=36' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=39' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],
                     ['lists', _('Списки'), listEditor.panel, listEditor.open],
+                    ['categories', _('Сервисы'), serviceRoutes],
+                    ['diagnostics', _('Диагностика'), diagnostics.panel, diagnostics.open],
                     ['service', _('Управление'), controls]
                 ], E('div', { class: 'rw-title-row' }, [
                     E('h2', {}, ['RouteWolf']),
