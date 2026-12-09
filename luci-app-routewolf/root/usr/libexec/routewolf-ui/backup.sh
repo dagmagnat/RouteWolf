@@ -386,7 +386,7 @@ monitor() {
         fi
         printf '%s\n' "$$" > "$run/busy"
         case "$(cat /tmp/routewolf-ui-job/action 2>/dev/null || :)" in
-            backup|activate|pause|resume|restart|repair)
+            backup|activate|clear_primary|remove_profile|pause|resume|restart|repair)
                 if [ -d /tmp/routewolf-ui-job/lock ]; then
                     rm -f "$run/busy"
                     sleep 4

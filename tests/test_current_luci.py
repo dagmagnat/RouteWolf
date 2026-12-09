@@ -14,6 +14,43 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CurrentLuCITests(unittest.TestCase):
+    def test_clearing_primary_keeps_the_profile_and_prevents_resume_of_old_route(self):
+        source = (ROOT / 'luci-app-routewolf/root/usr/libexec/routewolf-ui/jobs.sh').read_text(encoding='utf-8')
+        function = source.split('\nclear_primary() {', 1)[1].split('\nwait_for_backup_monitor()', 1)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / 'jobs').write_text('''#!/bin/sh
+printf '%s %s\\n' "${0##*/}" "$*" >> calls
+''', encoding='utf-8', newline='\n')
+            for name in ('backup.sh', 'profiles.sh', 'dns.sh'):
+                shutil.copyfile(path / 'jobs', path / name)
+                (path / name).chmod(0o755)
+            result = subprocess.run(['sh', '-s'], cwd=directory, input=r'''
+state=.
+lib=.
+route=route.conf
+printf '%s\n' awgui1 > "$route"
+reason() { :; }
+route_device() { [ ! -f "$1" ] || cat "$1"; }
+uci() {
+    [ "$1" != changes ] || return 0
+    printf 'uci %s\n' "$*" >> calls
+}
+control_routing() {
+    [ "$1" = pause ] || return 1
+    mv "$route" "$state/paused-route.conf"
+}
+clear_primary() {''' + function + '\nclear_primary\n', encoding='utf-8',
+                                    capture_output=True, timeout=7)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((path / 'paused-route.conf').exists())
+            self.assertEqual((path / 'calls').read_text().splitlines(), [
+                'backup.sh stop pause', 'profiles.sh retire awgui1',
+                'uci set routewolf_ui.ui.preferred_profile=none',
+                'uci -q delete routewolf_ui.ui.active_profile',
+                'uci -q delete routewolf_ui.ui.active_mode', 'uci commit routewolf_ui', 'dns.sh sync',
+            ])
+
     def test_dns_configuration_includes_supported_23_and_24_releases(self):
         source = (ROOT/'routewolf-install.sh').read_text(encoding='utf-8')
         function = source.split('dnsmasqconfdir() {', 1)[1].split('remove_forwarding()', 1)[0]
@@ -36,6 +73,14 @@ uci() {
             self.assertIn("set dhcp.@dnsmasq[0].confdir=/tmp/dnsmasq.d", result.stdout)
 
     def test_manual_update_loads_panel_even_when_runtime_is_already_v60(self):
+        self.check_panel_update('--luci', approval='absent', applied=True)
+
+    def test_nightly_update_applies_only_the_explicitly_approved_stable_revision(self):
+        for approval, applied in [('absent', False), ('different', False), ('current', True), ('older', False)]:
+            with self.subTest(approval=approval):
+                self.check_panel_update('--luci-auto', approval=approval, applied=applied)
+
+    def check_panel_update(self, mode, approval, applied):
         with tempfile.TemporaryDirectory() as directory:
             fixture = Path(directory)
             (fixture / 'state').mkdir()
@@ -53,6 +98,12 @@ uci() {
             pointer = fixture / 'luci-current.manifest'
             prefix = pointer.read_text(encoding='utf-8').split('luci_sha256=', 1)[0]
             pointer.write_text(prefix + 'luci_sha256=' + digest + '\n', encoding='utf-8', newline='\n')
+            if approval in ('current', 'older'):
+                shutil.copyfile(pointer, fixture / 'luci-repair.manifest')
+            elif approval == 'different':
+                (fixture / 'luci-repair.manifest').write_text(prefix + 'luci_sha256=' + '0'*64 + '\n')
+            if approval == 'older':
+                (fixture / 'state/luci_archive').write_text('routewolf-luci-v60-r9999.tar.gz\n')
             source = (ROOT / 'update.sh').read_text(encoding='utf-8')
             start = source.index('\nfetch() {')
             end = source.index('\nverify()', start)
@@ -61,6 +112,7 @@ fetch() {
     case "$1" in
         */v60.manifest) cp v60.manifest "$2" ;;
         */luci-current.manifest) cp luci-current.manifest "$2" ;;
+        */luci-repair.manifest) [ -f luci-repair.manifest ] && cp luci-repair.manifest "$2" ;;
         */routewolf-luci-v60-r*.tar.gz) cp panel.tar.gz "$2" ;;
         *) return 1 ;;
     esac
@@ -68,11 +120,15 @@ fetch() {
 ''' + source[end:]).replace('state=/etc/routewolf', 'state=state').replace(
                 '/proc/meminfo', 'meminfo').replace(
                 'lock=/tmp/routewolf-project-update.lock', 'lock=./update.lock')
-            result = subprocess.run(['sh', '-s'], cwd=directory, input=source, encoding='utf-8',
+            result = subprocess.run(['sh', '-s', '--', mode], cwd=directory, input=source, encoding='utf-8',
                                     capture_output=True, timeout=12)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual((fixture / 'applied').read_text().strip(), '--luci-panel')
-            self.assertEqual((fixture / 'state/luci_revision').read_text().strip(), digest)
+            if applied:
+                self.assertEqual((fixture / 'applied').read_text().strip(), '--luci-panel')
+                self.assertEqual((fixture / 'state/luci_revision').read_text().strip(), digest)
+            else:
+                self.assertFalse((fixture / 'applied').exists())
+                self.assertFalse((fixture / 'state/luci_revision').exists())
             self.assertEqual((fixture / 'state/route.conf').read_bytes(), b'saved-configuration\n')
 
     def test_inventory_keeps_external_tunnels_and_excludes_internal_slots(self):

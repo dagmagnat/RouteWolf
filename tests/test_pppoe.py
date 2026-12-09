@@ -137,9 +137,16 @@ ip() {
 dnsmasq() { return 0; }
 nft() { return 0; }
 timeout() { shift; "$@"; }
-nslookup() { [ "$DNS" = yes ]; }
+dns_attempts=0
+nslookup() {
+    dns_attempts=$((dns_attempts+1))
+    if [ "$DNS" = delayed ]; then [ "$dns_attempts" -ge 3 ]; else [ "$DNS" = yes ]; fi
+}
 msgc() { echo "$2"; }
 '''
-        for wan, dns, expected in [('no','yes',1), ('yes','no',1), ('yes','yes',0)]:
-            result = self.run_shell(fixture+code+f'\nWAN={wan}\nDNS={dns}\nvalidate_routewolf_installation\n')
+        for wan, dns, expected in [('no','yes',1), ('yes','no',1), ('yes','yes',0), ('yes','delayed',0)]:
+            script = fixture+code+f'\nWAN={wan}\nDNS={dns}\nvalidate_routewolf_installation\n'
+            if dns == 'delayed':
+                script += '[ "$dns_attempts" = 3 ] || exit 2\n'
+            result = self.run_shell(script)
             self.assertEqual(result.returncode, expected, result.stdout+result.stderr)
