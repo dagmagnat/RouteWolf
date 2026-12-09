@@ -173,6 +173,45 @@ clear_backup() {
     fi
 }
 
+clear_primary() {
+    local device
+    reason clear-primary
+    [ -z "$(uci changes routewolf_ui)" ] || return 1
+    "$lib/backup.sh" stop pause || return 1
+    if [ ! -e "$state/paused-route.conf" ] && [ ! -e "$state/paused-singbox" ]; then
+        if [ -n "$(route_device "$route")" ] ||
+            { [ -f /etc/routewolf-subscription/mode ] && [ ! -e "$state/native-active" ]; }; then
+            control_routing pause || return 1
+        fi
+    fi
+    device=$(route_device "$state/paused-route.conf")
+    if [ -n "$device" ]; then
+        "$lib/profiles.sh" retire "$device" || return 1
+    fi
+    case "$device" in
+        tunrw0|tunrw1)
+            local instance="routewolf_ui_$device"
+            if [ "$(uci -q get "openvpn.$instance.routewolf_ui" || :)" = 1 ]; then
+                [ -z "$(uci changes openvpn)" ] || return 1
+                /etc/init.d/openvpn stop "$instance" &&
+                    uci set "openvpn.$instance.enabled=0" && uci commit openvpn || return 1
+            fi
+            ;;
+    esac
+    if [ -e "$state/paused-singbox" ]; then
+        # Keep the saved subscription but stop treating it as the selected tunnel.
+        touch "$state/native-active" || return 1
+    fi
+    if ! { uci set routewolf_ui.ui.preferred_profile=none &&
+        { uci -q delete routewolf_ui.ui.active_profile || :; } &&
+        { uci -q delete routewolf_ui.ui.active_mode || :; } && uci commit routewolf_ui; }; then
+        uci -q revert routewolf_ui
+        return 1
+    fi
+    rm -f "$state/paused-route.conf" "$state/paused-watchdog.conf" "$state/paused-singbox"
+    "$lib/dns.sh" sync
+}
+
 wait_for_backup_monitor() {
     local pid attempt=0
     while [ "$attempt" -lt 45 ]; do
@@ -207,12 +246,17 @@ remove_profile() {
     reason service-profile-in-use
     if [ "$(uci -q get routewolf_ui.ui.services_enabled || :)" = 1 ] &&
        grep -Fxq "$profile" /etc/routewolf-ui/services/profiles 2>/dev/null; then return 1; fi
-    reason profile-in-use
-    [ "$(uci -q get routewolf_ui.ui.active_profile || :)" != "$profile" ] &&
-        [ "$(uci -q get routewolf_ui.ui.backup_profile || :)" != "$profile" ] || return 1
     reason profile-remove
     [ "$(uci -q get "routewolf_ui.$profile" || :)" = profile ] &&
         [ -z "$(uci changes routewolf_ui)" ] || return 1
+    if [ "$(uci -q get routewolf_ui.ui.active_profile || :)" = "$profile" ]; then
+        clear_primary || return 1
+    fi
+    if [ "$(uci -q get routewolf_ui.ui.backup_profile || :)" = "$profile" ]; then
+        reason backup-transition
+        clear_backup || return 1
+    fi
+    reason profile-remove
     "$lib/interfaces.sh" remove-profile "$profile" || return 1
     uci delete "routewolf_ui.$profile" || return 1
     if [ "$(uci -q get routewolf_ui.ui.preferred_profile || :)" = "$profile" ]; then
@@ -245,7 +289,7 @@ if [ "${1:-}" = worker ]; then
             ;;
     esac
     case "$1" in
-        backup|activate|pause|resume|restart|repair)
+        backup|activate|clear_primary|remove_profile|pause|resume|restart|repair)
             if ! wait_for_backup_monitor; then
                 reason backup-transition
                 printf '1\n' > "$work/result"
@@ -291,6 +335,7 @@ if [ "${1:-}" = worker ]; then
                     /etc/init.d/routewolf-ui-backup restart
             fi
             ;;
+        clear_primary) clear_primary ;;
         nodes) "$lib/singbox.sh" "$2" preview ;;
         remove_profile) remove_profile "$2" ;;
         adopt_interface)
@@ -377,7 +422,7 @@ case "${1:-}" in
         case "${2:-}" in ''|*[!a-zA-Z0-9_.-]*) exit 2 ;; esac
         [ "${#2}" -le 80 ] || exit 2
         ;;
-    services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
+    clear_primary|services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
     *) exit 2 ;;
 esac
 

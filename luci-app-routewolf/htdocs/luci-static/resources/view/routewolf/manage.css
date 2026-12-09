@@ -15,6 +15,11 @@
 .rw-luci .rw-badge[data-state="on"] { background:color-mix(in srgb,#2ea66d 17%,transparent); border-color:color-mix(in srgb,#2ea66d 40%,transparent); }
 .rw-luci .rw-badge[data-state="waiting"] { background:color-mix(in srgb,#c68c24 17%,transparent); border-color:color-mix(in srgb,#c68c24 40%,transparent); }
 .rw-luci .rw-badge[data-state="off"] { background:color-mix(in srgb,#d54c55 17%,transparent); border-color:color-mix(in srgb,#d54c55 40%,transparent); }
+.rw-luci .rw-job-badge {
+    max-width:min(26rem, 100%); box-sizing:border-box; white-space:normal; overflow-wrap:anywhere; text-align:center;
+    background:color-mix(in srgb,var(--rw-accent) 24%,transparent);
+    border-color:color-mix(in srgb,var(--rw-accent) 60%,transparent);
+}
 .rw-luci .rw-tabs {
     grid-area:tabs; justify-self:start; display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
     gap:4px; max-width:100%; padding:4px; box-sizing:border-box;
@@ -79,7 +84,7 @@
     box-sizing:border-box; white-space:normal; overflow-wrap:anywhere;
 }
 .rw-luci .rw-profile-table .cbi-section-create { margin-top:14px; }
-.rw-luci .rw-profile-section { margin-top:23px; }
+.rw-luci .rw-profile-section { margin-block:24px; }
 .rw-luci .rw-profile-actions { justify-content:space-between; gap:10px; }
 .rw-luci .rw-profile-picker { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .rw-luci .rw-profile-picker label { min-width:144px; margin:0; }

@@ -70,6 +70,7 @@ const jobErrors = {
     'components-remove': _('Менеджер пакетов не удалил все выбранные пакеты. Возможна зависимость другого приложения.'),
     'profile-in-use': _('Сначала переключите основной профиль или снимите назначение резерва.'),
     'profile-remove': _('Не удалось удалить профиль. Проверьте несохранённые изменения и повторите попытку.'),
+    'clear-primary': _('Не удалось снять основной профиль. Проверьте состояние туннеля и повторите попытку.'),
     'interface-changed': _('Интерфейс OpenWrt изменился или больше не существует. Обновите список.'),
     'interface-default': _('Интерфейс уже задаёт маршрут по умолчанию в OpenWrt. Для него доступен режим всего трафика.'),
     'route-unavailable': _('Туннель поднят, но маршрут через него недоступен.'),
@@ -542,7 +543,11 @@ function servicePanel(result, action, showError, save) {
     };
     const items = [
         actionRow(_('Списки при загрузке'), _('Запускает загрузку списков после включения роутера.'), setting(startup), result.lists_boot, showError),
-        actionRow(_('Автообновление кода'), _('Проверка стабильного выпуска по расписанию.'), setting(codeUpdates), result.code_auto, showError),
+        result.channel === 'testing' ? E('div', { class: 'rw-control' }, [E('div', {}, [
+            E('strong', {}, [_('Автообновление кода')]),
+            E('small', { class: 'rw-control-description' }, [_('Beta обновляется вручную кнопкой «Обновить проект».')])
+        ])]) : actionRow(_('Автообновление кода'), _('Проверка одобренных исправлений в 03:00 по времени роутера.'),
+            setting(codeUpdates), result.code_auto, showError),
         actionRow(_('Перехват DNS'), _('Перенаправляет обычный DNS устройств LAN через dnsmasq роутера.'),
             value => action(value === 'enable' ? 'dns_on' : 'dns_off'), result.dns_force, showError)
     ];
@@ -1168,7 +1173,7 @@ function listPanel(result, save, action) {
                 if (await action('lists') && editing === 'default')
                     showFields('default');
             })),
-            button(_('Почему записи пропущены'), ui.createHandlerFn(null, showListReport))
+            button(_('Почему записи пропущены?'), ui.createHandlerFn(null, showListReport))
         ])
     ]);
     return {
@@ -1486,7 +1491,7 @@ return view.extend({
     render: function(data) {
         const result = data[0];
         const project = this;
-        const progress = E('span', { role: 'status' }, []);
+        const progress = E('span', { class: 'rw-badge rw-job-badge', role: 'status' }, []);
         const errorText = E('span', { role: 'alert' });
         const dismissError = () => { feedback.hidden = true; errorText.textContent = ''; };
         const feedback = E('div', { class: 'rw-feedback', hidden: true }, [
@@ -1563,6 +1568,7 @@ return view.extend({
             Object.hasOwn(protocols, section.protocol));
         function primaryProfile() {
             const ids = availableProfiles().map(section => section['.name']);
+            if (preferred === 'none' && !current.active_profile) return '';
             const primary = [preferred, current.active_profile].find(id => ids.includes(id));
             return primary || (ids.length === 1 && ids[0] !== current.backup_profile ? ids[0] : '');
         }
@@ -1598,13 +1604,19 @@ return view.extend({
             const primary = profileSelect.value;
             const backup = backupSelect.value;
             const unavailable = profileBusy || !current.project_auth;
-            const primaryReady = !unavailable && !current.paused && !!primary;
+            const primaryReady = !unavailable && (primary ? !current.paused : hasPrimary());
+            const backupChanged = backup !== (current.backup_profile || '');
             profileSelect.disabled = unavailable;
             backupSelect.disabled = unavailable;
             connect.disabled = !primaryReady;
+            connect.textContent = primary || !hasPrimary() ? _('Активировать профиль') : _('Снять основной профиль');
             saveBackup.disabled = unavailable || (backup ? backup === current.active_profile : !current.backup_profile);
-            applyBoth.disabled = !primaryReady || (primary === current.active_profile && backup === (current.backup_profile || ''));
+            applyBoth.disabled = !primaryReady || (primary === current.active_profile && !backupChanged && !!primary);
             updateTunnelToggle();
+        }
+
+        function hasPrimary() {
+            return !!(current.tunnel || current.active_profile || (preferred && preferred !== 'none'));
         }
 
         function updateBackupChoices(backup) {
@@ -1625,7 +1637,7 @@ return view.extend({
         });
         function updateProfiles(primary = primaryProfile(), backup = current.backup_profile) {
             const profiles = availableProfiles();
-            profileSelect.replaceChildren(E('option', { value: '' }, [_('Выберите профиль')]), ...profiles.map(section =>
+            profileSelect.replaceChildren(E('option', { value: '' }, [_('Без основного профиля')]), ...profiles.map(section =>
                 E('option', { value: section['.name'] }, [section.name])));
             profileSelect.value = profiles.some(section => section['.name'] === primary) ? primary : '';
             updateBackupChoices(backup);
@@ -1653,16 +1665,17 @@ return view.extend({
             if (profileBusy || actionRunning) return;
             const backup = backupSelect.value;
             if (mode === 'backup' && backup && backup === current.active_profile) return;
-            if (mode !== 'backup' && (!primary || current.paused)) return;
+            if (mode !== 'backup' && (primary ? current.paused : !hasPrimary())) return;
             profileBusy = true;
             updateProfileActions();
             dismissError();
             let success = false;
             try {
-                if (mode !== 'backup' && (mode === 'primary' || primary !== current.active_profile)) {
-                    if (!await runProfileJob('activate', primary)) return;
+                if (mode !== 'backup' && (!primary || mode === 'primary' || primary !== current.active_profile)) {
+                    const applied = primary ? await runProfileJob('activate', primary) : await action('clear_primary');
+                    if (!applied) return;
                     current = await status();
-                    preferred = current.active_profile || preferred;
+                    preferred = primary || 'none';
                 }
                 if (mode !== 'primary' && ((mode === 'backup' && backup) || backup !== (current.backup_profile || ''))) {
                     if (!await runProfileJob('backup', backup || 'none')) return;
@@ -1784,7 +1797,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=40' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=41' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],

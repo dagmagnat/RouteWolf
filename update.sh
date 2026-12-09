@@ -34,15 +34,17 @@ mode=check
 requested=
 panel=0
 console=0
+auto_panel=0
 
 case "${1:-}" in
     '') requested=60; panel=1 ;;
     check|--luci) requested=60; panel=1; shift ;;
+    --luci-auto) requested=60; panel=1; auto_panel=1; shift ;;
     --console) requested=60; console=1; shift ;;
     --version) requested=${2:-}; [ -n "$requested" ] || exit 2; shift 2 ;;
     --auto|--lists-auto|--code-auto) mode=$1; shift ;;
 esac
-[ "$#" -eq 0 ] || { echo 'Usage: update.sh [--luci|--console|--version VERSION|--lists-auto|--code-auto]' >&2; exit 2; }
+[ "$#" -eq 0 ] || { echo 'Usage: update.sh [--luci|--luci-auto|--console|--version VERSION|--lists-auto|--code-auto]' >&2; exit 2; }
 if [ -n "$requested" ]; then
     case "$requested" in 0*|*[!0-9]*) exit 2 ;; esac
     [ "${#requested}" -le 6 ] && [ "$requested" -ge 60 ] || exit 2
@@ -51,6 +53,12 @@ elif [ -x "$agent" ]; then
 elif [ "$mode" = --lists-auto ] || [ "$mode" = --auto ]; then
     [ ! -x /etc/init.d/routewolf ] || /etc/init.d/routewolf start
     exit "$?"
+fi
+
+if [ "$auto_panel" = 1 ]; then
+    [ "$channel" = main ] && [ "$(cat "$state/channel" 2>/dev/null || echo main)" = main ] || exit 0
+    grep -qx 'AUTO_CODE_UPDATES=0' "$state/update.conf" 2>/dev/null && exit 0
+    [ "$(cat "$state/runtime_version" 2>/dev/null || :)" = "$requested" ] || exit 0
 fi
 
 if [ ! -x /etc/init.d/routewolf ] && [ ! -f "$state/route.conf" ] &&
@@ -110,6 +118,22 @@ if [ "$requested" = 60 ] && { [ "$panel" = 1 ] || [ "$console" = 1 ] || [ "$curr
         { echo 'LuCI release manifest unavailable or invalid.' >&2; exit 1; }
     archive=$(field luci_archive "$work/luci.manifest")
     panel_sha=$(field luci_sha256 "$work/luci.manifest")
+    if [ "$auto_panel" = 1 ]; then
+        # A normal stable revision remains manual until explicitly approved for overnight repair.
+        if ! fetch "$mirrors/luci-repair.manifest" "$work/luci.repair" 4096 ||
+            ! cmp -s "$work/luci.manifest" "$work/luci.repair"; then
+            echo 'No overnight repair approved for the current stable revision.'
+            exit 0
+        fi
+        installed=$(cat "$state/luci_archive" 2>/dev/null || :)
+        case "$installed" in
+            routewolf-luci-v60-r*.tar.gz)
+                installed=${installed#routewolf-luci-v60-r}; installed=${installed%.tar.gz}
+                new=${archive#routewolf-luci-v60-r}; new=${new%.tar.gz}
+                if [ "$installed" -gt "$new" ] 2>/dev/null; then exit 0; fi
+                ;;
+        esac
+    fi
     if [ "$current" = "$version" ] && [ "$panel" = 1 ] &&
         [ "$(cat "$state/luci_revision" 2>/dev/null || :)" = "$panel_sha" ] &&
         [ "$(cat "$state/channel" 2>/dev/null || echo main)" = "$channel" ] &&
@@ -161,14 +185,17 @@ if [ "$current" != "$version" ]; then
 fi
 [ "$(cat "$state/runtime_version" 2>/dev/null)" = "$version" ] ||
     { echo 'Runtime has not reached the requested release; retry the update.' >&2; exit 1; }
-if [ "$channel" = main ] && [ -x /etc/init.d/routewolf-ui-services ]; then
-    /etc/init.d/routewolf-ui-services stop || exit 1
-    /etc/init.d/routewolf-ui-services disable || exit 1
-fi
 if [ "$panel" = 1 ]; then
+    if [ "$channel" = main ] && [ -x /etc/init.d/routewolf-ui-services ] &&
+        [ ! -f "$work/luci/luci-app-routewolf/root/usr/libexec/routewolf-ui/services.sh" ]; then
+        /etc/init.d/routewolf-ui-services stop || exit 1
+        /etc/init.d/routewolf-ui-services disable || exit 1
+    fi
     sh "$work/luci/routewolf-install.sh" --luci-panel
     printf '%s\n' "$panel_sha" > "$state/luci_revision.new"
     mv "$state/luci_revision.new" "$state/luci_revision"
+    printf '%s\n' "$archive" > "$state/luci_archive.new"
+    mv "$state/luci_archive.new" "$state/luci_archive"
     echo "RouteWolf обновлён: $archive"
 fi
 if [ "$console" = 1 ]; then

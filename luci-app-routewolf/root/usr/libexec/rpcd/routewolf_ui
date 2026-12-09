@@ -165,6 +165,8 @@ EOF
     wan_device=$(/usr/sbin/routewolf-watchdog.sh uplinks 4 2>/dev/null | head -n 1)
     [ -n "$wan_device" ] || wan_device=$(/usr/sbin/routewolf-watchdog.sh uplinks 6 2>/dev/null | head -n 1)
     code_auto=1
+    channel=$(cat "$state/channel" 2>/dev/null || echo main)
+    [ "$channel" != testing ] || code_auto=0
     grep -qx 'AUTO_CODE_UPDATES=0' "$state/update.conf" 2>/dev/null && code_auto=0
     dns_force=0
     uci -q show firewall | grep -q "\.name='routewolf_force_dns'$" && dns_force=1
@@ -189,6 +191,7 @@ EOF
     json_add_boolean lists_boot "$(if enabled "$lists"; then echo 1; else echo 0; fi)"
     json_add_boolean updater_available "$(if [ -x "$updater" ]; then echo 1; else echo 0; fi)"
     json_add_boolean code_auto "$code_auto"
+    json_add_string channel "$channel"
     schedule=$(/usr/libexec/routewolf-ui/schedule.sh status)
     json_add_boolean lists_scheduled "${schedule%% *}"
     json_add_boolean lists_schedule_available "${schedule#* }"
@@ -208,6 +211,7 @@ configuration() {
             [ -x "$lists" ] && "$lists" "$requested" >/dev/null 2>&1
             ;;
         code_updates:enable)
+            [ "$(cat "$state/channel" 2>/dev/null || echo main)" != testing ] || return 1
             [ -x "$updater" ] && "$updater" on >/dev/null 2>&1
             ;;
         code_updates:disable)
