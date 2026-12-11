@@ -1587,6 +1587,21 @@ routewolf_apply_interface_mtu() {
 
 # Configuration compatibility and installed package capability are different:
 # a 3.1 package may serve an older profile without rewriting its parameters.
+routewolf_rd03v2_repo() {
+    local release=/etc/openwrt_release
+    local repo=https://adcds.github.io/openwrt-xiaomi-ax3000t-rd03v2/v2/v2.1.4/packages.adb
+    [ -r /etc/rd03v2-release ] || return 1
+    [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = xiaomi,mi-router-ax3000t-v2 ] || return 1
+    [ "$(uname -r)" = 6.18.55 ] || return 1
+    grep -Fxq "RD03V2_TAG='v2.1.4'" /etc/rd03v2-release &&
+        grep -Fxq "RD03V2_REPO='$repo'" /etc/rd03v2-release &&
+        grep -Fxq "DISTRIB_REVISION='r0+38072-a673900609'" "$release" &&
+        grep -Fxq "DISTRIB_TARGET='qualcommax/ipq50xx'" "$release" &&
+        grep -Fxq "DISTRIB_ARCH='aarch64_cortex-a53'" "$release" &&
+        grep -Fxq "$repo" /etc/apk/repositories.d/distfeeds.list || return 1
+    printf '%s\n' "$repo"
+}
+
 routewolf_xwrt_build() {
     local release distribution target arch board kernel
     release=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'$/\1/p" /etc/openwrt_release)
@@ -1707,6 +1722,7 @@ awg_generation_supports() {
 # still validates the exact target and kernel ABI before installing a build.
 awg_release_generation() {
     case "$1" in
+        SNAPSHOT) routewolf_rd03v2_repo >/dev/null || return 1; echo 3.1 ;;
         26.10_b202611201234) routewolf_xwrt_build "$1" || return 1; echo 3.1 ;;
         23.05.6|24.10.[3-7]|25.12.[0-3]) echo 2.0 ;;
         24.10.8|25.12.4|25.12.5) echo 3.1 ;;
@@ -3389,9 +3405,14 @@ install_dnsmasq_full_apk() {
         return 1
     fi
 
-    # apk add handles replacement. A separate delete would leave DNS and
-    # DHCP unprotected if fetching or installing the replacement fails.
-    if pkg_install dnsmasq-full; then return 0; else status=$?; fi
+    # ADCDS pins dnsmasq in the world file. Adding its unversioned name lets
+    # dnsmasq-full satisfy that dependency in the same APK transaction.
+    # Download the replacement first while the old resolver is still running.
+    set -- dnsmasq-full
+    if routewolf_rd03v2_repo >/dev/null && grep -q '^dnsmasq=' /etc/apk/world; then
+        set -- --cache-packages --cache-predownload dnsmasq dnsmasq-full
+    fi
+    if pkg_install "$@"; then return 0; else status=$?; fi
     if [ "$status" -eq 137 ] || grep -qw Killed /tmp/routewolf-pkg-install.log 2>/dev/null; then
         msgc "$C_RED" "APK was killed while replacing dnsmasq. Check the kernel log for an out-of-memory event and verify DNS/DHCP before retrying." \
             "APK прерван при замене dnsmasq. Проверьте в журнале ядра, хватило ли RAM, и убедитесь, что DNS/DHCP работает, прежде чем повторять установку."
@@ -5805,12 +5826,14 @@ awg_external_build_required() {
     # cannot be mapped to another kernel by stripping their suffix.
     [ -z "${ROUTEWOLF_AWG_IPK_DIR:-}" ] || return 1
     [ -n "$1" ] || return 1
+    if [ "$1" = SNAPSHOT ] && routewolf_rd03v2_repo >/dev/null; then return 1; fi
     if [ "$1" = 26.10_b202611201234 ] && routewolf_xwrt_build "$1"; then return 1; fi
     printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
     return 0
 }
 
 install_awg_packages() {
+    local rd03v2_repo
     AWG_FEED_ROOT="https://slava-shchipunov.github.io/awg-openwrt"
     AWG_LOG="/tmp/routewolf-awg-install.log"
 
@@ -6196,6 +6219,15 @@ install_awg_packages() {
         awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}" || return 1
         return 0
     fi
+    if [ "$PKG_MANAGER" = apk ] && rd03v2_repo=$(routewolf_rd03v2_repo); then
+        msg 'Installing AmneziaWG from the signed ADCDS RD03v2 repository.' \
+            'Устанавливаю AmneziaWG из подписанного репозитория ADCDS для RD03v2.'
+        pkg_install --repositories-file /dev/null --repository "$rd03v2_repo" amneziawg-tools kmod-amneziawg || return 1
+        awg_verify_install || return 1
+        AWG_VERSION=$(awg_installed_generation) || return 1
+        awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}" || return 1
+        return 0
+    fi
     if awg_external_build_required "$(awg_openwrt_version)"; then
         command -v reason >/dev/null 2>&1 && reason awg-custom-build || :
         msgc "$C_RED" "This firmware needs an AmneziaWG build for its exact kernel. No standard release URL applies." \
@@ -6438,7 +6470,10 @@ ID_LIKE_SAFE=" ${ID:-} ${ID_LIKE:-} ${NAME:-} ${OPENWRT_RELEASE:-} "
 case "$VERSION_ID" in
     23|24|25|26) ;;
     *)
-        if echo "$ID_LIKE_SAFE" | grep -qiE 'openwrt|x-wrt|xwrt|immortal'; then
+        if routewolf_rd03v2_repo >/dev/null; then
+            msg 'ADCDS v2.1.4 firmware detected on Xiaomi AX3000T RD03v2.' \
+                'Обнаружена прошивка ADCDS v2.1.4 на Xiaomi AX3000T RD03v2.'
+        elif echo "$ID_LIKE_SAFE" | grep -qiE 'openwrt|x-wrt|xwrt|immortal'; then
             msgc "$C_YELLOW" "Unknown OpenWrt-compatible version ($VERSION). Continuing in experimental mode." "Неизвестная OpenWrt-совместимая версия ($VERSION). Продолжаю в экспериментальном режиме."
         else
             msgc "$C_RED" "Script supports OpenWrt 23.05, 24.10 and experimental 25.x/26.x compatible builds." "Скрипт поддерживает OpenWrt 23.05, 24.10 и экспериментально совместимые 25.x/26.x сборки."
