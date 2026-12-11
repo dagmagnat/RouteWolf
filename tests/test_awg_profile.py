@@ -15,6 +15,7 @@ def function(name):
     return SOURCE[start:SOURCE.index('\n}\n',start)+3]+'\n'
 
 HELPERS='\n'.join(function(n) for n in [
+    'routewolf_rd03v2_repo',
     'awg_release_generation','awg_supported_profiles','awg_can_install_profile','awg_external_build_required',
     'cfg_get_section_value','cfg_get_endpoint_host','cfg_get_endpoint_port',
     'awg_generation_rank','awg_generation_supports','awg_installed_generation',
@@ -261,6 +262,37 @@ install_awg_packages
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('support 3.1; installation is skipped',result.stdout)
         self.assertNotIn('Installing AmneziaWG packages',result.stdout)
+
+    def test_rd03v2_uses_only_its_firmware_feed_and_verifies_installed_awg(self):
+        installer = function('install_awg_packages')
+        start = installer.index('    awg_already_installed() {')
+        end = installer.index('    awg_restore_apk_repo() {', start)
+        installer = installer[:start] + '''
+    awg_already_installed() { return 1; }
+    awg_verify_install() { echo verify; [ "$TEST_VERIFY" = pass ]; }
+''' + installer[end:]
+        script = installer + '''
+detect_pkg_manager() { PKG_MANAGER=apk; }
+routewolf_rd03v2_repo() { echo https://example.invalid/adcds/packages.adb; }
+awg_installed_generation() { echo 3.1; }
+pkg_install() { printf 'install %s\n' "$*"; [ "$TEST_INSTALL" = pass ]; }
+awg_openwrt_version() { exit 99; }
+AWG_PROFILE_VERSION=3.1
+echo "catalog:$(awg_release_generation SNAPSHOT)"
+if awg_external_build_required SNAPSHOT; then exit 2; fi
+install_awg_packages
+'''
+        for install, verify in (('pass', 'pass'), ('fail', 'pass'), ('pass', 'fail')):
+            with self.subTest(install=install, verify=verify):
+                result = self.shell(script, extra_env={'TEST_INSTALL': install, 'TEST_VERIFY': verify})
+                self.assertEqual(result.returncode == 0, install == verify == 'pass', result.stdout + result.stderr)
+                self.assertIn('catalog:3.1', result.stdout)
+                self.assertIn(
+                    'install --repositories-file /dev/null --repository '
+                    'https://example.invalid/adcds/packages.adb amneziawg-tools kmod-amneziawg',
+                    result.stdout,
+                )
+                self.assertEqual('verify' in result.stdout.splitlines(), install == 'pass')
 
     def test_apk_dispatcher_selects_31_feed_for_31_profile(self):
         installer=function('install_awg_packages')
