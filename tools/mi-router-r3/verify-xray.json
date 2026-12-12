@@ -1,0 +1,22 @@
+{
+  "inbounds": [{
+    "protocol": "tun",
+    "tag": "rw-tun",
+    "settings": {
+      "name": "rwsub0",
+      "mtu": 1280,
+      "gateway": ["198.18.79.1/30", "fdfe:dcba:9876:79::1/126"]
+    }
+  }],
+  "outbounds": [{
+    "protocol": "vless",
+    "tag": "rw-vless-1",
+    "settings": {
+      "vnext": [{
+        "address": "vpn.example.net",
+        "port": 443,
+        "users": [{"id": "a3e1e0f1-2c9b-4fef-abe6-ed637842d853", "encryption": "none"}]
+      }]
+    }
+  }]
+}
