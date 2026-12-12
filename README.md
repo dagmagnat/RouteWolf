@@ -51,7 +51,7 @@ rw uninstall
 
 | Сборка прошивки | Ядро | Пакеты RouteWolf Beta |
 | --- | --- | --- |
-| [ADCDS v1.14 Standard](https://github.com/ADCDS/openwrt-xiaomi-ax3000t-rd03v2/releases/tag/v1.14), OpenWrt SNAPSHOT `r35297-25ee12629e` | `6.12.94` | [Автономный комплект r79](releases/routewolf-install-v60-r79.tar.gz): AmneziaWG 3.1, модуль `conntrack-netlink`, `dnsmasq-full` с nftset, `ip-tiny` и их зависимости. [Предварительная проверка и установка](platforms/rd03v2-v1.14-standard/README.ru.md). |
+| [ADCDS v1.14 Standard](https://github.com/ADCDS/openwrt-xiaomi-ax3000t-rd03v2/releases/tag/v1.14), OpenWrt SNAPSHOT `r35297-25ee12629e` | `6.12.94` | [Автономный комплект r80](releases/routewolf-install-v60-r80.tar.gz): AmneziaWG 3.1, модуль `conntrack-netlink`, `dnsmasq-full` с nftset, `ip-tiny` и их зависимости. [Предварительная проверка и установка](platforms/rd03v2-v1.14-standard/README.ru.md). |
 | [ADCDS v2.1.4](https://github.com/ADCDS/openwrt-xiaomi-ax3000t-rd03v2/releases/tag/v2.1.4), OpenWrt SNAPSHOT `r0+38072-a673900609` | `6.18.55` | AmneziaWG 3.1 и модули из подписанного репозитория самой прошивки. [Как проверяется совместимость](TESTING.md#xiaomi-ax3000t-rd03v2-с-adcds-v214). |
 
 Пакеты ядра привязаны к ABI конкретной сборки. Для v1.14 установщик дополнительно проверяет, что используется вариант Standard. [Источники пакетов](docs/rd03v2-package-sources.md).

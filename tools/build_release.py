@@ -14,10 +14,11 @@ NAME = re.search(r'^PROJECT_VERSION="([a-zA-Z0-9._-]+)"$', (ROOT / 'routewolf-in
 RELEASES = ROOT / 'releases'
 MANIFEST = RELEASES / (f'v{VERSION}.manifest' if VERSION >= 60 else 'stable.manifest')
 PANEL = RELEASES / f'routewolf-luci-v{VERSION}.tar.gz'
-PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r79.tar.gz' if VERSION == 60 else None
-PANEL_MANIFEST = RELEASES / 'luci-v60-r79.manifest' if VERSION == 60 else None
-MAINTENANCE = RELEASES / 'runtime-v60-r79.tar.gz'
+PANEL_UPDATE = RELEASES / 'routewolf-luci-v60-r80.tar.gz' if VERSION == 60 else None
+PANEL_MANIFEST = RELEASES / 'luci-v60-r80.manifest' if VERSION == 60 else None
+MAINTENANCE = RELEASES / 'runtime-v60-r80.tar.gz'
 PANEL_CURRENT = RELEASES / 'luci-current.manifest'
+PANEL_MAX_BYTES = 1048576  # update.sh fetch limit
 MIGRATION_AGENT = RELEASES / 'routewolf-migrate-v60-r3.sh' if VERSION == 60 else None
 AGENT_PATH = 'usr/sbin/routewolf-stable-update.sh'
 FILES = (
@@ -68,7 +69,12 @@ def panel_files():
     paths.extend(p for directory in ('root', 'htdocs') for p in (app / directory).rglob('*') if p.is_file())
     paths.extend(ROOT / 'subscription' / p for p in ('install.sh', 'controller.sh', 'engine.init', 'monitor.init',
                                                      'assets.txt', 'assets-vless.txt', 'assets-names.txt'))
-    paths.extend(p for p in (ROOT / 'platforms').rglob('*') if p.is_file())
+    # Firmware-specific dependency payloads belong in the complete installer.
+    # LuCI and console updates use the existing system packages.
+    rd03v2 = ROOT / 'platforms/rd03v2-v1.14-standard'
+    package_dirs = (rd03v2 / 'adcds', rd03v2 / 'openwrt')
+    paths.extend(p for p in (ROOT / 'platforms').rglob('*')
+                 if p.is_file() and not any(directory in p.parents for directory in package_dirs))
     text = {'.sh', '.init', '.js', '.css', '.json', '.awk', '.uc', '.txt', '.lst'}
     files = {}
     for path in paths:
@@ -119,6 +125,7 @@ def verify_existing():
             ui = dict(line.split('=', 1) for line in PANEL_MANIFEST.read_text(encoding='utf-8').splitlines())
             assert ui['format'] == '1' and ui['version'] == str(VERSION)
             assert ui['luci_archive'] == PANEL_UPDATE.name
+            assert PANEL_UPDATE.stat().st_size <= PANEL_MAX_BYTES
             assert ui['luci_sha256'] == hashlib.sha256(PANEL_UPDATE.read_bytes()).hexdigest()
             assert PANEL_CURRENT.read_bytes() == PANEL_MANIFEST.read_bytes()
             bridge = MIGRATION_AGENT.read_bytes()
@@ -174,6 +181,8 @@ def build_panel_update():
         raise SystemExit('This source has no separate LuCI update.')
     MAINTENANCE.write_bytes(archive_content(runtime_files()))
     content = archive_content(panel_files())
+    if len(content) > PANEL_MAX_BYTES:
+        raise SystemExit('LuCI update exceeds the updater download limit.')
     PANEL_UPDATE.write_bytes(content)
     bridge = (ROOT / 'runtime/routewolf-stable-update.sh').read_bytes()
     MIGRATION_AGENT.write_bytes(bridge)

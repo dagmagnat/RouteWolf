@@ -1,6 +1,6 @@
 # Package sources for Xiaomi AX3000T RD03v2
 
-RouteWolf r79 includes the original APKs for ADCDS v1.14 Standard. The kit
+RouteWolf r80 includes the original APKs for ADCDS v1.14 Standard. The kit
 uses the package metadata and signatures distributed by the suppliers.
 
 | Files | Binary source | Source code and build information |

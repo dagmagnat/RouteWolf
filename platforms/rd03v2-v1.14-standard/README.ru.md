@@ -1,4 +1,4 @@
-# RouteWolf Beta r79 для Xiaomi AX3000T RD03v2
+# RouteWolf Beta r80 для Xiaomi AX3000T RD03v2
 
 Комплект предназначен для ADCDS v1.14 Standard и ABI ядра
 `6.12.94~22588d2e9f0a25da3a9864a6592f9e13-r1`.
@@ -12,12 +12,12 @@ AmneziaWG подписаны ключом ADCDS. Пакеты DNS и ip-tiny п�
 
 ## Проверка и установка
 
-Скопируйте архив `routewolf-install-v60-r79.tar.gz` в `/tmp` роутера.
+Скопируйте архив `routewolf-install-v60-r80.tar.gz` в `/tmp` роутера.
 Команды выполняются по SSH на роутере.
 
 ```sh
-work=$(mktemp -d /tmp/routewolf-r79.XXXXXX) &&
-tar -xzf /tmp/routewolf-install-v60-r79.tar.gz -C "$work" &&
+work=$(mktemp -d /tmp/routewolf-r80.XXXXXX) &&
+tar -xzf /tmp/routewolf-install-v60-r80.tar.gz -C "$work" &&
 cd "$work" &&
 sh platforms/rd03v2-v1.14-standard/install-deps.sh check
 ```

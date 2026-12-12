@@ -22,6 +22,10 @@ case "$action" in
     *) echo "Usage: $0 [probe|check|install]" >&2; exit 2 ;;
 esac
 probe || { echo 'This kit requires Xiaomi RD03v2 on ADCDS v1.14 Standard (exact kernel ABI).' >&2; exit 1; }
+[ -r "$assets/openwrt/packages.adb" ] || {
+    echo 'Установите пакеты RD03v2 из полного архива RouteWolf. Use the complete RouteWolf installer for RD03v2 packages.' >&2
+    exit 1
+}
 (
     cd "$assets"
     sha256sum -c SHA256SUMS >/dev/null
