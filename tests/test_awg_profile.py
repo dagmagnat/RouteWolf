@@ -60,6 +60,8 @@ uci() {
 class AwgProfileTests(unittest.TestCase):
     def test_profile_guard_allows_compatible_stack_and_blocks_unavailable_upgrade(self):
         for required, installed, release, expected in (
+            ('1.5', '1.0', '23.05.5', False),
+            ('1.0', '1.0', '23.05.5', True),
             ('3.1', '2.0', '23.05.6', False),
             ('3.1', '', '23.05.6', False),
             ('3.1', '3.1', '23.05.6', True),
@@ -73,6 +75,7 @@ class AwgProfileTests(unittest.TestCase):
 
     def test_catalog_versions_and_supported_profile_lists(self):
         for release, version, profiles in (
+            ('23.05.5', '1.0', '1.0'),
             ('23.05.6', '2.0', '1.0, 1.5, 2.0'),
             ('24.10.7', '2.0', '1.0, 1.5, 2.0'),
             ('24.10.8', '3.1', '1.0, 1.5, 2.0, 3.1'),
@@ -152,11 +155,11 @@ DisableCookies = off''',keepalive='20-30')
         self.assertNotIn('SET:network.awg0.awg_random_trailers',result.stdout)
         self.assertNotIn('SET:network.awg0.awg_header_protection_key',result.stdout)
 
-    def test_basic_profile_is_explicitly_ambiguous_and_uses_15_compatibility(self):
+    def test_basic_profile_requires_only_legacy_compatibility(self):
         result=self.profile()
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertIn('cannot be distinguished',result.stdout)
-        self.assertIn('PROFILE:1.5',result.stdout)
+        self.assertIn('minimum required compatibility is 1.0',result.stdout)
+        self.assertIn('PROFILE:1.0',result.stdout)
         self.assertNotIn('SET:',result.stdout)
 
     def test_manual_legacy_mode_preserves_old_profile(self):

@@ -1723,6 +1723,23 @@ awg_generation_rank() {
     case "$1" in 1.0) echo 10 ;; 1.5) echo 15 ;; 2.0) echo 20 ;; 3.1) echo 31 ;; *) echo 0 ;; esac
 }
 
+awg_ensure_legacy_command() {
+    # Older official AWG IPKs install /usr/bin/amneziawg, not awg. Only
+    # expose that package-owned binary when its netifd helper selects it.
+    command -v awg >/dev/null 2>&1 && return 0
+    [ ! -e /usr/bin/awg ] && [ ! -L /usr/bin/awg ] || return 1
+    [ -x /usr/bin/amneziawg ] || return 1
+    pkg_is_installed amneziawg-tools || return 1
+    opkg files amneziawg-tools 2>/dev/null | grep -Fxq /usr/bin/amneziawg || return 1
+    grep -Fxq 'WG=/usr/bin/amneziawg' /lib/netifd/proto/amneziawg.sh || return 1
+    mkdir -p /etc/routewolf || return 1
+    ln -s /usr/bin/amneziawg /usr/bin/awg || return 1
+    if ! printf '%s\n' /usr/bin/amneziawg > /etc/routewolf/legacy-awg-command; then
+        rm -f /usr/bin/awg
+        return 1
+    fi
+}
+
 awg_generation_supports() {
     [ "$(awg_generation_rank "$1")" -ge "$(awg_generation_rank "$2")" ] &&
     [ "$(awg_generation_rank "$1")" -gt 0 ]
@@ -1737,6 +1754,7 @@ awg_release_generation() {
             echo 3.1
             ;;
         26.10_b202611201234) routewolf_xwrt_build "$1" || return 1; echo 3.1 ;;
+        23.05.5) echo 1.0 ;;
         23.05.6|24.10.[3-7]|25.12.[0-3]) echo 2.0 ;;
         24.10.8|25.12.4|25.12.5) echo 3.1 ;;
         *) return 1 ;;
@@ -1880,9 +1898,8 @@ awg_resolve_profile_version() {
     if [ "$AWG_PROFILE_MODE" = auto ]; then
         AWG_PROFILE_VERSION="$AWG_CONFIG_MIN_VERSION"
         if [ "$AWG_PROFILE_AMBIGUOUS" = 1 ]; then
-            AWG_PROFILE_VERSION=1.5
-            msg "Only basic AWG parameters are present; 1.0/1.5 cannot be distinguished. Using 1.5 compatibility." \
-                "В конфиге только базовые параметры: точно отличить 1.0 от 1.5 нельзя. Выбран режим совместимости 1.5."
+            msg "Only basic AWG parameters are present; minimum required compatibility is 1.0. No newer-only fields were found." \
+                "В конфиге только базовые параметры: достаточно совместимости 1.0. Параметры новых версий не обнаружены."
         fi
     else
         AWG_PROFILE_VERSION="$AWG_PROFILE_MODE"
@@ -5897,7 +5914,7 @@ install_awg_packages() {
     }
 
     awg_verify_install() {
-        command -v awg >/dev/null 2>&1 || return 1
+        awg_ensure_legacy_command || return 1
         pkg_is_installed amneziawg-tools || return 1
         pkg_is_installed kmod-amneziawg || return 1
         [ -f /lib/netifd/proto/amneziawg.sh ] || \
@@ -6227,6 +6244,7 @@ install_awg_packages() {
     }
 
     AWG_UPGRADE_PACKAGES=0
+    awg_ensure_legacy_command || :
     if awg_already_installed; then
         AWG_VERSION="$(awg_installed_generation)"
         if [ "${FORCE_REINSTALL:-0}" != 1 ] && awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}"; then
