@@ -3,12 +3,13 @@ set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 port="$repo/tools/mi-router-r3"
-work=${1:?Usage: build.sh ABSOLUTE_NEW_BUILD_DIRECTORY}
+work=${1:?Usage: build.sh ABSOLUTE_NEW_BUILD_DIRECTORY [24.10.8|25.12.6]}
 [[ "$work" = /* && ! -e "$work" ]] || { echo 'Supply an absolute, new build directory.' >&2; exit 1; }
 version=${2:-23.05.6}
 case "$version" in
     23.05.6) commit=761ee326d7e0c9be4569ec1428816c008a202757; kernel=5.15.189 ;;
     24.10.8) commit=0b795ce79e23b553aa184080c390f9ce92a2b6d4; kernel=6.6.144; port="$port/$version" ;;
+    25.12.6) commit=64900e756efa667774214f9c6b17c113222e01f7; kernel=6.12.112; port="$port/$version" ;;
     *) echo "Unsupported OpenWrt version $version" >&2; exit 1 ;;
 esac
 mkdir -p "$work/output"
@@ -51,10 +52,16 @@ if [[ -n "${CCACHE_DIR:-}" ]]; then
 fi
 make defconfig
 grep -Fxq 'CONFIG_PACKAGE_kmod-wireguard=m' .config
+package_manager=opkg
+package_extension=ipk
+if [[ "$version" = 25.12.6 ]]; then
+    package_manager=apk-mbedtls
+    package_extension=apk
+fi
 for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE_kmod-rt2800-soc \
     CONFIG_PACKAGE_kmod-mt76x2 CONFIG_PACKAGE_kmod-amneziawg CONFIG_PACKAGE_amneziawg-tools \
     CONFIG_PACKAGE_luci-proto-amneziawg CONFIG_PACKAGE_kmod-tun CONFIG_PACKAGE_curl \
-    CONFIG_PACKAGE_xray-core CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg; do
+    CONFIG_PACKAGE_xray-core CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl "CONFIG_PACKAGE_$package_manager"; do
     grep -Fxq "$option=y" .config || { echo "Missing required option $option" >&2; exit 1; }
 done
 make -j"$(nproc)" download
@@ -76,7 +83,7 @@ cp .config "$work/output/config.buildinfo"
 cp "$target/feeds.buildinfo" "$work/output/"
 cp "$port/board.patch" "$port/seed.config" "$port/README.md" "$work/output/"
 mkdir -p "$work/output/packages" "$work/output/sources"
-find bin -type f -name '*.ipk' \( -name '*amneziawg*' -o -name 'kmod-*' -o -name 'xray-core*.ipk' -o -name 'luci-lib-uqr*.ipk' \) \
+find bin -type f -name "*.$package_extension" \( -name '*amneziawg*' -o -name 'kmod-*' -o -name 'xray-core*' -o -name 'luci-lib-uqr*' \) \
     -exec cp {} "$work/output/packages/" \;
 cp dl/amneziawg-linux-kernel-module-*.tar.gz dl/amneziawg-tools-*.tar.gz "$work/output/sources/"
 cp "$awg_luci_archive" "$work/output/sources/"

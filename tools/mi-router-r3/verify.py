@@ -33,7 +33,7 @@ def main(target, output, version, kernel_release):
     (manifest,) = target.glob('*.manifest')
     metadata = json.loads(subprocess.check_output(['staging_dir/host/bin/fwtool', '-q', '-i', '-', str(image)]))
     supported = {'xiaomi,miwifi-r3'}
-    if version == '24.10.8':
+    if version in ('24.10.8', '25.12.6'):
         supported.add('miwifi-r3')
     require(set(metadata['supported_devices']) == supported, 'Unexpected supported model')
     require(metadata['compat_version'] == '1.0', 'Unexpected sysupgrade compatibility version')
@@ -53,7 +53,18 @@ def main(target, output, version, kernel_release):
     with tempfile.TemporaryDirectory() as work:
         filesystem = Path(work) / 'root.squashfs'
         filesystem.write_bytes(rootfs)
-        packages = read_package_status(read_squashfs(filesystem, 'usr/lib/opkg/status'))
+        if version == '25.12.6':
+            packages = {}
+            for line in manifest.read_text().splitlines():
+                name, package_version = line.split(' - ', 1)
+                packages[name] = {'Version': package_version}
+            # Verify the actual filesystem provides apk and the MIPS kernel modules.
+            entries = subprocess.check_output(['unsquashfs', '-ls', str(filesystem)], text=True).splitlines()
+            for item in ('usr/bin/apk', f'lib/modules/{kernel_release}/tun.ko',
+                         f'lib/modules/{kernel_release}/amneziawg.ko'):
+                require('squashfs-root/' + item in entries, 'Missing APK image file ' + item)
+        else:
+            packages = read_package_status(read_squashfs(filesystem, 'usr/lib/opkg/status'))
         release = read_squashfs(filesystem, 'etc/openwrt_release')
         require(f"DISTRIB_RELEASE='{version}'" in release, 'Unexpected root filesystem version')
         ui_proto = read_squashfs(filesystem, 'www/luci-static/resources/protocol/amneziawg.js')
@@ -71,22 +82,28 @@ def main(target, output, version, kernel_release):
         require('Configuration OK' in result, 'The bundled Xray did not validate the VLESS/TUN configuration')
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
-        package_manager = 'package-manager' if version == '24.10.8' else 'opkg'
+        package_manager = 'opkg' if version == '23.05.6' else 'package-manager'
         menu = read_squashfs(filesystem, f'usr/share/luci/menu.d/luci-app-{package_manager}.json')
         require(f'admin/system/{package_manager}' in json.loads(menu), 'Missing the LuCI Software menu')
-    wanted = ['kernel', 'opkg', 'luci-ssl', 'dnsmasq-full', 'kmod-rt2800-soc',
+    wanted = ['kernel', 'apk-mbedtls' if version == '25.12.6' else 'opkg', 'luci-ssl', 'dnsmasq-full', 'kmod-rt2800-soc',
               'kmod-mt76x2', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink',
               'luci-app-' + package_manager]
     wanted += ['luci-proto-amneziawg', 'luci-i18n-amneziawg-ru', 'kmod-tun', 'curl', 'xray-core']
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
     abi = packages['kernel']['Version']
-    abi_separator = '~' if version == '24.10.8' else '-'
+    abi_separator = '-' if version == '23.05.6' else '~'
     require(abi.startswith(kernel_release + abi_separator), 'Unexpected kernel version')
-    require(abi in packages['kmod-amneziawg']['Depends'], 'AWG module requires a different kernel ABI')
+    if version == '25.12.6':
+        for name in ('kmod-amneziawg', 'kmod-tun'):
+            (apk,) = target.rglob(f'{name}-*.apk')
+            metadata_dump = subprocess.check_output(['staging_dir/host/bin/apk', 'adbdump', str(apk)], text=True)
+            require('kernel=' + abi in metadata_dump, name + ' requires a different kernel ABI')
+    else:
+        require(abi in packages['kmod-amneziawg']['Depends'], 'AWG module requires a different kernel ABI')
+        require(abi in packages['kmod-tun']['Depends'], 'TUN module requires a different kernel ABI')
     require(packages['amneziawg-tools']['Version'].startswith('3.1.'), 'Unexpected AWG tools version')
     require(packages['luci-proto-amneziawg']['Version'].startswith('3.1.'), 'Unexpected AWG LuCI version')
-    require(abi in packages['kmod-tun']['Depends'], 'TUN module requires a different kernel ABI')
     for product in (image, manifest):
         shutil.copy2(product, output)
     for recovery in target.glob('*xiaomi_miwifi-r3-initramfs-kernel.bin'):
