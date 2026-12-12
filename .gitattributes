@@ -8,6 +8,10 @@
 # Package snapshots are fetched individually, never extracted into router RAM.
 /packages export-ignore
 *.ipk binary
+*.apk binary
+*.adb binary
+/platforms/rd03v2-v1.14-standard/*.list text eol=lf
+/platforms/rd03v2-v1.14-standard/*.pem text eol=lf
 *.gz binary
 *.sig binary
 SHA256SUMS text eol=lf
