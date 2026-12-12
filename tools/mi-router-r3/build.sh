@@ -28,15 +28,19 @@ sed -e 's@https://git.openwrt.org/feed/@https://github.com/openwrt/@g' \
 cp -a "$repo/tools/xwrt/packages" package/routewolf-awg
 sed -i 's/for the exact X-Wrt SDK kernel/for the Xiaomi R3 OpenWrt kernel/' package/routewolf-awg/kmod-amneziawg/Makefile
 cp "$port/seed.config" .config
+# WireGuard, built as an optional IPK, selects the hidden NET_UDP_TUNNEL
+# symbol. The installed AWG package then pulls in the two UDP tunnel IPKs.
+if [[ -n "${CCACHE_DIR:-}" ]]; then
+    printf 'CONFIG_CCACHE_DIR="%s"\n' "$CCACHE_DIR" >> .config
+fi
 make defconfig
+grep -Fxq 'CONFIG_PACKAGE_kmod-wireguard=m' .config
 for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE_kmod-rt2800-soc \
     CONFIG_PACKAGE_kmod-mt76x2 CONFIG_PACKAGE_kmod-amneziawg CONFIG_PACKAGE_amneziawg-tools \
     CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg; do
     grep -Fxq "$option=y" .config || { echo "Missing required option $option" >&2; exit 1; }
 done
 make -j"$(nproc)" download
-export CCACHE_DIR="${CCACHE_DIR:-$work/ccache}"
-export CCACHE_BASEDIR="$work/source"
 if ! make -j"$(nproc)" V=s > "$work/full-build.log" 2>&1; then
     grep -E 'error:|Error [0-9]|ERROR:|failed to build' "$work/full-build.log" | tail -n 30 || :
     tail -n 65 "$work/full-build.log"
@@ -47,6 +51,8 @@ fi
 target=bin/targets/ramips/mt7620
 mkdir -p "$work/output/unverified"
 cp "$target/"*xiaomi_miwifi-r3* "$work/output/unverified/"
+find build_dir -name .config -path '*/linux-5.15.189/*' -exec cp {} "$work/output/kernel.config" \;
+grep -Eq '^CONFIG_NET_UDP_TUNNEL=[ym]$' "$work/output/kernel.config"
 python3 "$port/verify.py" "$target" "$work/output"
 rm -r "$work/output/unverified"
 cp .config "$work/output/config.buildinfo"
