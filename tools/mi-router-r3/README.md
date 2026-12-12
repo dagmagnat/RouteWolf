@@ -16,9 +16,8 @@ conntrack-netlink, ip-tiny и AmneziaWG 3.1, скомпилированный в
 конфигурацию, настроить пиры и параметры AWG 3.1 без RouteWolf. Включён полный
 пакет [luci-proto-amneziawg 3.1.1](https://github.com/2Grey/awg-openwrt/tree/b757104ca63c04c9d11bf95dcaae42523cbf8552/luci-proto-amneziawg)
 с русским переводом.
-В образе также есть [Xray-core 26.11.9](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)
-(MIPS little-endian, soft-float), TUN и curl. Xray запускает RouteWolf после выбора
-профиля VLESS или пользователь со своей конфигурацией. RouteWolf устанавливается отдельно. Для модулей ядра используйте IPK этой сборки.
+Для VLESS через Xray в RouteWolf используйте сборку 24.10.8 или новее с TUN.
+RouteWolf устанавливается отдельно. Для модулей ядра используйте IPK этой сборки.
 Источники AmneziaWG и лицензии указаны в [инструкции сборки пакетов](../xwrt/README.md).
 
 Воспроизведение в Linux: `bash tools/mi-router-r3/build.sh /tmp/r3-build`.

@@ -60,18 +60,11 @@ def main(target, output):
         read_squashfs(filesystem, 'www/luci-static/resources/view/amneziawg/status.js')
         read_squashfs(filesystem, 'usr/share/rpcd/ucode/luci.amneziawg')
         json.loads(read_squashfs(filesystem, 'usr/share/rpcd/acl.d/luci-amneziawg.json'))
-        xray = Path(work) / 'xray'
-        with xray.open('wb') as binary:
-            subprocess.run(['unsquashfs', '-cat', str(filesystem), 'usr/bin/xray'], stdout=binary, check=True)
-        xray.chmod(0o755)
-        test_config = Path(__file__).with_name('verify-xray.json')
-        result = subprocess.check_output(['qemu-mipsel', '-cpu', '24Kc', str(xray), 'run', '-test', '-c', str(test_config)], text=True)
-        require('Configuration OK' in result, 'The bundled Xray did not validate the VLESS/TUN configuration')
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
     wanted = ['kernel', 'opkg', 'luci-ssl', 'dnsmasq-full', 'kmod-rt2800-soc',
               'kmod-mt76x2', 'luci-app-opkg', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink']
-    wanted += ['luci-proto-amneziawg', 'luci-i18n-amneziawg-ru', 'kmod-tun', 'curl', 'xray-core']
+    wanted += ['luci-proto-amneziawg', 'luci-i18n-amneziawg-ru']
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
     abi = packages['kernel']['Version']
@@ -79,7 +72,6 @@ def main(target, output):
     require(abi in packages['kmod-amneziawg']['Depends'], 'AWG module requires a different kernel ABI')
     require(packages['amneziawg-tools']['Version'].startswith('3.1.'), 'Unexpected AWG tools version')
     require(packages['luci-proto-amneziawg']['Version'].startswith('3.1.'), 'Unexpected AWG LuCI version')
-    require(abi in packages['kmod-tun']['Depends'], 'TUN module requires a different kernel ABI')
     for product in (image, manifest):
         shutil.copy2(product, output)
     for recovery in target.glob('*xiaomi_miwifi-r3-initramfs-kernel.bin'):
