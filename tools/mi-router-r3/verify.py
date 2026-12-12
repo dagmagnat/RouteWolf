@@ -28,7 +28,7 @@ def read_package_status(status):
     return packages
 
 
-def main(target, output, version, kernel_release):
+def main(target, output, version, kernel_release, image_only=False):
     (image,) = target.glob('*xiaomi_miwifi-r3-squashfs-sysupgrade.bin')
     (manifest,) = target.glob('*.manifest')
     metadata = json.loads(subprocess.check_output(['staging_dir/host/bin/fwtool', '-q', '-i', '-', str(image)]))
@@ -63,6 +63,12 @@ def main(target, output, version, kernel_release):
             for item in ('usr/bin/apk', f'lib/modules/{kernel_release}/tun.ko',
                          f'lib/modules/{kernel_release}/amneziawg.ko'):
                 require('squashfs-root/' + item in entries, 'Missing APK image file ' + item)
+            for module in ('tun', 'amneziawg'):
+                module_path = f'lib/modules/{kernel_release}/{module}.ko'
+                blob = subprocess.check_output(['unsquashfs', '-cat', str(filesystem), module_path])
+                require(blob.startswith(b'\x7fELF') and blob[5] == 1 and int.from_bytes(blob[18:20], 'little') == 8,
+                        'Unexpected module architecture for ' + module)
+                require(f'vermagic={kernel_release} '.encode() in blob, 'Unexpected kernel version for ' + module)
         else:
             packages = read_package_status(read_squashfs(filesystem, 'usr/lib/opkg/status'))
         release = read_squashfs(filesystem, 'etc/openwrt_release')
@@ -78,8 +84,11 @@ def main(target, output, version, kernel_release):
             subprocess.run(['unsquashfs', '-cat', str(filesystem), 'usr/bin/xray'], stdout=binary, check=True)
         xray.chmod(0o755)
         test_config = Path(__file__).with_name('verify-xray.json')
-        result = subprocess.check_output(['qemu-mipsel', '-cpu', '24Kc', str(xray), 'run', '-test', '-c', str(test_config)], text=True)
-        require('Configuration OK' in result, 'The bundled Xray did not validate the VLESS/TUN configuration')
+        result = subprocess.run(
+            ['qemu-mipsel', '-cpu', '24Kc', str(xray), 'run', '-test', '-c', str(test_config)],
+            capture_output=True, text=True, timeout=30
+        )
+        require(result.returncode == 0 and 'Configuration OK' in result.stdout, result.stdout + result.stderr)
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
         package_manager = 'opkg' if version == '23.05.6' else 'package-manager'
@@ -95,10 +104,11 @@ def main(target, output, version, kernel_release):
     abi_separator = '-' if version == '23.05.6' else '~'
     require(abi.startswith(kernel_release + abi_separator), 'Unexpected kernel version')
     if version == '25.12.6':
-        for name in ('kmod-amneziawg', 'kmod-tun'):
-            (apk,) = target.rglob(f'{name}-*.apk')
-            metadata_dump = subprocess.check_output(['staging_dir/host/bin/apk', 'adbdump', str(apk)], text=True)
-            require('kernel=' + abi in metadata_dump, name + ' requires a different kernel ABI')
+        if not image_only:
+            for name in ('kmod-amneziawg', 'kmod-tun'):
+                (apk,) = target.rglob(f'{name}-*.apk')
+                metadata_dump = subprocess.check_output(['staging_dir/host/bin/apk', 'adbdump', str(apk)], text=True)
+                require('kernel=' + abi in metadata_dump, name + ' requires a different kernel ABI')
     else:
         require(abi in packages['kmod-amneziawg']['Depends'], 'AWG module requires a different kernel ABI')
         require(abi in packages['kmod-tun']['Depends'], 'TUN module requires a different kernel ABI')
@@ -115,4 +125,4 @@ def main(target, output, version, kernel_release):
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5:] == ['--image-only'])
