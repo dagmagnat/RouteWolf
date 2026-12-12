@@ -52,10 +52,12 @@ def main(target, output):
         packages = read_package_status(read_squashfs(filesystem, 'usr/lib/opkg/status'))
         release = read_squashfs(filesystem, 'etc/openwrt_release')
         require("DISTRIB_RELEASE='23.05.6'" in release, 'Unexpected root filesystem version')
+        menu = read_squashfs(filesystem, 'usr/share/luci/menu.d/luci-app-opkg.json')
+        require('admin/system/opkg' in json.loads(menu), 'Missing the LuCI Software menu')
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
     wanted = ['kernel', 'opkg', 'luci-ssl', 'dnsmasq-full', 'kmod-rt2800-soc',
-              'kmod-mt76x2', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink']
+              'kmod-mt76x2', 'luci-app-opkg', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink']
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
     abi = packages['kernel']['Version']

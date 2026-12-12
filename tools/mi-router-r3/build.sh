@@ -37,7 +37,8 @@ make defconfig
 grep -Fxq 'CONFIG_PACKAGE_kmod-wireguard=m' .config
 for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE_kmod-rt2800-soc \
     CONFIG_PACKAGE_kmod-mt76x2 CONFIG_PACKAGE_kmod-amneziawg CONFIG_PACKAGE_amneziawg-tools \
-    CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg; do
+    CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg \
+    CONFIG_PACKAGE_luci-app-opkg; do
     grep -Fxq "$option=y" .config || { echo "Missing required option $option" >&2; exit 1; }
 done
 make -j"$(nproc)" download
