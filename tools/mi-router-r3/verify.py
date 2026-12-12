@@ -32,7 +32,11 @@ def main(target, output, version, kernel_release):
     (image,) = target.glob('*xiaomi_miwifi-r3-squashfs-sysupgrade.bin')
     (manifest,) = target.glob('*.manifest')
     metadata = json.loads(subprocess.check_output(['staging_dir/host/bin/fwtool', '-q', '-i', '-', str(image)]))
-    require(metadata['supported_devices'] == ['xiaomi,miwifi-r3'], 'Unexpected supported model')
+    supported = {'xiaomi,miwifi-r3'}
+    if version == '24.10.8':
+        supported.add('miwifi-r3')
+    require(set(metadata['supported_devices']) == supported, 'Unexpected supported model')
+    require(metadata['compat_version'] == '1.0', 'Unexpected sysupgrade compatibility version')
     require(metadata['version']['version'] == version, 'Unexpected firmware version')
     require(metadata['version']['target'] == 'ramips/mt7620', 'Unexpected OpenWrt target')
     with tarfile.open(image) as archive:
@@ -54,14 +58,17 @@ def main(target, output, version, kernel_release):
         require(f"DISTRIB_RELEASE='{version}'" in release, 'Unexpected root filesystem version')
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
+        package_manager = 'package-manager' if version == '24.10.8' else 'opkg'
+        menu = read_squashfs(filesystem, f'usr/share/luci/menu.d/luci-app-{package_manager}.json')
+        require(f'admin/system/{package_manager}' in json.loads(menu), 'Missing the LuCI Software menu')
     wanted = ['kernel', 'opkg', 'luci-ssl', 'dnsmasq-full', 'kmod-rt2800-soc',
-              'kmod-mt76x2', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink']
+              'kmod-mt76x2', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink',
+              'luci-app-' + package_manager]
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
-    if version == '24.10.8':
-        require('luci-app-package-manager' in packages, 'Missing the LuCI Software page')
     abi = packages['kernel']['Version']
-    require(abi.startswith(kernel_release + '-'), 'Unexpected kernel version')
+    abi_separator = '~' if version == '24.10.8' else '-'
+    require(abi.startswith(kernel_release + abi_separator), 'Unexpected kernel version')
     require(abi in packages['kmod-amneziawg']['Depends'], 'AWG module requires a different kernel ABI')
     require(packages['amneziawg-tools']['Version'].startswith('3.1.'), 'Unexpected AWG tools version')
     for product in (image, manifest):
