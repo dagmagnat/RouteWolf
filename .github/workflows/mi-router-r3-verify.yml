@@ -1,0 +1,41 @@
+name: Verify compiled Mi Router 3 image
+on:
+  push:
+    branches: ['feature/mi-router-r3-openwrt-25.12.6']
+    paths: ['.github/workflows/mi-router-r3-verify.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mi-router-r3-openwrt-25.12.6
+          path: ${{ runner.temp }}/compiled
+          run-id: 49029120174
+          github-token: ${{ github.token }}
+      - name: Install firmware inspection tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq squashfs-tools qemu-user
+          git clone --quiet https://github.com/openwrt/fwtool.git "$RUNNER_TEMP/fwtool"
+          git -C "$RUNNER_TEMP/fwtool" checkout --quiet 04cd252e4e9394ffacd51f56f1f124abc534f715
+          mkdir -p staging_dir/host/bin
+          cc -O2 "$RUNNER_TEMP/fwtool/fwtool.c" -o staging_dir/host/bin/fwtool
+      - name: Verify the exact compiled images
+        run: |
+          mkdir -p "$RUNNER_TEMP/delivery"
+          python3 tools/mi-router-r3/verify.py "$RUNNER_TEMP/compiled/unverified" "$RUNNER_TEMP/delivery" 25.12.6 6.12.112 --image-only
+          cp "$RUNNER_TEMP/compiled/kernel.config" tools/mi-router-r3/25.12.6/README.md "$RUNNER_TEMP/delivery/"
+          cd "$RUNNER_TEMP/delivery"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mi-router-r3-openwrt-25.12.6-verified
+          path: ${{ runner.temp }}/delivery/
+          if-no-files-found: error
+          retention-days: 30
