@@ -1520,7 +1520,7 @@ return view.extend({
                 if (!await jobStart(cmd, profile))
                     throw new Error(_('Действие недоступно или уже выполняется другая операция.'));
                 let reconnectAttempts = 0;
-                for (let attempt = 0; attempt < 150; attempt++) {
+                for (let attempt = 0; observer?.wait || attempt < 150; attempt++) {
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     let state;
                     try {
@@ -1598,7 +1598,7 @@ return view.extend({
         }
         const connect = button(_('Активировать профиль'), () => applyProfiles('primary', profileSelect.value), true);
         const saveBackup = button(_('Сохранить резерв'), () => applyProfiles('backup', profileSelect.value), true);
-        const applyBoth = button(_('Применить оба профиля'), () => applyProfiles('both', profileSelect.value), true);
+        const applyBoth = button(_('Применить профили'), () => applyProfiles('both', profileSelect.value), true);
 
         function updateProfileActions() {
             const primary = profileSelect.value;
@@ -1643,21 +1643,111 @@ return view.extend({
             updateBackupChoices(backup);
         }
 
-        async function runProfileJob(cmd, profile) {
-            if (profile === 'none') return action(cmd, profile);
-            progress.textContent = jobPhases.preflight;
+        function profileProgress() {
+            let running = true;
+            let failed = false;
+            let role = '';
+            const history = [];
+            const background = progress.closest('.rw-luci');
+            const wasInert = background?.inert;
+            const stage = E('p', { role: 'status', 'aria-live': 'polite' });
+            const error = E('p', { role: 'alert', hidden: true });
+            const spinner = E('span', { class: 'rw-install-spinner', 'aria-hidden': 'true' });
+            const log = E('pre', { class: 'rw-list-report' });
+            const hint = E('p', {}, [_('Дождитесь завершения установки и проверки туннеля. Действия временно недоступны.')]);
+            const close = button(_('Закрыть'), () => {
+                if (running) return;
+                window.removeEventListener('beforeunload', warn);
+                document.removeEventListener('click', guard, true);
+                document.removeEventListener('keydown', guard, true);
+                if (background) background.inert = wasInert;
+                ui.hideModal();
+            });
+            close.disabled = true;
+            const body = E('div', { class: 'rw-profile-progress', 'aria-busy': 'true', tabindex: '-1' }, [
+                E('div', { class: 'rw-install-progress' }, [spinner, stage]),
+                hint,
+                error,
+                E('details', {}, [E('summary', {}, [_('Сведения об операции')]), log]),
+                E('div', { class: 'rw-activate-actions' }, [close])
+            ]);
+            function warn(event) {
+                if (running) { event.preventDefault(); event.returnValue = ''; }
+            }
+            function guard(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (!running) close.click();
+                } else if (event.key === 'Tab') {
+                    const controls = [...body.querySelectorAll('summary, button:not(:disabled)')];
+                    const index = controls.indexOf(document.activeElement);
+                    const next = controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length];
+                    event.preventDefault();
+                    next?.focus();
+                } else if (!body.contains(event.target)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }
+            function update(message) {
+                const text = role ? role + ': ' + message : message;
+                stage.textContent = progress.textContent = text;
+                if (history[history.length - 1] !== text) {
+                    history.push(text);
+                    log.textContent = history.join('\n');
+                }
+            }
+            const dialog = {
+                wait: true,
+                role: label => { role = label; update(jobPhases.preflight); },
+                update: state => update(jobPhases[state.phase] || jobPhases.preflight),
+                stage: update,
+                reconnect: () => update(jobPhases['network-restart']),
+                fail: message => {
+                    failed = true;
+                    error.textContent = message;
+                    error.hidden = false;
+                    update(_('Ошибка') + ': ' + message);
+                    showError(message);
+                },
+                finish: success => {
+                    if (success) { role = ''; update(_('Профили применены')); }
+                    else if (!failed) dialog.fail(_('Не удалось применить профили. Проверьте состояние роутера.'));
+                    running = false;
+                    spinner.hidden = true;
+                    close.disabled = false;
+                    body.setAttribute('aria-busy', 'false');
+                    body.dataset.state = success ? 'done' : 'error';
+                    hint.textContent = success ? _('Операция завершена. Можно закрыть окно.')
+                        : _('Сведения об этапах доступны ниже. Если связь прервалась, проверьте состояние роутера перед повторной попыткой.');
+                    close.focus();
+                }
+            };
+            ui.showModal(_('Применение профилей'), [body], 'rw-activate-modal');
+            if (background) background.inert = true;
+            window.addEventListener('beforeunload', warn);
+            document.addEventListener('click', guard, true);
+            document.addEventListener('keydown', guard, true);
+            update(_('Запуск…'));
+            body.focus();
+            return dialog;
+        }
+
+        async function runProfileJob(cmd, profile, dialog) {
+            if (profile === 'none') return action(cmd, profile, false, dialog);
+            dialog.stage(jobPhases.preflight);
             const check = await preflight(profile, cmd === 'backup' ? 'backup' : 'primary');
             if (check.awg_custom_build) throw new Error(jobErrors['awg-custom-build']);
             if (check.awg_blocked) throw new Error(jobErrors['awg-profile-too-new']);
             const packages = [...new Set(check.missing || [])];
             return action(cmd, profile, false, {
+                ...dialog,
                 update: state => {
                     const label = jobPhases[state.phase] || jobPhases.preflight;
-                    progress.textContent = state.phase === 'packages' && packages.length
-                        ? label + ' · ' + packages.join(', ') : label;
-                },
-                reconnect: () => { progress.textContent = jobPhases['network-restart']; },
-                fail: showError
+                    dialog.stage(state.phase === 'packages' && packages.length
+                        ? label + ' · ' + packages.join(', ') : label);
+                }
             });
         }
 
@@ -1670,22 +1760,25 @@ return view.extend({
             updateProfileActions();
             dismissError();
             let success = false;
+            const dialog = profileProgress();
             try {
                 if (mode !== 'backup' && (!primary || mode === 'primary' || primary !== current.active_profile)) {
-                    const applied = primary ? await runProfileJob('activate', primary) : await action('clear_primary');
+                    dialog.role(_('Основной профиль'));
+                    const applied = primary ? await runProfileJob('activate', primary, dialog) : await action('clear_primary', '', false, dialog);
                     if (!applied) return;
                     current = await status();
                     preferred = primary || 'none';
                 }
                 if (mode !== 'primary' && ((mode === 'backup' && backup) || backup !== (current.backup_profile || ''))) {
-                    if (!await runProfileJob('backup', backup || 'none')) return;
+                    dialog.role(_('Резервный профиль'));
+                    if (!await runProfileJob('backup', backup || 'none', dialog)) return;
                     current = await status();
                 }
                 success = true;
             } catch (error) {
-                progress.textContent = '';
-                showError(error.message);
+                dialog.fail(error.message);
             } finally {
+                dialog.finish(success);
                 profileBusy = false;
                 updateProfiles(primary, success && mode !== 'primary' ? current.backup_profile : backup);
                 if (success) awgSupport().then(info => { awgHint.textContent = awgSupportText(info); }).catch(() => {});
@@ -1767,7 +1860,7 @@ return view.extend({
                     ])
                 ]),
                 E('p', { class: 'rw-list-hint' }, [
-                    _('Чтобы поменять профили местами, выберите текущий резерв основным и примените оба профиля.')
+                    _('Чтобы поменять профили местами, выберите текущий резерв основным и нажмите «Применить профили».')
                 ])
             ]);
             const controls = servicePanel(result, action, showError, save);
@@ -1797,7 +1890,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=41' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=42' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],

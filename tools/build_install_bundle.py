@@ -7,9 +7,9 @@ from pathlib import Path
 import build_release as release
 
 ROOT = release.ROOT
-NAME = 'routewolf-install-v60-r80.tar.gz'
+NAME = 'routewolf-install-v60-r81.tar.gz'
 POINTER = ROOT / 'releases/install-current.manifest'
-MANIFEST = ROOT / 'releases/install-v60-r80.manifest'
+MANIFEST = ROOT / 'releases/install-v60-r81.manifest'
 
 
 def files():

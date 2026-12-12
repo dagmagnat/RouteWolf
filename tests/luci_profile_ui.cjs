@@ -1,0 +1,161 @@
+// Actual LuCI view and CSS in Chromium; RPC and LuCI forms use isolated fixtures.
+// NODE_PATH must contain Playwright. RW_BROWSER optionally selects a local browser.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert/strict');
+
+(async () => {
+    const dir = path.join(__dirname, '../luci-app-routewolf/htdocs/luci-static/resources/view/routewolf/');
+    const source = fs.readFileSync(dir + 'manage.js', 'utf8');
+    const css = fs.readFileSync(dir + 'manage.css', 'utf8');
+    const browser = await chromium.launch({ ...(process.env.RW_BROWSER ? { executablePath: process.env.RW_BROWSER } : {}), headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+        await page.route('http://rw.test/**', r => r.fulfill({ contentType: 'text/html', body: '<body style="background:#222;color:#ddd;font:14px Arial;margin:24px"></body>' }));
+        await page.goto('http://rw.test/');
+        await page.evaluate(async ({ source, css }) => {
+            const style = document.createElement('style'); style.textContent = css; document.head.append(style);
+            String.prototype.format = function (...a) { let i = 0; return this.replace(/%[sd]/g, () => a[i++]); };
+            window.modalCount = 0; window.calls = [];
+            const delay = window.setTimeout.bind(window);
+            window.setTimeout = (fn, ms, ...args) => delay(fn, window.fastPoll && ms === 1000 ? 5 : ms, ...args);
+            window.state = { project_auth: true, active_profile: 'a', backup_profile: 'b', link_state: 'active', protocol: 'amneziawg', tunnel: 'awgui0', ram: 40, version: 'v60-luci', channel: 'testing', paused: false, interfaces: [] };
+            const records = { ui: { preferred_profile: 'a' }, a: { '.name': 'a', '.type': 'profile', name: 'AWG A', protocol: 'amneziawg' }, b: { '.name': 'b', '.type': 'profile', name: 'AWG B', protocol: 'amneziawg' } };
+            const E = (tag, attrs, children) => {
+                const n = document.createElement(tag);
+                for (const [k, v] of Object.entries(attrs || {})) {
+                    if (v == null) continue;
+                    if (typeof v === 'function') n.addEventListener(k, v);
+                    else if (k === 'class') n.className = v;
+                    else if (k in n) n[k] = v;
+                    else n.setAttribute(k, v);
+                }
+                for (const c of [children ?? []].flat(Infinity)) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+                return n;
+            };
+            const uci = { get: (_c, s, k) => k ? records[s]?.[k] : records[s]?.['.type'], sections: (_c, t) => Object.values(records).filter(x => x['.type'] === t), set: (_c, s, k, v) => { (records[s] ??= {})[k] = v; }, save: async () => {}, load: async () => {}, unload() {} };
+            const rpc = { declare: ({ method }) => async (...args) => {
+                switch (method) {
+                case 'status': return structuredClone(window.state);
+                case 'awg_support': return {};
+                case 'interfaces': return { interfaces: [] };
+                case 'preflight':
+                    if (window.failPreflight) throw new Error('Preflight unavailable');
+                    return { missing: ['kmod-amneziawg'] };
+                case 'job': window.testJob = args; window.calls.push(args); return true;
+                case 'job_status':
+                    if (window.longPolls > 0) { window.longPolls--; return { running: true, phase: 'packages' }; }
+                    if (window.reconnects > 0) { window.reconnects--; throw new Error('Connection interrupted'); }
+                    if (window.holdJob) return { running: true, phase: 'packages' };
+                    if (window.failJob) return { running: false, result: '1', reason: 'package-install', action: window.testJob[0] };
+                    if (window.testJob[0] === 'activate') window.state.active_profile = window.testJob[1];
+                    else if (window.testJob[0] === 'backup') window.state.backup_profile = window.testJob[1] === 'none' ? '' : window.testJob[1];
+                    else if (window.testJob[0] === 'clear_primary') { window.state.active_profile = ''; window.state.tunnel = ''; }
+                    return { running: false, result: '0', action: window.testJob[0], phase: 'done' };
+                case 'library': return { entries: [], total: 0 };
+                default: return {};
+                }
+            } };
+            class Map {
+                section() { return { option() { return { value() {}, depends() {} }; }, handleModalCancel: async () => {} }; }
+                async render() { return E('div', { class: 'cbi-section' }, [E('h3', {}, ['Профили туннелей']), E('table', { class: 'table' }, [E('tr', {}, [E('td', {}, ['AWG A'])])]), E('div', { class: 'cbi-section-create' }, [E('button', { class: 'cbi-button cbi-button-add' }, ['Добавить профиль'])])]); }
+            }
+            const ui = {
+                createHandlerFn: (obj, fn) => fn.bind(obj),
+                showModal(title, children, classes) {
+                    window.modalCount++;
+                    const modal = E('section', { id: 'modal', class: classes, role: 'dialog', 'aria-modal': 'true' }, [E('h3', {}, [title]), ...children]);
+                    modal.style.cssText = 'position:fixed;inset:10% auto auto 50%;transform:translateX(-50%);background:#292929;color:#ddd;padding:24px;z-index:100;box-shadow:0 0 0 100vmax #0009';
+                    document.body.append(modal);
+                },
+                hideModal() { document.getElementById('modal')?.remove(); },
+                addNotification() {}, changes: { init: async () => {} }, Dropdown: class { render() { return E('select'); } }
+            };
+            const L = { resource: () => 'data:text/css,', toArray: x => x == null ? [] : Array.isArray(x) ? x : [x] };
+            const app = new Function('view', 'form', 'rpc', 'ui', 'uci', 'poll', 'geoCatalog', 'E', 'L', '_', source)({ extend: x => x }, { Map }, rpc, ui, uci, { add() {} }, {}, E, L, x => x);
+            document.body.append(await app.render([window.state, {}, {}]));
+        }, { source, css });
+
+        await page.locator('#rw-tab-lists').click();
+        const boxes = await page.locator('.rw-list-actions button').evaluateAll(ns => ns.map(n => { const b = n.getBoundingClientRect(); return { text: n.textContent, x: b.x, y: b.y, w: b.width }; }));
+        assert.equal(boxes.length, 3); assert.equal(boxes[0].y, boxes[2].y); assert(boxes[2].text.endsWith('?'));
+        const cols = await page.locator('.rw-list-grid').first().locator(':scope > div').evaluateAll(ns => ns.map(n => { const b = n.getBoundingClientRect(); return { x: b.x, w: b.width }; }));
+        cols.forEach((b, i) => { assert(Math.abs(b.x - boxes[i].x) < 1); assert(Math.abs(b.w - boxes[i].w) < 1); });
+
+        await page.locator('#rw-tab-profiles').click();
+        await page.selectOption('#rw-primary-profile', 'b');
+        assert.equal(await page.locator('#rw-backup-profile').inputValue(), 'a');
+        await page.evaluate(() => window.holdJob = true);
+        await page.getByRole('button', { name: 'Применить профили', exact: true }).click();
+        const modal = page.locator('#modal');
+        assert.equal(await page.evaluate(() => window.modalCount), 1);
+        assert(await modal.getByRole('button', { name: 'Закрыть', exact: true }).isDisabled());
+        assert(await page.locator('.rw-luci').evaluate(n => n.inert));
+        await page.keyboard.press('Escape'); assert.equal(await modal.count(), 1);
+        await page.evaluate(() => document.querySelector('#rw-tab-lists').click());
+        assert.equal(await page.locator('#rw-tab-profiles').getAttribute('aria-selected'), 'true');
+        await page.keyboard.press('Tab'); assert(await modal.evaluate(n => n.contains(document.activeElement)));
+        await page.waitForFunction(() => document.querySelector('.rw-job-badge').textContent.includes('kmod-amneziawg'));
+        const badge = await page.locator('.rw-job-badge').evaluate(n => ({ text: n.textContent, bg: getComputedStyle(n).backgroundColor, radius: getComputedStyle(n).borderRadius }));
+        assert.equal(badge.radius, '7px'); assert.notEqual(badge.bg, 'rgba(0, 0, 0, 0)');
+        await modal.locator('summary').click(); assert((await modal.locator('pre').textContent()).includes('kmod-amneziawg'));
+        if (process.env.RW_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.RW_SCREENSHOTS, 'activation-desktop.png'), fullPage: true });
+        await page.setViewportSize({ width: 390, height: 900 });
+        const modalBox = await modal.boundingBox();
+        assert(modalBox.x >= 0 && modalBox.x + modalBox.width <= 390);
+        if (process.env.RW_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.RW_SCREENSHOTS, 'activation-mobile.png'), fullPage: true });
+        await page.setViewportSize({ width: 1280, height: 1000 });
+        await page.evaluate(() => { window.reconnects = 1; window.holdJob = false; });
+        await page.waitForFunction(() => document.querySelector('#modal [role="status"]').textContent.includes('Перезапуск сети'));
+        assert(await modal.getByRole('button', { name: 'Закрыть', exact: true }).isDisabled());
+        await page.waitForFunction(() => document.querySelector('.rw-profile-progress')?.dataset.state === 'done');
+        assert.deepEqual(await page.evaluate(() => window.calls), [['activate', 'b'], ['backup', 'a']]);
+        assert.equal(await page.evaluate(() => window.state.backup_profile), 'a');
+        assert((await modal.locator('pre').textContent()).includes('Резервный профиль'));
+        await modal.getByRole('button', { name: 'Закрыть', exact: true }).click();
+        assert.equal(await page.locator('.rw-luci').evaluate(n => n.inert), false);
+
+        await page.selectOption('#rw-primary-profile', '');
+        await page.getByRole('button', { name: 'Снять основной профиль', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-profile-progress')?.dataset.state === 'done');
+        assert.equal(await page.evaluate(() => window.state.active_profile), '');
+        await page.keyboard.press('Escape'); assert.equal(await modal.count(), 0);
+
+        await page.selectOption('#rw-primary-profile', 'b');
+        await page.evaluate(() => window.failJob = true);
+        await page.getByRole('button', { name: 'Активировать профиль', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-profile-progress')?.dataset.state === 'error');
+        assert((await modal.locator('[role="alert"]').textContent()).includes('Не удалось установить компоненты'));
+        assert(await modal.getByRole('button', { name: 'Закрыть', exact: true }).isEnabled());
+        await modal.locator('summary').click(); assert((await modal.locator('pre').textContent()).includes('Ошибка'));
+        await modal.getByRole('button', { name: 'Закрыть', exact: true }).click();
+
+        const previousCalls = await page.evaluate(() => window.calls.length);
+        await page.evaluate(() => { window.failJob = false; window.failPreflight = true; });
+        await page.getByRole('button', { name: 'Активировать профиль', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-profile-progress')?.dataset.state === 'error');
+        assert.equal(await page.evaluate(() => window.calls.length), previousCalls);
+        assert.equal(await modal.locator('[role="alert"]').textContent(), 'Preflight unavailable');
+        await modal.getByRole('button', { name: 'Закрыть', exact: true }).click();
+
+        // A slow worker can exceed the old 150 polls without being reported as failed.
+        await page.evaluate(() => { window.failPreflight = false; window.fastPoll = true; window.longPolls = 155; });
+        await page.getByRole('button', { name: 'Активировать профиль', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-profile-progress')?.dataset.state === 'done');
+        assert.equal(await page.evaluate(() => window.longPolls), 0);
+        assert(await modal.locator('[role="alert"]').isHidden());
+        await modal.getByRole('button', { name: 'Закрыть', exact: true }).click();
+
+        await page.locator('.rw-luci').evaluate(n => n.style.maxWidth = '760px');
+        const tabs = await page.locator('.rw-tabs button').evaluateAll(ns => ns.map(n => { const b = n.getBoundingClientRect(); return { x: b.x, y: b.y, right: b.right, bottom: b.bottom, scroll: n.scrollWidth, width: n.clientWidth }; }));
+        for (let i = 0; i < tabs.length; i++) {
+            assert(tabs[i].scroll <= tabs[i].width);
+            for (let j = i + 1; j < tabs.length; j++) assert(tabs[i].right <= tabs[j].x || tabs[j].right <= tabs[i].x || tabs[i].bottom <= tabs[j].y || tabs[j].bottom <= tabs[i].y);
+        }
+        await page.setViewportSize({ width: 390, height: 900 }); await page.locator('#rw-tab-lists').click();
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (process.env.RW_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.RW_SCREENSHOTS, 'lists-mobile.png'), fullPage: true });
+        console.log('PASS: immediate modal, automatic components, swap, reconnect, failure details, preflight failure, clear primary, navigation lock, tabs and mobile width');
+    } finally { await browser.close(); }
+})().catch(err => { console.error(err); process.exit(1); });
