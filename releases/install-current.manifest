@@ -1,5 +1,5 @@
 format=1
-archive=routewolf-install-v60-r77.tar.gz
-sha256=93152e85acf944b00794a4ccd509a6f17f26b152490cd32a7761f12d00179994
-bytes=604060
+archive=routewolf-install-v60-r84.tar.gz
+sha256=8e3a10e09b345a66e30d7bf3980363f94dfe50fe05af173499e62ebde4f37913
+bytes=604251
 staging_kib=1996

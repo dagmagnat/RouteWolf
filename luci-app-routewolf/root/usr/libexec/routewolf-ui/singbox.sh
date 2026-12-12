@@ -222,7 +222,10 @@ fi
 ready=no
 phase verify
 reason tunnel-unreachable
-for attempt in $(seq 1 30); do
+verify_seconds=30
+# A fresh Xray process can probe up to four batches of nodes.
+[ "$protocol" != vless ] || verify_seconds=65
+for attempt in $(seq 1 "$verify_seconds"); do
     if [ "$("$managed/controller" status 2>/dev/null)" = 'Proxy available' ]; then
         ready=yes
         break
