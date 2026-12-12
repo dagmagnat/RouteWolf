@@ -28,12 +28,12 @@ def read_package_status(status):
     return packages
 
 
-def main(target, output):
+def main(target, output, version, kernel_release):
     (image,) = target.glob('*xiaomi_miwifi-r3-squashfs-sysupgrade.bin')
     (manifest,) = target.glob('*.manifest')
     metadata = json.loads(subprocess.check_output(['staging_dir/host/bin/fwtool', '-q', '-i', '-', str(image)]))
     require(metadata['supported_devices'] == ['xiaomi,miwifi-r3'], 'Unexpected supported model')
-    require(metadata['version']['version'] == '23.05.6', 'Unexpected firmware version')
+    require(metadata['version']['version'] == version, 'Unexpected firmware version')
     require(metadata['version']['target'] == 'ramips/mt7620', 'Unexpected OpenWrt target')
     with tarfile.open(image) as archive:
         board = 'sysupgrade-xiaomi_miwifi-r3/'
@@ -51,15 +51,17 @@ def main(target, output):
         filesystem.write_bytes(rootfs)
         packages = read_package_status(read_squashfs(filesystem, 'usr/lib/opkg/status'))
         release = read_squashfs(filesystem, 'etc/openwrt_release')
-        require("DISTRIB_RELEASE='23.05.6'" in release, 'Unexpected root filesystem version')
+        require(f"DISTRIB_RELEASE='{version}'" in release, 'Unexpected root filesystem version')
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
     wanted = ['kernel', 'opkg', 'luci-ssl', 'dnsmasq-full', 'kmod-rt2800-soc',
               'kmod-mt76x2', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink']
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
+    if version == '24.10.8':
+        require('luci-app-package-manager' in packages, 'Missing the LuCI Software page')
     abi = packages['kernel']['Version']
-    require(abi.startswith('5.15.189-'), 'Unexpected kernel version')
+    require(abi.startswith(kernel_release + '-'), 'Unexpected kernel version')
     require(abi in packages['kmod-amneziawg']['Depends'], 'AWG module requires a different kernel ABI')
     require(packages['amneziawg-tools']['Version'].startswith('3.1.'), 'Unexpected AWG tools version')
     for product in (image, manifest):
@@ -73,4 +75,4 @@ def main(target, output):
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4])

@@ -5,18 +5,24 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 port="$repo/tools/mi-router-r3"
 work=${1:?Usage: build.sh ABSOLUTE_NEW_BUILD_DIRECTORY}
 [[ "$work" = /* && ! -e "$work" ]] || { echo 'Supply an absolute, new build directory.' >&2; exit 1; }
+version=${2:-23.05.6}
+case "$version" in
+    23.05.6) commit=761ee326d7e0c9be4569ec1428816c008a202757; kernel=5.15.189 ;;
+    24.10.8) commit=0b795ce79e23b553aa184080c390f9ce92a2b6d4; kernel=6.6.144; port="$port/$version" ;;
+    *) echo "Unsupported OpenWrt version $version" >&2; exit 1 ;;
+esac
 mkdir -p "$work/output"
 exec > >(tee "$work/output/build.log") 2>&1
 
 # Match the published release and use the exact feed commits it pins.
-git clone --depth 1 --branch v23.05.6 https://github.com/openwrt/openwrt.git "$work/source"
+git clone --depth 1 --branch "v$version" https://github.com/openwrt/openwrt.git "$work/source"
 cd "$work/source"
-test "$(git rev-parse HEAD)" = 761ee326d7e0c9be4569ec1428816c008a202757
+test "$(git rev-parse HEAD)" = "$commit"
 git apply --check "$port/board.patch"
 git apply "$port/board.patch"
 # The package metadata pass can run before the MIPS kernel config is visible.
 # Retain the optimized implementations that the final kmod recipes package.
-cat >> target/linux/ramips/mt7620/config-5.15 <<'KCONFIG'
+cat >> target/linux/ramips/mt7620/config-${kernel%.*} <<'KCONFIG'
 CONFIG_CRYPTO_CHACHA_MIPS=m
 CONFIG_CRYPTO_POLY1305_MIPS=m
 KCONFIG
@@ -44,16 +50,16 @@ make -j"$(nproc)" download
 if ! make -j"$(nproc)" V=s > "$work/full-build.log" 2>&1; then
     grep -E 'error:|Error [0-9]|ERROR:|failed to build' "$work/full-build.log" | tail -n 30 || :
     tail -n 65 "$work/full-build.log"
-    find build_dir -name .config -path '*/linux-5.15.189/*' -exec cp {} "$work/output/kernel.config" \; || :
+    find build_dir -name .config -path "*/linux-$kernel/*" -exec cp {} "$work/output/kernel.config" \; || :
     cp "$work/full-build.log" "$work/output/full-build.log"
     exit 1
 fi
 target=bin/targets/ramips/mt7620
 mkdir -p "$work/output/unverified"
 cp "$target/"*xiaomi_miwifi-r3* "$work/output/unverified/"
-find build_dir -name .config -path '*/linux-5.15.189/*' -exec cp {} "$work/output/kernel.config" \;
+find build_dir -name .config -path "*/linux-$kernel/*" -exec cp {} "$work/output/kernel.config" \;
 grep -Eq '^CONFIG_NET_UDP_TUNNEL=[ym]$' "$work/output/kernel.config"
-python3 "$port/verify.py" "$target" "$work/output"
+python3 "$repo/tools/mi-router-r3/verify.py" "$target" "$work/output" "$version" "$kernel"
 rm -r "$work/output/unverified"
 cp .config "$work/output/config.buildinfo"
 cp "$target/feeds.buildinfo" "$work/output/"

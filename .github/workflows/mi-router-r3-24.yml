@@ -1,0 +1,45 @@
+name: Build OpenWrt 24.10.8 for Mi Router 3
+on:
+  push:
+    branches: ['feature/mi-router-r3-openwrt-24.10.8']
+    paths: ['tools/mi-router-r3/**', '.github/workflows/mi-router-r3-24.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison g++ gawk gcc-multilib \
+            gettext git libncurses-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev \
+            file wget device-tree-compiler squashfs-tools
+      - name: Restore compiler cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/r3-ccache
+          key: mi-router-r3-24.10.8-${{ github.run_id }}
+          restore-keys: mi-router-r3-24.10.8-
+      - name: Compile the image and matching IPK packages
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/r3-ccache
+        run: bash tools/mi-router-r3/build.sh "$RUNNER_TEMP/r3-build" 24.10.8
+      - name: Save compiler cache
+        if: always() && steps.cache.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/r3-ccache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Retain firmware and build details
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mi-router-r3-openwrt-24.10.8
+          path: ${{ runner.temp }}/r3-build/output/
+          if-no-files-found: warn
+          retention-days: 30
