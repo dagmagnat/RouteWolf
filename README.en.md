@@ -46,3 +46,12 @@ rw uninstall
 This entry point always selects Beta (the internal `testing` branch), regardless of a previous channel environment variable. The installer displays the Beta warning and repeats the channel after successful installation. Subsequent `rw update` commands retain that channel. A download failure never switches to stable automatically.
 
 [Beta updates and returning to stable (Russian)](TESTING.md).
+
+### Xiaomi AX3000T RD03v2 (Qualcomm IPQ5018)
+
+| Firmware build | Kernel | RouteWolf Beta packages |
+| --- | --- | --- |
+| [ADCDS v1.14 Standard](https://github.com/ADCDS/openwrt-xiaomi-ax3000t-rd03v2/releases/tag/v1.14), OpenWrt SNAPSHOT `r35297-25ee12629e` | `6.12.94` | [Offline r79 kit](releases/routewolf-install-v60-r79.tar.gz): AmneziaWG 3.1, the `conntrack-netlink` module, `dnsmasq-full` with nftset, `ip-tiny` and their dependencies. [Preflight and installation (Russian)](platforms/rd03v2-v1.14-standard/README.ru.md). |
+| [ADCDS v2.1.4](https://github.com/ADCDS/openwrt-xiaomi-ax3000t-rd03v2/releases/tag/v2.1.4), OpenWrt SNAPSHOT `r0+38072-a673900609` | `6.18.55` | AmneziaWG 3.1 and kernel modules from the firmware's signed repository. [Compatibility checks (Russian)](TESTING.md#xiaomi-ax3000t-rd03v2-с-adcds-v214). |
+
+Kernel modules require the exact build ABI. The v1.14 installer also checks for the Standard variant. [Package sources](docs/rd03v2-package-sources.md).

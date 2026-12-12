@@ -7,9 +7,9 @@ from pathlib import Path
 import build_release as release
 
 ROOT = release.ROOT
-NAME = 'routewolf-install-v60-r78.tar.gz'
+NAME = 'routewolf-install-v60-r79.tar.gz'
 POINTER = ROOT / 'releases/install-current.manifest'
-MANIFEST = ROOT / 'releases/install-v60-r78.manifest'
+MANIFEST = ROOT / 'releases/install-v60-r79.manifest'
 
 
 def files():
@@ -24,7 +24,7 @@ def files():
         if path.is_symlink():
             raise ValueError('Installer sources must not contain symlinks: ' + str(path))
         content = path.read_bytes()
-        if path.suffix not in ('.gz', '.ipk', '.webp', '.png'):
+        if path.suffix not in ('.gz', '.ipk', '.apk', '.adb', '.webp', '.png'):
             content = content.replace(b'\r\n', b'\n')
         result[path.relative_to(ROOT).as_posix()] = content
     return result

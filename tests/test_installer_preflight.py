@@ -68,6 +68,37 @@ class InstallerPreflightTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, file is None, result.stderr)
                 self.assertEqual(result.stdout.strip(), repo if file is None else '')
 
+    def test_rd03v2_standard_requires_exact_board_revision_and_abi(self):
+        platform = Path(__file__).resolve().parents[1] / 'platforms/rd03v2-v1.14-standard'
+        helper = (platform / 'install-deps.sh').read_text(encoding='utf-8')
+        probe = helper[helper.index('kernel_version='):helper.index('\naction=')].replace(
+            '/tmp/sysinfo/board_name', '"$TEST_ROOT/board"').replace(
+            '/etc/openwrt_release', '"$TEST_ROOT/release"')
+        abi = '6.12.94~22588d2e9f0a25da3a9864a6592f9e13-r1'
+        release = ("DISTRIB_REVISION='r35297-25ee12629e'\n"
+                   "DISTRIB_TARGET='qualcommax/ipq50xx'\n"
+                   "DISTRIB_ARCH='aarch64_cortex-a53'\n")
+        for bad in (None, 'board', 'revision', 'target', 'arch', 'kernel', 'abi'):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                board = 'xiaomi,mi-router-ax3000t-v2' if bad != 'board' else 'xiaomi,mi-router-ax3000t'
+                (root / 'board').write_text(board + '\n', newline='\n')
+                original = {'revision': 'r35297-25ee12629e',
+                            'target': 'qualcommax/ipq50xx', 'arch': 'aarch64_cortex-a53'}.get(bad)
+                (root / 'release').write_text(release.replace(original, 'unmatched') if original else release,
+                                              newline='\n')
+                result = subprocess.run(
+                    ['sh', '-s'], input=probe + """
+uname() { printf '%s\\n' "$TEST_RELEASE"; }
+apk() { printf 'kernel-%s aarch64_cortex-a53 [installed]\\n' "$TEST_ABI"; }
+probe
+""", text=True, capture_output=True, timeout=10,
+                    env=dict(os.environ, TEST_ROOT=root.as_posix(),
+                             TEST_RELEASE='6.12.94' if bad != 'kernel' else '6.18.55',
+                             TEST_ABI=abi if bad != 'abi' else '6.12.94~other-r1'),
+                )
+                self.assertEqual(result.returncode == 0, bad is None, result.stderr)
+
     def test_snapshot_requires_exact_device_release_architecture_and_kernel(self):
         cases = (
             ('xiaomi,mi-router-4c', 'ramips/mt76x8', 'mipsel_24kc', 'eafa93300083631197429f2213697d5b'),

@@ -1587,6 +1587,16 @@ routewolf_apply_interface_mtu() {
 
 # Configuration compatibility and installed package capability are different:
 # a 3.1 package may serve an older profile without rewriting its parameters.
+routewolf_rd03v2_standard() {
+    local helper="$SCRIPT_DIR/platforms/rd03v2-v1.14-standard/install-deps.sh"
+    [ -r "$helper" ] || return 1
+    if [ "${1:-probe}" = probe ]; then
+        sh "$helper" probe 2>/dev/null
+    else
+        sh "$helper" "$1"
+    fi
+}
+
 routewolf_rd03v2_repo() {
     local release=/etc/openwrt_release
     local repo=https://adcds.github.io/openwrt-xiaomi-ax3000t-rd03v2/v2/v2.1.4/packages.adb
@@ -1722,7 +1732,10 @@ awg_generation_supports() {
 # still validates the exact target and kernel ABI before installing a build.
 awg_release_generation() {
     case "$1" in
-        SNAPSHOT) routewolf_rd03v2_repo >/dev/null || return 1; echo 3.1 ;;
+        SNAPSHOT)
+            routewolf_rd03v2_standard || routewolf_rd03v2_repo >/dev/null || return 1
+            echo 3.1
+            ;;
         26.10_b202611201234) routewolf_xwrt_build "$1" || return 1; echo 3.1 ;;
         23.05.6|24.10.[3-7]|25.12.[0-3]) echo 2.0 ;;
         24.10.8|25.12.4|25.12.5) echo 3.1 ;;
@@ -2657,6 +2670,10 @@ prepare_install_storage() {
 check_repo() {
     prepare_install_storage || return 1
     ROUTEWOLF_OPKG_PARTIAL=0
+    if routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard check
+        return $?
+    fi
     if routewolf_xwrt_build; then
         routewolf_xwrt_base_ready || {
             msg 'The known X-Wrt build has changed files or missing built-in components. Package feeds were not used.' \
@@ -3398,6 +3415,10 @@ add_tunnel() {
 
 install_dnsmasq_full_apk() {
     local memory status
+    if routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard install
+        return $?
+    fi
     memory=$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo)
     if [ "${memory:-0}" -lt 8192 ]; then
         msgc "$C_RED" "Less than 8 MiB RAM available for dnsmasq-full. Free memory and rerun the installer." \
@@ -3690,6 +3711,10 @@ add_packages() {
     # components. Normal OpenWrt images already provide the shell tools needed
     # by the installer, and extra packages can exhaust a 16 MB flash.
     prepare_install_storage || return 1
+    if routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard install
+        return $?
+    fi
 
     if [ -x /bin/uclient-fetch ] || command -v uclient-fetch >/dev/null 2>&1 ||        command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1; then
         msgc "$C_GREEN"             "No additional base packages are required."             "Дополнительные базовые пакеты не требуются."
@@ -5826,7 +5851,8 @@ awg_external_build_required() {
     # cannot be mapped to another kernel by stripping their suffix.
     [ -z "${ROUTEWOLF_AWG_IPK_DIR:-}" ] || return 1
     [ -n "$1" ] || return 1
-    if [ "$1" = SNAPSHOT ] && routewolf_rd03v2_repo >/dev/null; then return 1; fi
+    if [ "$1" = SNAPSHOT ] &&
+        { routewolf_rd03v2_standard || routewolf_rd03v2_repo >/dev/null; }; then return 1; fi
     if [ "$1" = 26.10_b202611201234 ] && routewolf_xwrt_build "$1"; then return 1; fi
     printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
     return 0
@@ -6219,6 +6245,13 @@ install_awg_packages() {
         awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}" || return 1
         return 0
     fi
+    if [ "$PKG_MANAGER" = apk ] && routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard install || return 1
+        awg_verify_install || return 1
+        AWG_VERSION=$(awg_installed_generation) || return 1
+        awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}"
+        return $?
+    fi
     if [ "$PKG_MANAGER" = apk ] && rd03v2_repo=$(routewolf_rd03v2_repo); then
         msg 'Installing AmneziaWG from the signed ADCDS RD03v2 repository.' \
             'Устанавливаю AmneziaWG из подписанного репозитория ADCDS для RD03v2.'
@@ -6470,7 +6503,10 @@ ID_LIKE_SAFE=" ${ID:-} ${ID_LIKE:-} ${NAME:-} ${OPENWRT_RELEASE:-} "
 case "$VERSION_ID" in
     23|24|25|26) ;;
     *)
-        if routewolf_rd03v2_repo >/dev/null; then
+        if routewolf_rd03v2_standard; then
+            msg 'ADCDS v1.14 Standard detected on Xiaomi AX3000T RD03v2.' \
+                'Обнаружена ADCDS v1.14 Standard на Xiaomi AX3000T RD03v2.'
+        elif routewolf_rd03v2_repo >/dev/null; then
             msg 'ADCDS v2.1.4 firmware detected on Xiaomi AX3000T RD03v2.' \
                 'Обнаружена прошивка ADCDS v2.1.4 на Xiaomi AX3000T RD03v2.'
         elif echo "$ID_LIKE_SAFE" | grep -qiE 'openwrt|x-wrt|xwrt|immortal'; then
