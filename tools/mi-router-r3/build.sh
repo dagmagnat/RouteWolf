@@ -27,6 +27,16 @@ sed -e 's@https://git.openwrt.org/feed/@https://github.com/openwrt/@g' \
 ./scripts/feeds install -a
 cp -a "$repo/tools/xwrt/packages" package/routewolf-awg
 sed -i 's/for the exact X-Wrt SDK kernel/for the Xiaomi R3 OpenWrt kernel/' package/routewolf-awg/kmod-amneziawg/Makefile
+# Use the LuCI implementation that matches our pinned netifd AWG helper.
+awg_luci_commit=b757104ca63c04c9d11bf95dcaae42523cbf8552
+awg_luci_archive="$work/awg-openwrt-$awg_luci_commit.tar.gz"
+wget -qO "$awg_luci_archive" "https://codeload.github.com/2Grey/awg-openwrt/tar.gz/$awg_luci_commit"
+printf '%s  %s\n' 9b6b04fcdac7375997bc244cd889bffe5ea2dbaecc9f1756a587778d849879b7 "$awg_luci_archive" | sha256sum -c -
+tar -xzf "$awg_luci_archive" -C package/routewolf-awg --strip-components=1 \
+    "awg-openwrt-$awg_luci_commit/luci-proto-amneziawg"
+# The feed's older Xray cannot parse RouteWolf's TUN inbound.
+rm -f package/feeds/packages/xray-core
+cp -a "$repo/tools/mi-router-r3/xray-core" package/routewolf-xray
 cp "$port/seed.config" .config
 # WireGuard, built as an optional IPK, selects the hidden NET_UDP_TUNNEL
 # symbol. The installed AWG package then pulls in the two UDP tunnel IPKs.
@@ -37,7 +47,8 @@ make defconfig
 grep -Fxq 'CONFIG_PACKAGE_kmod-wireguard=m' .config
 for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE_kmod-rt2800-soc \
     CONFIG_PACKAGE_kmod-mt76x2 CONFIG_PACKAGE_kmod-amneziawg CONFIG_PACKAGE_amneziawg-tools \
-    CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg \
+    CONFIG_PACKAGE_luci-proto-amneziawg CONFIG_PACKAGE_kmod-tun CONFIG_PACKAGE_curl \
+    CONFIG_PACKAGE_xray-core CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg \
     CONFIG_PACKAGE_luci-app-opkg; do
     grep -Fxq "$option=y" .config || { echo "Missing required option $option" >&2; exit 1; }
 done
@@ -60,8 +71,10 @@ cp .config "$work/output/config.buildinfo"
 cp "$target/feeds.buildinfo" "$work/output/"
 cp "$port/board.patch" "$port/seed.config" "$port/README.md" "$work/output/"
 mkdir -p "$work/output/packages" "$work/output/sources"
-find bin -type f -name '*.ipk' \( -name '*amneziawg*' -o -name 'kmod-*' \) \
+find bin -type f -name '*.ipk' \( -name '*amneziawg*' -o -name 'kmod-*' -o -name 'xray-core*.ipk' -o -name 'luci-lib-uqr*.ipk' \) \
     -exec cp {} "$work/output/packages/" \;
 cp dl/amneziawg-linux-kernel-module-*.tar.gz dl/amneziawg-tools-*.tar.gz "$work/output/sources/"
-cp -a package/routewolf-awg "$work/output/sources/recipes"
+cp "$awg_luci_archive" "$work/output/sources/"
+mkdir -p "$work/output/sources/recipes"
+cp -a package/routewolf-awg package/routewolf-xray "$work/output/sources/recipes/"
 (cd "$work/output"; find . -type f ! -name SHA256SUMS ! -name '*.log' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
