@@ -68,14 +68,14 @@ make -j"$(nproc)" download
 if ! make -j"$(nproc)" V=s > "$work/full-build.log" 2>&1; then
     grep -E 'error:|Error [0-9]|ERROR:|failed to build' "$work/full-build.log" | tail -n 30 || :
     tail -n 65 "$work/full-build.log"
-    find build_dir -name .config -path "*/linux-$kernel/*" -exec cp {} "$work/output/kernel.config" \; || :
+    cp build_dir/target-*/linux-ramips_mt7620/"linux-$kernel"/.config "$work/output/kernel.config" || :
     cp "$work/full-build.log" "$work/output/full-build.log"
     exit 1
 fi
 target=bin/targets/ramips/mt7620
 mkdir -p "$work/output/unverified"
 cp "$target/"*xiaomi_miwifi-r3* "$work/output/unverified/"
-find build_dir -name .config -path "*/linux-$kernel/*" -exec cp {} "$work/output/kernel.config" \;
+cp build_dir/target-*/linux-ramips_mt7620/"linux-$kernel"/.config "$work/output/kernel.config"
 grep -Eq '^CONFIG_NET_UDP_TUNNEL=[ym]$' "$work/output/kernel.config"
 python3 "$repo/tools/mi-router-r3/verify.py" "$target" "$work/output" "$version" "$kernel"
 rm -r "$work/output/unverified"

@@ -63,7 +63,7 @@ def main(target, output, version, kernel_release, image_only=False):
             for item in ('usr/bin/apk', f'lib/modules/{kernel_release}/tun.ko',
                          f'lib/modules/{kernel_release}/amneziawg.ko'):
                 require('squashfs-root/' + item in entries, 'Missing APK image file ' + item)
-            for module in ('tun', 'amneziawg'):
+            for module in ('tun', 'amneziawg', 'udp_tunnel', 'ip6_udp_tunnel'):
                 module_path = f'lib/modules/{kernel_release}/{module}.ko'
                 blob = subprocess.check_output(['unsquashfs', '-cat', str(filesystem), module_path])
                 require(blob.startswith(b'\x7fELF') and blob[5] == 1 and int.from_bytes(blob[18:20], 'little') == 8,
@@ -98,6 +98,8 @@ def main(target, output, version, kernel_release, image_only=False):
               'kmod-mt76x2', 'kmod-amneziawg', 'amneziawg-tools', 'kmod-nf-conntrack-netlink',
               'luci-app-' + package_manager]
     wanted += ['luci-proto-amneziawg', 'luci-i18n-amneziawg-ru', 'kmod-tun', 'curl', 'xray-core']
+    if version == '25.12.6':
+        wanted += ['kmod-udptunnel4', 'kmod-udptunnel6']
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
     abi = packages['kernel']['Version']
