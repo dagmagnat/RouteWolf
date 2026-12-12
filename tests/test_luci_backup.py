@@ -119,19 +119,25 @@ curl() {
     input=$(cat)
     [ "$input" = 'proxy-user = "routewolf:secret"' ] || exit 8
     port=
-    for arg; do
-        case "$arg" in
+    timeout=
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
             *18801) port=1 ;;
             *18802) port=2 ;;
+            --max-time) shift; timeout=$1 ;;
             +) exit 9 ;;
         esac
+        shift
     done
+    [ "$timeout" = "$expected_timeout" ] || exit 28
     [ -n "$port" ] && [ -f "healthy/$port" ] && printf 204
 }
 xray() { printf '%s\n' "$7" >> overrides; }
 configured_preferred=
+expected_timeout=6
 touch healthy/2
 xray_select ./token 18683 secret
+expected_timeout=2
 touch healthy/1
 xray_select ./token 18683 secret
 rm healthy/2

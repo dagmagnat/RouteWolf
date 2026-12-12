@@ -176,6 +176,9 @@ xray_select() (
     else
         current=
     fi
+    probe_timeout=2
+    # Give a fresh process time for the first transport and TLS handshakes.
+    [ -n "$current" ] || probe_timeout=6
     preferred=$(jsonfilter -i "$config" -e '@.routing.rules[@.ruleTag="rw-preferred"].outboundTag')
     order=$(jsonfilter -i "$config" -e '@.outbounds[*].tag' | grep -E '^rw-vless-[0-9]+$')
     [ -n "$order" ] || return 11
@@ -189,7 +192,7 @@ xray_select() (
         for target in https://cp.cloudflare.com/generate_204 https://connectivitycheck.gstatic.com/generate_204; do
             response=$(printf 'proxy-user = "routewolf:%s"\n' "$2" |
                 curl --config - --proxy "socks5h://127.0.0.1:$endpoint" --noproxy '' \
-                    --silent --max-time 2 --output /dev/null --write-out '%{http_code}' "$target") || continue
+                    --silent --max-time "$probe_timeout" --output /dev/null --write-out '%{http_code}' "$target") || continue
             [ "$response" != 204 ] || return 0
         done
         return 1
