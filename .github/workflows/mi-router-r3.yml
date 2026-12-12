@@ -1,0 +1,30 @@
+name: Build OpenWrt 23.05.6 for Mi Router 3
+on:
+  push:
+    branches: ['feature/mi-router-r3-openwrt-23.05.6']
+    paths: ['tools/mi-router-r3/**', '.github/workflows/mi-router-r3.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential clang flex bison g++ gawk gcc-multilib \
+            gettext git libncurses-dev libssl-dev python3-setuptools rsync unzip zlib1g-dev \
+            file wget device-tree-compiler squashfs-tools
+      - name: Compile the image and matching IPK packages
+        run: bash tools/mi-router-r3/build.sh "$RUNNER_TEMP/r3-build"
+      - name: Retain firmware and build details
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mi-router-r3-openwrt-23.05.6
+          path: ${{ runner.temp }}/r3-build/output/
+          if-no-files-found: warn
+          retention-days: 30

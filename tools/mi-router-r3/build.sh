@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+port="$repo/tools/mi-router-r3"
+work=${1:?Usage: build.sh ABSOLUTE_NEW_BUILD_DIRECTORY}
+[[ "$work" = /* && ! -e "$work" ]] || { echo 'Supply an absolute, new build directory.' >&2; exit 1; }
+mkdir -p "$work/output"
+exec > >(tee "$work/output/build.log") 2>&1
+
+# Match the published release and use the exact feed commits it pins.
+git clone --depth 1 --branch v23.05.6 https://github.com/openwrt/openwrt.git "$work/source"
+cd "$work/source"
+test "$(git rev-parse HEAD)" = 761ee326d7e0c9be4569ec1428816c008a202757
+git apply --check "$port/board.patch"
+git apply "$port/board.patch"
+sed -e 's@https://git.openwrt.org/feed/@https://github.com/openwrt/@g' \
+    -e 's@https://git.openwrt.org/project/luci.git@https://github.com/openwrt/luci.git@g' \
+    feeds.conf.default > feeds.conf
+./scripts/feeds update -a
+./scripts/feeds install -a
+cp -a "$repo/tools/xwrt/packages" package/routewolf-awg
+sed -i 's/for the exact X-Wrt SDK kernel/for the Xiaomi R3 OpenWrt kernel/' package/routewolf-awg/kmod-amneziawg/Makefile
+cp "$port/seed.config" .config
+make defconfig
+for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE_kmod-rt2800-soc \
+    CONFIG_PACKAGE_kmod-mt76x2 CONFIG_PACKAGE_kmod-amneziawg CONFIG_PACKAGE_amneziawg-tools \
+    CONFIG_PACKAGE_dnsmasq_full_nftset CONFIG_PACKAGE_luci-ssl CONFIG_PACKAGE_opkg; do
+    grep -Fxq "$option=y" .config || { echo "Missing required option $option" >&2; exit 1; }
+done
+make -j"$(nproc)" download
+if ! make -j"$(nproc)" V=s > "$work/full-build.log" 2>&1; then
+    tail -n 180 "$work/full-build.log"
+    cp "$work/full-build.log" "$work/output/full-build.log"
+    exit 1
+fi
+target=bin/targets/ramips/mt7620
+python3 "$port/verify.py" "$target" "$work/output"
+cp .config "$work/output/config.buildinfo"
+cp "$target/feeds.buildinfo" "$work/output/"
+cp "$port/board.patch" "$port/seed.config" "$port/README.md" "$work/output/"
+mkdir -p "$work/output/packages" "$work/output/sources"
+find bin -type f -name '*.ipk' \( -name '*amneziawg*' -o -name 'kmod-*' \) \
+    -exec cp {} "$work/output/packages/" \;
+cp dl/amneziawg-linux-kernel-module-*.tar.gz dl/amneziawg-tools-*.tar.gz "$work/output/sources/"
+cp -a package/routewolf-awg "$work/output/sources/recipes"
+(cd "$work/output"; find . -type f ! -name SHA256SUMS ! -name '*.log' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
