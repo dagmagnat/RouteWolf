@@ -67,8 +67,11 @@ def main(target, output, version, kernel_release):
             subprocess.run(['unsquashfs', '-cat', str(filesystem), 'usr/bin/xray'], stdout=binary, check=True)
         xray.chmod(0o755)
         test_config = Path(__file__).with_name('verify-xray.json')
-        result = subprocess.check_output(['qemu-mipsel', '-cpu', '24Kc', str(xray), 'run', '-test', '-c', str(test_config)], text=True)
-        require('Configuration OK' in result, 'The bundled Xray did not validate the VLESS/TUN configuration')
+        result = subprocess.run(
+            ['qemu-mipsel', '-cpu', '24Kc', str(xray), 'run', '-test', '-c', str(test_config)],
+            capture_output=True, text=True, timeout=30
+        )
+        require(result.returncode == 0 and 'Configuration OK' in result.stdout, result.stdout + result.stderr)
         proto = read_squashfs(filesystem, 'lib/netifd/proto/amneziawg.sh')
         require('awg_random_trailers' in proto, 'Missing AWG 3.1 protocol options')
         package_manager = 'package-manager' if version == '24.10.8' else 'opkg'
