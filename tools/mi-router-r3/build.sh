@@ -14,6 +14,12 @@ cd "$work/source"
 test "$(git rev-parse HEAD)" = 761ee326d7e0c9be4569ec1428816c008a202757
 git apply --check "$port/board.patch"
 git apply "$port/board.patch"
+# The package metadata pass can run before the MIPS kernel config is visible.
+# Retain the optimized implementations that the final kmod recipes package.
+cat >> target/linux/ramips/mt7620/config-5.15 <<'KCONFIG'
+CONFIG_CRYPTO_CHACHA_MIPS=m
+CONFIG_CRYPTO_POLY1305_MIPS=m
+KCONFIG
 sed -e 's@https://git.openwrt.org/feed/@https://github.com/openwrt/@g' \
     -e 's@https://git.openwrt.org/project/luci.git@https://github.com/openwrt/luci.git@g' \
     feeds.conf.default > feeds.conf
@@ -29,13 +35,20 @@ for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE
     grep -Fxq "$option=y" .config || { echo "Missing required option $option" >&2; exit 1; }
 done
 make -j"$(nproc)" download
+export CCACHE_DIR="${CCACHE_DIR:-$work/ccache}"
+export CCACHE_BASEDIR="$work/source"
 if ! make -j"$(nproc)" V=s > "$work/full-build.log" 2>&1; then
-    tail -n 180 "$work/full-build.log"
+    grep -E 'error:|Error [0-9]|ERROR:|failed to build' "$work/full-build.log" | tail -n 30 || :
+    tail -n 65 "$work/full-build.log"
+    find build_dir -name .config -path '*/linux-5.15.189/*' -exec cp {} "$work/output/kernel.config" \; || :
     cp "$work/full-build.log" "$work/output/full-build.log"
     exit 1
 fi
 target=bin/targets/ramips/mt7620
+mkdir -p "$work/output/unverified"
+cp "$target/"*xiaomi_miwifi-r3* "$work/output/unverified/"
 python3 "$port/verify.py" "$target" "$work/output"
+rm -r "$work/output/unverified"
 cp .config "$work/output/config.buildinfo"
 cp "$target/feeds.buildinfo" "$work/output/"
 cp "$port/board.patch" "$port/seed.config" "$port/README.md" "$work/output/"

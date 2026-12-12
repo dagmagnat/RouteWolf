@@ -30,7 +30,7 @@ def read_package_status(status):
 
 def main(target, output):
     (image,) = target.glob('*xiaomi_miwifi-r3-squashfs-sysupgrade.bin')
-    (manifest,) = target.glob('*xiaomi_miwifi-r3.manifest')
+    (manifest,) = target.glob('*.manifest')
     metadata = json.loads(subprocess.check_output(['staging_dir/host/bin/fwtool', '-q', '-i', '-', str(image)]))
     require(metadata['supported_devices'] == ['xiaomi,miwifi-r3'], 'Unexpected supported model')
     require(metadata['version']['version'] == '23.05.6', 'Unexpected firmware version')
