@@ -30,7 +30,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/delivery"
           python3 tools/mi-router-r3/verify.py "$RUNNER_TEMP/compiled/unverified" "$RUNNER_TEMP/delivery" 25.12.6 6.12.112 --image-only
-          cp "$RUNNER_TEMP/compiled/kernel.config" tools/mi-router-r3/25.12.6/README.md "$RUNNER_TEMP/delivery/"
+          cp tools/mi-router-r3/25.12.6/README.md "$RUNNER_TEMP/delivery/"
           cd "$RUNNER_TEMP/delivery"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
       - uses: actions/upload-artifact@v4
