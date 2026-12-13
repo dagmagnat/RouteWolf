@@ -16,7 +16,7 @@ jobs:
         with:
           name: mi-router-r3-openwrt-25.12.6
           path: ${{ runner.temp }}/compiled
-          run-id: 49029120174
+          run-id: 49149439985
           github-token: ${{ github.token }}
       - name: Install firmware inspection tools
         run: |
