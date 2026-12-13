@@ -16,21 +16,21 @@ jobs:
         with:
           name: mi-router-r3-openwrt-24.10.8
           path: ${{ runner.temp }}/compiled
-          run-id: 49028411191
+          run-id: 49149435949
           github-token: ${{ github.token }}
       - name: Install firmware inspection tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq squashfs-tools qemu-user
           git clone --quiet https://github.com/openwrt/fwtool.git "$RUNNER_TEMP/fwtool"
-          git -C "$RUNNER_TEMP/fwtool" checkout --quiet 8f7fe925ca205c8e8e2d0d1b16218c1e148d5173
+          git -C "$RUNNER_TEMP/fwtool" checkout --quiet 04cd252e4e9394ffacd51f56f1f124abc534f715
           mkdir -p staging_dir/host/bin
           cc -O2 "$RUNNER_TEMP/fwtool/fwtool.c" -o staging_dir/host/bin/fwtool
       - name: Verify the exact compiled images
         run: |
           mkdir -p "$RUNNER_TEMP/delivery"
           python3 tools/mi-router-r3/verify.py "$RUNNER_TEMP/compiled/unverified" "$RUNNER_TEMP/delivery" 24.10.8 6.6.144
-          cp "$RUNNER_TEMP/compiled/kernel.config" tools/mi-router-r3/24.10.8/README.md "$RUNNER_TEMP/delivery/"
+          cp tools/mi-router-r3/24.10.8/README.md "$RUNNER_TEMP/delivery/"
           cd "$RUNNER_TEMP/delivery"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
       - uses: actions/upload-artifact@v4
