@@ -1039,7 +1039,6 @@ function listPanel(result, save, action) {
         ++previewGeneration;
         editing = sourceMode.value = mode;
         const readOnly = mode === 'default';
-        exclusions.hidden = !readOnly;
         for (const [key, , placeholder] of localLists) {
             fields[key].readOnly = readOnly;
             fields[key].placeholder = readOnly ? '' : placeholder;
@@ -1052,25 +1051,50 @@ function listPanel(result, save, action) {
             }
         }
     }
-    function editExclusions() {
+    function editLists() {
+        readFields();
         const inputs = {};
-        const cards = localLists.map(([key, label]) => {
-            inputs[key] = E('textarea', { rows: 5, maxlength: maxListBytes, spellcheck: false });
-            inputs[key].value = drafts['exclude_' + key];
-            return E('label', {}, [label, inputs[key]]);
+        const sections = [
+            { prefix: '', title: _('Свои записи'),
+                hint: _('Добавьте свои домены и IP. При включённых списках проекта они дополняют библиотеку и имеют приоритет над исключениями.') },
+            { prefix: 'exclude_', title: _('Исключения из библиотеки'),
+                hint: _('Укажите домены и IP, которые нужно исключить из списков проекта.') }
+        ].map(({ prefix, title, hint }) => {
+            const cards = localLists.map(([key, label, placeholder]) => {
+                const field = prefix + key;
+                const input = E('textarea', { rows: 5, maxlength: maxListBytes, placeholder, spellcheck: false });
+                input.value = drafts[field];
+                inputs[field] = input;
+                return E('label', {}, [label, input]);
+            });
+            return { title, content: E('div', {}, [
+                E('p', {}, [hint]),
+                E('div', { class: 'rw-list-grid' }, cards)
+            ]) };
         });
-        ui.showModal(_('Исключения из библиотеки'), [
-            E('p', {}, [_('Уберите из библиотечного набора домены и адреса. После редактирования нажмите «Применить списки».')]),
-            E('div', { class: 'rw-list-grid' }, cards),
+        function selectSection(index) {
+            sections.forEach(({ content }, i) => {
+                content.hidden = i !== index;
+                selectors[i].setAttribute('aria-pressed', String(i === index));
+            });
+        }
+        const selectors = sections.map(({ title }, index) => button(title, () => selectSection(index)));
+        selectSection(0);
+        ui.showModal(_('Редактировать списки'), [
+            E('div', { class: 'rw-list-editor-switch', role: 'group', 'aria-label': _('Раздел редактора списков') }, selectors),
+            ...sections.map(({ content }) => content),
+            E('p', { class: 'rw-list-hint' }, [_('Сохраните правки и нажмите «Применить списки», чтобы загрузить их на роутер.')]),
             E('div', { class: 'rw-actions rw-activate-actions' }, [
-                button(_('Сохранить'), () => {
-                    for (const [key] of localLists)
-                        drafts['exclude_' + key] = inputs[key].value;
+                button(_('Сохранить правки'), () => {
+                    for (const [field, input] of Object.entries(inputs))
+                        drafts[field] = input.value;
+                    if (editing === 'local')
+                        localLists.forEach(([key]) => { fields[key].value = drafts[key]; });
                     ui.hideModal();
                 }, true),
                 button(_('Закрыть'), () => ui.hideModal())
             ])
-        ], 'rw-activate-modal', 'rw-exclusion-modal');
+        ], 'rw-list-editor-modal');
     }
     function cleanDraft(key, field, value) {
         const cleaned = cleanList(key, value);
@@ -1124,8 +1148,7 @@ function listPanel(result, save, action) {
         readFields();
         showFields(sourceMode.value);
     });
-    const exclusions = button(_('Редактировать исключения'), editExclusions);
-    exclusions.hidden = true;
+    const listEditor = button(_('Редактировать списки'), editLists);
     const cards = localLists.map(([key, label, placeholder]) => {
         const area = E('textarea', { rows: 6, maxlength: maxListBytes, placeholder, spellcheck: false });
         area.value = drafts[key];
@@ -1151,7 +1174,7 @@ function listPanel(result, save, action) {
         E('p', { class: 'rw-list-hint' }, [(result.backup_mode || result.mode) === 'inverse' ?
             _('Библиотека и свои списки задают прямой выход через WAN. Исключение убирает запись из библиотеки, а свои записи имеют приоритет.') :
             _('В выборочном режиме исключения отправляются через WAN. Если запись есть и в своих списках, она идёт через туннель. Обновление библиотеки сохраняет свои записи и исключения.')]),
-        E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, exclusions]),
+        E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, listEditor]),
         E('div', { class: 'rw-list-grid' }, cards),
         checkStatus,
         E('div', { class: 'rw-list-grid rw-list-actions' }, [

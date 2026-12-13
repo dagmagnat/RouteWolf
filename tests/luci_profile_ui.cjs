@@ -21,7 +21,7 @@ const assert = require('assert/strict');
             const delay = window.setTimeout.bind(window);
             window.setTimeout = (fn, ms, ...args) => delay(fn, window.fastPoll && ms === 1000 ? 5 : ms, ...args);
             window.state = { project_auth: true, active_profile: 'a', backup_profile: 'b', link_state: 'active', protocol: 'amneziawg', tunnel: 'awgui0', ram: 40, version: 'v60-luci', channel: 'testing', paused: false, interfaces: [] };
-            const records = { ui: { preferred_profile: 'a' }, a: { '.name': 'a', '.type': 'profile', name: 'AWG A', protocol: 'amneziawg' }, b: { '.name': 'b', '.type': 'profile', name: 'AWG B', protocol: 'amneziawg' } };
+            const records = { ui: { preferred_profile: 'a', domains: 'existing.example', exclude_domains: 'old.example' }, a: { '.name': 'a', '.type': 'profile', name: 'AWG A', protocol: 'amneziawg' }, b: { '.name': 'b', '.type': 'profile', name: 'AWG B', protocol: 'amneziawg' } };
             const E = (tag, attrs, children) => {
                 const n = document.createElement(tag);
                 for (const [k, v] of Object.entries(attrs || {})) {
@@ -43,7 +43,12 @@ const assert = require('assert/strict');
                 case 'preflight':
                     if (window.failPreflight) throw new Error('Preflight unavailable');
                     return { missing: ['kmod-amneziawg'] };
-                case 'job': window.testJob = args; window.calls.push(args); return true;
+                case 'job':
+                    if (args[0] === 'local_lists')
+                        window.appliedLists = structuredClone(records.ui);
+                    window.testJob = args;
+                    window.calls.push(args);
+                    return true;
                 case 'job_status':
                     if (window.longPolls > 0) { window.longPolls--; return { running: true, phase: 'packages' }; }
                     if (window.reconnects > 0) { window.reconnects--; throw new Error('Connection interrupted'); }
@@ -53,7 +58,7 @@ const assert = require('assert/strict');
                     else if (window.testJob[0] === 'backup') window.state.backup_profile = window.testJob[1] === 'none' ? '' : window.testJob[1];
                     else if (window.testJob[0] === 'clear_primary') { window.state.active_profile = ''; window.state.tunnel = ''; }
                     return { running: false, result: '0', action: window.testJob[0], phase: 'done' };
-                case 'library': return { entries: [], total: 0 };
+                case 'library': return args[0] === 'domains' ? { entries: [{ value: 'library.example' }], total: 1 } : { entries: [], total: 0 };
                 default: return {};
                 }
             } };
@@ -83,12 +88,45 @@ const assert = require('assert/strict');
         const cols = await page.locator('.rw-list-grid').first().locator(':scope > div').evaluateAll(ns => ns.map(n => { const b = n.getBoundingClientRect(); return { x: b.x, w: b.width }; }));
         cols.forEach((b, i) => { assert(Math.abs(b.x - boxes[i].x) < 1); assert(Math.abs(b.w - boxes[i].w) < 1); });
 
+        const modal = page.locator('#modal');
+        const editor = page.getByRole('button', { name: 'Редактировать списки', exact: true });
+        const own = modal.getByRole('button', { name: 'Свои записи', exact: true });
+        const excluded = modal.getByRole('button', { name: 'Исключения из библиотеки', exact: true });
+        const domains = modal.getByRole('textbox', { name: 'Домены', exact: true });
+        await editor.click();
+        await page.setViewportSize({ width: 390, height: 900 });
+        const editorBox = await modal.boundingBox();
+        assert(editorBox.x >= 0 && editorBox.x + editorBox.width <= 390);
+        await page.setViewportSize({ width: 1280, height: 1000 });
+        assert.equal(await domains.inputValue(), 'existing.example');
+        await domains.fill('existing.example\nnew.example');
+        await modal.getByRole('textbox', { name: 'IPv4 / CIDR', exact: true }).fill('192.0.2.0/24');
+        await excluded.click();
+        assert.equal(await domains.inputValue(), 'old.example');
+        await domains.fill('old.example\nblocked.example');
+        await own.click();
+        assert.equal(await domains.inputValue(), 'existing.example\nnew.example');
+        await modal.getByRole('button', { name: 'Сохранить правки', exact: true }).click();
+        assert.equal(await page.evaluate(() => window.appliedLists), undefined);
+        await editor.click();
+        await domains.fill('discarded.example');
+        await modal.getByRole('button', { name: 'Закрыть', exact: true }).click();
+        assert.equal(await page.locator('.rw-list-grid textarea').first().inputValue(), 'library.example');
+        await page.getByRole('button', { name: 'Применить списки', exact: true }).click();
+        await page.waitForFunction(() => window.appliedLists &&
+            document.querySelector('.rw-job-badge').textContent === 'Готово');
+        const lists = await page.evaluate(() => window.appliedLists);
+        assert.equal(lists.project_lists, '1');
+        assert.equal(lists.domains, 'existing.example\nnew.example');
+        assert.equal(lists.ipv4, '192.0.2.0/24');
+        assert.equal(lists.exclude_domains, 'old.example\nblocked.example');
+        await page.evaluate(() => { window.calls.length = 0; window.modalCount = 0; });
+
         await page.locator('#rw-tab-profiles').click();
         await page.selectOption('#rw-primary-profile', 'b');
         assert.equal(await page.locator('#rw-backup-profile').inputValue(), 'a');
         await page.evaluate(() => window.holdJob = true);
         await page.getByRole('button', { name: 'Применить профили', exact: true }).click();
-        const modal = page.locator('#modal');
         assert.equal(await page.evaluate(() => window.modalCount), 1);
         assert(await modal.getByRole('button', { name: 'Закрыть', exact: true }).isDisabled());
         assert(await page.locator('.rw-luci').evaluate(n => n.inert));
