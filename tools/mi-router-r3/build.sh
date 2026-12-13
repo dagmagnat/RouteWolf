@@ -50,6 +50,11 @@ if [[ -n "${CCACHE_DIR:-}" ]]; then
     printf 'CONFIG_CCACHE_DIR="%s"\n' "$CCACHE_DIR" >> .config
 fi
 make defconfig
+if [[ "$version" != 23.05.6 ]]; then
+    for pkg in sing-box jq kmod-nft-tproxy coreutils-base64 bind-dig; do
+        grep -Fxq "CONFIG_PACKAGE_$pkg=y" .config || { echo "Missing Podkop dependency $pkg" >&2; exit 1; }
+    done
+fi
 grep -Fxq 'CONFIG_PACKAGE_kmod-wireguard=m' .config
 for option in CONFIG_TARGET_ramips_mt7620_DEVICE_xiaomi_miwifi-r3 CONFIG_PACKAGE_kmod-rt2800-soc \
     CONFIG_PACKAGE_kmod-mt76x2 CONFIG_PACKAGE_kmod-amneziawg CONFIG_PACKAGE_amneziawg-tools \
