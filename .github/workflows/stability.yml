@@ -7,6 +7,20 @@ on:
 permissions:
   contents: read
 jobs:
+  profile-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --prefix /tmp/routewolf-ui playwright@1.65.2
+          /tmp/routewolf-ui/node_modules/.bin/playwright install --with-deps chromium
+      - name: Check immediate profile application, progress and errors
+        run: NODE_PATH=/tmp/routewolf-ui/node_modules node tests/luci_profile_ui.cjs
   runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 10

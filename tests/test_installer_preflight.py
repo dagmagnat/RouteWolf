@@ -22,6 +22,83 @@ def run(body, *names):
 
 
 class InstallerPreflightTests(unittest.TestCase):
+    def test_rd03v2_repo_requires_the_tested_firmware_and_feed(self):
+        repo = 'https://adcds.github.io/openwrt-xiaomi-ax3000t-rd03v2/v2/v2.1.4/packages.adb'
+        helper = function('routewolf_rd03v2_repo')
+        for path, name in (
+            ('/etc/openwrt_release', 'openwrt_release'),
+            ('/etc/rd03v2-release', 'rd03v2-release'),
+            ('/tmp/sysinfo/board_name', 'board'),
+            ('/etc/apk/repositories.d/distfeeds.list', 'feeds'),
+        ):
+            helper = helper.replace(path, f'"$TEST_ROOT/{name}"')
+        fixture = {
+            'openwrt_release': (
+                "DISTRIB_REVISION='r0+38072-a673900609'\n"
+                "DISTRIB_TARGET='qualcommax/ipq50xx'\n"
+                "DISTRIB_ARCH='aarch64_cortex-a53'\n"
+            ),
+            'rd03v2-release': f"RD03V2_TAG='v2.1.4'\nRD03V2_REPO='{repo}'\n",
+            'board': 'xiaomi,mi-router-ax3000t-v2\n',
+            'feeds': repo + '\n',
+        }
+        cases = (
+            (None, '', ''),
+            ('openwrt_release', 'r0+38072-a673900609', 'r0+38073-other'),
+            ('openwrt_release', 'qualcommax/ipq50xx', 'mediatek/filogic'),
+            ('openwrt_release', 'aarch64_cortex-a53', 'aarch64_cortex-a7'),
+            ('rd03v2-release', "TAG='v2.1.4'", "TAG='v2.1.3'"),
+            ('rd03v2-release', repo, repo + '.other'),
+            ('board', 'router-ax3000t-v2', 'router-ax3000t'),
+            ('feeds', repo, '# ' + repo),
+            ('kernel', '6.18.55', '6.18.56'),
+        )
+        for file, value, replacement in cases:
+            with self.subTest(file=file, value=value), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for name, contents in fixture.items():
+                    (root / name).write_text(contents.replace(value, replacement) if name == file else contents)
+                result = subprocess.run(
+                    ['sh', '-s'],
+                    input=helper + '\nuname() { echo "$TEST_KERNEL"; }\nroutewolf_rd03v2_repo\n',
+                    env=dict(os.environ, TEST_ROOT=directory,
+                             TEST_KERNEL=replacement if file == 'kernel' else '6.18.55'),
+                    text=True, capture_output=True, timeout=10,
+                )
+                self.assertEqual(result.returncode == 0, file is None, result.stderr)
+                self.assertEqual(result.stdout.strip(), repo if file is None else '')
+
+    def test_rd03v2_standard_requires_exact_board_revision_and_abi(self):
+        platform = Path(__file__).resolve().parents[1] / 'platforms/rd03v2-v1.14-standard'
+        helper = (platform / 'install-deps.sh').read_text(encoding='utf-8')
+        probe = helper[helper.index('kernel_version='):helper.index('\naction=')].replace(
+            '/tmp/sysinfo/board_name', '"$TEST_ROOT/board"').replace(
+            '/etc/openwrt_release', '"$TEST_ROOT/release"')
+        abi = '6.12.94~22588d2e9f0a25da3a9864a6592f9e13-r1'
+        release = ("DISTRIB_REVISION='r35297-25ee12629e'\n"
+                   "DISTRIB_TARGET='qualcommax/ipq50xx'\n"
+                   "DISTRIB_ARCH='aarch64_cortex-a53'\n")
+        for bad in (None, 'board', 'revision', 'target', 'arch', 'kernel', 'abi'):
+            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                board = 'xiaomi,mi-router-ax3000t-v2' if bad != 'board' else 'xiaomi,mi-router-ax3000t'
+                (root / 'board').write_text(board + '\n', newline='\n')
+                original = {'revision': 'r35297-25ee12629e',
+                            'target': 'qualcommax/ipq50xx', 'arch': 'aarch64_cortex-a53'}.get(bad)
+                (root / 'release').write_text(release.replace(original, 'unmatched') if original else release,
+                                              newline='\n')
+                result = subprocess.run(
+                    ['sh', '-s'], input=probe + """
+uname() { printf '%s\\n' "$TEST_RELEASE"; }
+apk() { printf 'kernel-%s aarch64_cortex-a53 [installed]\\n' "$TEST_ABI"; }
+probe
+""", text=True, capture_output=True, timeout=10,
+                    env=dict(os.environ, TEST_ROOT=root.as_posix(),
+                             TEST_RELEASE='6.12.94' if bad != 'kernel' else '6.18.55',
+                             TEST_ABI=abi if bad != 'abi' else '6.12.94~other-r1'),
+                )
+                self.assertEqual(result.returncode == 0, bad is None, result.stderr)
+
     def test_snapshot_requires_exact_device_release_architecture_and_kernel(self):
         cases = (
             ('xiaomi,mi-router-4c', 'ramips/mt76x8', 'mipsel_24kc', 'eafa93300083631197429f2213697d5b'),
@@ -288,11 +365,14 @@ detect_pkg_manager && echo "$PKG_MANAGER"
 
     def test_custom_build_ids_require_exact_external_awg_packages(self):
         result = run(r"""
+routewolf_rd03v2_repo() { [ "${rd03v2:-0}" = 1 ]; }
 ROUTEWOLF_AWG_IPK_DIR=
 if awg_external_build_required 24.10.8; then exit 1; fi
 if awg_external_build_required 25.12.6; then exit 2; fi
 awg_external_build_required 26.04_b202602280042 || exit 3
 awg_external_build_required SNAPSHOT || exit 4
+rd03v2=1
+if awg_external_build_required SNAPSHOT; then exit 6; fi
 ROUTEWOLF_AWG_IPK_DIR=/verified/local/packages
 if awg_external_build_required 26.04_b202602280042; then exit 5; fi
 """, 'awg_external_build_required')
@@ -350,6 +430,7 @@ require_proxy_ram
         result = run(r'''
 awk() { printf '%s\n' "$ram"; }
 msgc() { printf '%s\n' "$2"; }
+routewolf_rd03v2_repo() { return 1; }
 pkg_install() { printf 'install %s\n' "$*"; return 137; }
 pkg_remove() { echo unexpected-removal; exit 99; }
 ram=8191
@@ -363,6 +444,27 @@ install_dnsmasq_full_apk
         self.assertIn('Less than 8 MiB', result.stdout)
         self.assertIn('APK was killed', result.stdout)
         self.assertNotIn('unexpected-removal', result.stdout)
+
+    def test_rd03v2_dnsmasq_replaces_a_pin_after_downloading_packages(self):
+        result = run(r'''
+awk() { echo 32768; }
+msgc() { :; }
+routewolf_rd03v2_repo() { [ "$board" = rd03v2 ]; }
+grep() { [ "$*" = "-q ^dnsmasq= /etc/apk/world" ] && [ "$pin" = yes ]; }
+pkg_install() { printf '%s\n' "$*"; }
+board=rd03v2 pin=yes
+install_dnsmasq_full_apk || exit 1
+pin=no
+install_dnsmasq_full_apk || exit 2
+board=other pin=yes
+install_dnsmasq_full_apk
+''', 'install_dnsmasq_full_apk')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            '--cache-packages --cache-predownload dnsmasq dnsmasq-full',
+            'dnsmasq-full',
+            'dnsmasq-full',
+        ])
 
 
 if __name__ == '__main__':

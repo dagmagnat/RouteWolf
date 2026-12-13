@@ -260,6 +260,7 @@ native_profile() (
         [ "$port" -ge 1 ] || fail 'Port must be greater than zero.'
         mtu=$(routewolf_mtu_or_default "$AWG_MTU" 1280)
         if [ "$tool" = awg ]; then
+            awg_ensure_legacy_command || :
             AWG_PROFILE_MODE=auto
             awg_resolve_profile_version
             capability=$(awg_installed_generation || :)

@@ -15,6 +15,7 @@ def function(name):
     return SOURCE[start:SOURCE.index('\n}\n',start)+3]+'\n'
 
 HELPERS='\n'.join(function(n) for n in [
+    'routewolf_rd03v2_repo',
     'awg_release_generation','awg_supported_profiles','awg_can_install_profile','awg_external_build_required',
     'cfg_get_section_value','cfg_get_endpoint_host','cfg_get_endpoint_port',
     'awg_generation_rank','awg_generation_supports','awg_installed_generation',
@@ -59,6 +60,8 @@ uci() {
 class AwgProfileTests(unittest.TestCase):
     def test_profile_guard_allows_compatible_stack_and_blocks_unavailable_upgrade(self):
         for required, installed, release, expected in (
+            ('1.5', '1.0', '23.05.5', False),
+            ('1.0', '1.0', '23.05.5', True),
             ('3.1', '2.0', '23.05.6', False),
             ('3.1', '', '23.05.6', False),
             ('3.1', '3.1', '23.05.6', True),
@@ -72,6 +75,7 @@ class AwgProfileTests(unittest.TestCase):
 
     def test_catalog_versions_and_supported_profile_lists(self):
         for release, version, profiles in (
+            ('23.05.5', '1.0', '1.0'),
             ('23.05.6', '2.0', '1.0, 1.5, 2.0'),
             ('24.10.7', '2.0', '1.0, 1.5, 2.0'),
             ('24.10.8', '3.1', '1.0, 1.5, 2.0, 3.1'),
@@ -151,11 +155,11 @@ DisableCookies = off''',keepalive='20-30')
         self.assertNotIn('SET:network.awg0.awg_random_trailers',result.stdout)
         self.assertNotIn('SET:network.awg0.awg_header_protection_key',result.stdout)
 
-    def test_basic_profile_is_explicitly_ambiguous_and_uses_15_compatibility(self):
+    def test_basic_profile_requires_only_legacy_compatibility(self):
         result=self.profile()
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        self.assertIn('cannot be distinguished',result.stdout)
-        self.assertIn('PROFILE:1.5',result.stdout)
+        self.assertIn('minimum required compatibility is 1.0',result.stdout)
+        self.assertIn('PROFILE:1.0',result.stdout)
         self.assertNotIn('SET:',result.stdout)
 
     def test_manual_legacy_mode_preserves_old_profile(self):
@@ -261,6 +265,37 @@ install_awg_packages
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('support 3.1; installation is skipped',result.stdout)
         self.assertNotIn('Installing AmneziaWG packages',result.stdout)
+
+    def test_rd03v2_uses_only_its_firmware_feed_and_verifies_installed_awg(self):
+        installer = function('install_awg_packages')
+        start = installer.index('    awg_already_installed() {')
+        end = installer.index('    awg_restore_apk_repo() {', start)
+        installer = installer[:start] + '''
+    awg_already_installed() { return 1; }
+    awg_verify_install() { echo verify; [ "$TEST_VERIFY" = pass ]; }
+''' + installer[end:]
+        script = installer + '''
+detect_pkg_manager() { PKG_MANAGER=apk; }
+routewolf_rd03v2_repo() { echo https://example.invalid/adcds/packages.adb; }
+awg_installed_generation() { echo 3.1; }
+pkg_install() { printf 'install %s\n' "$*"; [ "$TEST_INSTALL" = pass ]; }
+awg_openwrt_version() { exit 99; }
+AWG_PROFILE_VERSION=3.1
+echo "catalog:$(awg_release_generation SNAPSHOT)"
+if awg_external_build_required SNAPSHOT; then exit 2; fi
+install_awg_packages
+'''
+        for install, verify in (('pass', 'pass'), ('fail', 'pass'), ('pass', 'fail')):
+            with self.subTest(install=install, verify=verify):
+                result = self.shell(script, extra_env={'TEST_INSTALL': install, 'TEST_VERIFY': verify})
+                self.assertEqual(result.returncode == 0, install == verify == 'pass', result.stdout + result.stderr)
+                self.assertIn('catalog:3.1', result.stdout)
+                self.assertIn(
+                    'install --repositories-file /dev/null --repository '
+                    'https://example.invalid/adcds/packages.adb amneziawg-tools kmod-amneziawg',
+                    result.stdout,
+                )
+                self.assertEqual('verify' in result.stdout.splitlines(), install == 'pass')
 
     def test_apk_dispatcher_selects_31_feed_for_31_profile(self):
         installer=function('install_awg_packages')

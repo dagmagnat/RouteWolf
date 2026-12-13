@@ -905,12 +905,12 @@ function listAddress(kind, address) {
     }
 }
 
-function cleanList(kind, draft) {
+function cleanList(kind, draft, excluded) {
     const retained = [];
     const removed = [];
     const records = [];
     const bits = kind === 'ipv4' ? 32 : 128;
-    const minimum = kind === 'ipv4' ? 16 : 32;
+    const minimum = excluded ? 1 : kind === 'ipv4' ? 16 : 32;
     const seen = new Set();
     for (const line of draft.split(/\r?\n/)) {
         const [entry, comment] = line.split(/#(.*)/);
@@ -994,6 +994,8 @@ function listPanel(result, save, action) {
         E('option', { value: 'local' }, [_('Свои записи')])
     ]);
     let editing = 'default';
+    let libraryDrafts = null;
+    let applying = false;
     let opened = false;
     let previewGeneration = 0;
     const changes = {};
@@ -1002,11 +1004,47 @@ function listPanel(result, save, action) {
         if (editing === 'local')
             localLists.forEach(([key]) => { drafts[key] = fields[key].value; });
     }
+    function listRows(key, value) {
+        return new Map(value.split(/\r?\n/).filter(line => line.trim()).map(line => {
+            const entry = line.split('#', 1)[0].trim();
+            const id = key === 'domains' ? entry.toLowerCase().replace(/\.$/, '') : entry.toLowerCase();
+            return [id || line.trim(), line];
+        }));
+    }
+    function readLibraryPage(key) {
+        const preview = previews[key];
+        if (!libraryDrafts || !preview.rows)
+            return;
+        const excludedKey = 'exclude_' + key;
+        const rows = listRows(key, fields[key].value);
+        const own = listRows(key, libraryDrafts[key]);
+        const excluded = listRows(key, libraryDrafts[excludedKey]);
+        for (const [id, line] of preview.rows) {
+            if (rows.has(id))
+                continue;
+            own.delete(id);
+            if (line.split('#', 1)[0].trim())
+                excluded.set(id, id);
+        }
+        for (const [id, line] of rows) {
+            if (preview.rows.has(id) && !own.has(id))
+                continue;
+            own.set(id, line);
+            if (!preview.rows.has(id))
+                excluded.delete(id);
+        }
+        libraryDrafts[key] = Array.from(own.values()).join('\n');
+        libraryDrafts[excludedKey] = Array.from(excluded.values()).join('\n');
+        preview.rows = rows;
+    }
     async function loadPreview(key, offset) {
         const generation = previewGeneration;
         const preview = previews[key];
         const { previous, next, status } = preview;
+        readLibraryPage(key);
+        preview.rows = null;
         previous.disabled = next.disabled = true;
+        fields[key].readOnly = true;
         fields[key].value = '';
         status.textContent = _('Загрузка…');
         try {
@@ -1016,7 +1054,19 @@ function listPanel(result, save, action) {
             const entries = page.entries || [];
             if (!entries.length && offset > 0)
                 return loadPreview(key, 0);
-            fields[key].value = entries.map(entry => entry.value).join('\n');
+            const current = libraryDrafts || drafts;
+            const own = listRows(key, current[key]);
+            const excluded = listRows(key, current['exclude_' + key]);
+            const rows = listRows(key, entries.map(entry => entry.value).join('\n'));
+            for (const id of rows.keys())
+                if (own.has(id) || excluded.has(id))
+                    rows.delete(id);
+            if (offset === 0)
+                for (const [id, line] of own)
+                    rows.set(id, line);
+            preview.rows = rows;
+            fields[key].value = Array.from(rows.values()).join('\n');
+            fields[key].readOnly = !libraryDrafts || applying;
             fields[key].scrollTop = 0;
             status.textContent = page.total ? (offset + 1) + '–' + (offset + entries.length) + ' / ' + page.total :
                 _('В библиотеке нет записей');
@@ -1035,45 +1085,28 @@ function listPanel(result, save, action) {
             next.disabled = false;
         }
     }
-    function showFields(mode) {
+    function showFields(mode, keepPage = false) {
         ++previewGeneration;
         editing = sourceMode.value = mode;
         const readOnly = mode === 'default';
-        exclusions.hidden = !readOnly;
         for (const [key, , placeholder] of localLists) {
-            fields[key].readOnly = readOnly;
-            fields[key].placeholder = readOnly ? '' : placeholder;
+            fields[key].readOnly = readOnly || applying;
+            fields[key].placeholder = readOnly && !libraryDrafts ? '' : placeholder;
+            if (libraryDrafts)
+                fields[key].removeAttribute('maxlength');
+            else
+                fields[key].maxLength = maxListBytes;
             previews[key].navigation.hidden = !readOnly;
+            previews[key].rows = null;
             if (readOnly) {
-                previews[key].offset = 0;
-                loadPreview(key, 0);
+                loadPreview(key, keepPage ? previews[key].offset : 0);
             } else {
                 fields[key].value = drafts[key];
             }
         }
     }
-    function editExclusions() {
-        const inputs = {};
-        const cards = localLists.map(([key, label]) => {
-            inputs[key] = E('textarea', { rows: 5, maxlength: maxListBytes, spellcheck: false });
-            inputs[key].value = drafts['exclude_' + key];
-            return E('label', {}, [label, inputs[key]]);
-        });
-        ui.showModal(_('Исключения из библиотеки'), [
-            E('p', {}, [_('Уберите из библиотечного набора домены и адреса. После редактирования нажмите «Применить списки».')]),
-            E('div', { class: 'rw-list-grid' }, cards),
-            E('div', { class: 'rw-actions rw-activate-actions' }, [
-                button(_('Сохранить'), () => {
-                    for (const [key] of localLists)
-                        drafts['exclude_' + key] = inputs[key].value;
-                    ui.hideModal();
-                }, true),
-                button(_('Закрыть'), () => ui.hideModal())
-            ])
-        ], 'rw-activate-modal', 'rw-exclusion-modal');
-    }
     function cleanDraft(key, field, value) {
-        const cleaned = cleanList(key, value);
+        const cleaned = cleanList(key, value, field.startsWith('exclude_'));
         if (new TextEncoder().encode(cleaned.value).length > maxListBytes)
             throw new Error(_('Список превышает 24 КБ. Добавьте меньше записей.'));
         changes[field] = [...(changes[field] || []), ...cleaned.removed].slice(-200);
@@ -1082,6 +1115,23 @@ function listPanel(result, save, action) {
     function refreshListStatus() {
         const count = Object.values(changes).reduce((total, records) => total + records.length, 0);
         checkStatus.textContent = count ? _('Исключено записей в текущем редакторе: %d.').format(count) : '';
+    }
+    async function applyLists(values) {
+        const cleaned = {};
+        for (const [key] of localLists) {
+            cleaned[key] = cleanDraft(key, key, values[key]);
+            const excluded = 'exclude_' + key;
+            cleaned[excluded] = cleanDraft(key, excluded, values[excluded]);
+        }
+        refreshListStatus();
+        uci.set(settings, 'ui', 'project_lists', useProject.checked ? '1' : '0');
+        Object.entries(cleaned).forEach(([key, value]) => uci.set(settings, 'ui', key, value));
+        await save();
+        Object.assign(drafts, cleaned);
+        libraryDrafts = null;
+        const applied = await action('local_lists');
+        showFields(editing, true);
+        return applied;
     }
     async function showListReport() {
         const details = E('p', {}, [_('Загрузка отчёта библиотеки…')]);
@@ -1124,8 +1174,57 @@ function listPanel(result, save, action) {
         readFields();
         showFields(sourceMode.value);
     });
-    const exclusions = button(_('Редактировать исключения'), editExclusions);
-    exclusions.hidden = true;
+    async function saveAndApply() {
+        localLists.forEach(([key]) => readLibraryPage(key));
+        readFields();
+        applying = true;
+        syncEditor();
+        try {
+            await applyLists(libraryDrafts || drafts);
+        } finally {
+            applying = false;
+            syncEditor();
+        }
+    }
+    const listEditor = button(_('Редактировать списки'), ui.createHandlerFn(null, () => {
+        if (applying)
+            return;
+        if (libraryDrafts)
+            return saveAndApply();
+        readFields();
+        libraryDrafts = { ...drafts };
+        showFields('default', editing === 'default');
+        syncEditor();
+    }));
+    const cancelEdit = button(_('Отмена'), () => {
+        libraryDrafts = null;
+        showFields('default', true);
+        syncEditor();
+    });
+    const editorHint = E('p', { class: 'rw-list-hint', hidden: true }, [
+        _('Удалите ненужные строки или добавьте свои, по одной записи на строку. Правки сохраняются при переходе между страницами.')
+    ]);
+    const browseLibrary = button(_('Загрузить из библиотеки'), () => libraryDialog(addEntries));
+    const importGeo = button(_('Импорт GeoIP / GeoSite'), () => geoDialog(addEntries, result.ipv6_lists));
+    const applyButton = button(_('Применить списки'), ui.createHandlerFn(null, saveAndApply), true);
+    const updateLibrary = button(_('Обновить библиотеку'), ui.createHandlerFn(null, async () => {
+        if (await action('lists') && editing === 'default' && !libraryDrafts)
+            showFields('default');
+    }));
+    function syncEditor() {
+        const active = !!libraryDrafts;
+        listEditor.textContent = active ? _('Сохранить и применить') : _('Редактировать списки');
+        listEditor.classList.toggle('cbi-button-positive', active);
+        listEditor.classList.toggle('cbi-button-action', !active);
+        listEditor.disabled = cancelEdit.disabled = applying;
+        cancelEdit.hidden = editorHint.hidden = !active;
+        for (const control of [sourceMode, useProject, browseLibrary, importGeo, applyButton, updateLibrary])
+            control.disabled = applying || active;
+        for (const [key] of localLists) {
+            previews[key].navigation.inert = applying;
+            fields[key].readOnly = applying || (editing === 'default' && (!active || !previews[key].rows));
+        }
+    }
     const cards = localLists.map(([key, label, placeholder]) => {
         const area = E('textarea', { rows: 6, maxlength: maxListBytes, placeholder, spellcheck: false });
         area.value = drafts[key];
@@ -1143,39 +1242,25 @@ function listPanel(result, save, action) {
     const panel = E('div', {}, [
         E('div', { class: 'rw-list-sources' }, [
             E('label', { class: 'rw-list-checkbox' }, [useProject, _('Использовать списки проекта')]),
-            button(_('Загрузить из библиотеки'), () => libraryDialog(addEntries)),
-            button(_('Импорт GeoIP / GeoSite'), () => geoDialog(addEntries, result.ipv6_lists))
+            browseLibrary,
+            importGeo
         ]),
         result.lists_schedule_available ? actionRow(_('Ночное обновление в 02:00'),
             _('Обновляет библиотеку по времени роутера.'), listSchedule, result.lists_scheduled) : '',
         E('p', { class: 'rw-list-hint' }, [(result.backup_mode || result.mode) === 'inverse' ?
             _('Библиотека и свои списки задают прямой выход через WAN. Исключение убирает запись из библиотеки, а свои записи имеют приоритет.') :
             _('В выборочном режиме исключения отправляются через WAN. Если запись есть и в своих списках, она идёт через туннель. Обновление библиотеки сохраняет свои записи и исключения.')]),
-        E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, exclusions]),
+        E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, listEditor, cancelEdit]),
+        editorHint,
         E('div', { class: 'rw-list-grid' }, cards),
         checkStatus,
         E('div', { class: 'rw-list-grid rw-list-actions' }, [
-            button(_('Применить списки'), ui.createHandlerFn(null, async () => {
-                readFields();
-                for (const [key] of localLists) {
-                    drafts[key] = cleanDraft(key, key, drafts[key]);
-                    drafts['exclude_' + key] = cleanDraft(key, 'exclude_' + key, drafts['exclude_' + key]);
-                }
-                if (editing === 'local')
-                    localLists.forEach(([key]) => { fields[key].value = drafts[key]; });
-                refreshListStatus();
-                uci.set(settings, 'ui', 'project_lists', useProject.checked ? '1' : '0');
-                Object.entries(drafts).forEach(([key, value]) => uci.set(settings, 'ui', key, value));
-                await save();
-                return action('local_lists');
-            }), true),
-            button(_('Обновить библиотеку'), ui.createHandlerFn(null, async () => {
-                if (await action('lists') && editing === 'default')
-                    showFields('default');
-            })),
+            applyButton,
+            updateLibrary,
             button(_('Почему записи пропущены?'), ui.createHandlerFn(null, showListReport))
         ])
     ]);
+    syncEditor();
     return {
         panel,
         open() {
@@ -1520,7 +1605,7 @@ return view.extend({
                 if (!await jobStart(cmd, profile))
                     throw new Error(_('Действие недоступно или уже выполняется другая операция.'));
                 let reconnectAttempts = 0;
-                for (let attempt = 0; attempt < 150; attempt++) {
+                for (let attempt = 0; observer?.wait || attempt < 150; attempt++) {
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     let state;
                     try {
@@ -1598,7 +1683,7 @@ return view.extend({
         }
         const connect = button(_('Активировать профиль'), () => applyProfiles('primary', profileSelect.value), true);
         const saveBackup = button(_('Сохранить резерв'), () => applyProfiles('backup', profileSelect.value), true);
-        const applyBoth = button(_('Применить оба профиля'), () => applyProfiles('both', profileSelect.value), true);
+        const applyBoth = button(_('Применить профили'), () => applyProfiles('both', profileSelect.value), true);
 
         function updateProfileActions() {
             const primary = profileSelect.value;
@@ -1643,21 +1728,111 @@ return view.extend({
             updateBackupChoices(backup);
         }
 
-        async function runProfileJob(cmd, profile) {
-            if (profile === 'none') return action(cmd, profile);
-            progress.textContent = jobPhases.preflight;
+        function profileProgress() {
+            let running = true;
+            let failed = false;
+            let role = '';
+            const history = [];
+            const background = progress.closest('.rw-luci');
+            const wasInert = background?.inert;
+            const stage = E('p', { role: 'status', 'aria-live': 'polite' });
+            const error = E('p', { role: 'alert', hidden: true });
+            const spinner = E('span', { class: 'rw-install-spinner', 'aria-hidden': 'true' });
+            const log = E('pre', { class: 'rw-list-report' });
+            const hint = E('p', {}, [_('Дождитесь завершения установки и проверки туннеля. Действия временно недоступны.')]);
+            const close = button(_('Закрыть'), () => {
+                if (running) return;
+                window.removeEventListener('beforeunload', warn);
+                document.removeEventListener('click', guard, true);
+                document.removeEventListener('keydown', guard, true);
+                if (background) background.inert = wasInert;
+                ui.hideModal();
+            });
+            close.disabled = true;
+            const body = E('div', { class: 'rw-profile-progress', 'aria-busy': 'true', tabindex: '-1' }, [
+                E('div', { class: 'rw-install-progress' }, [spinner, stage]),
+                hint,
+                error,
+                E('details', {}, [E('summary', {}, [_('Сведения об операции')]), log]),
+                E('div', { class: 'rw-activate-actions' }, [close])
+            ]);
+            function warn(event) {
+                if (running) { event.preventDefault(); event.returnValue = ''; }
+            }
+            function guard(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (!running) close.click();
+                } else if (event.key === 'Tab') {
+                    const controls = [...body.querySelectorAll('summary, button:not(:disabled)')];
+                    const index = controls.indexOf(document.activeElement);
+                    const next = controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length];
+                    event.preventDefault();
+                    next?.focus();
+                } else if (!body.contains(event.target)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            }
+            function update(message) {
+                const text = role ? role + ': ' + message : message;
+                stage.textContent = progress.textContent = text;
+                if (history[history.length - 1] !== text) {
+                    history.push(text);
+                    log.textContent = history.join('\n');
+                }
+            }
+            const dialog = {
+                wait: true,
+                role: label => { role = label; update(jobPhases.preflight); },
+                update: state => update(jobPhases[state.phase] || jobPhases.preflight),
+                stage: update,
+                reconnect: () => update(jobPhases['network-restart']),
+                fail: message => {
+                    failed = true;
+                    error.textContent = message;
+                    error.hidden = false;
+                    update(_('Ошибка') + ': ' + message);
+                    showError(message);
+                },
+                finish: success => {
+                    if (success) { role = ''; update(_('Профили применены')); }
+                    else if (!failed) dialog.fail(_('Не удалось применить профили. Проверьте состояние роутера.'));
+                    running = false;
+                    spinner.hidden = true;
+                    close.disabled = false;
+                    body.setAttribute('aria-busy', 'false');
+                    body.dataset.state = success ? 'done' : 'error';
+                    hint.textContent = success ? _('Операция завершена. Можно закрыть окно.')
+                        : _('Сведения об этапах доступны ниже. Если связь прервалась, проверьте состояние роутера перед повторной попыткой.');
+                    close.focus();
+                }
+            };
+            ui.showModal(_('Применение профилей'), [body], 'rw-activate-modal');
+            if (background) background.inert = true;
+            window.addEventListener('beforeunload', warn);
+            document.addEventListener('click', guard, true);
+            document.addEventListener('keydown', guard, true);
+            update(_('Запуск…'));
+            body.focus();
+            return dialog;
+        }
+
+        async function runProfileJob(cmd, profile, dialog) {
+            if (profile === 'none') return action(cmd, profile, false, dialog);
+            dialog.stage(jobPhases.preflight);
             const check = await preflight(profile, cmd === 'backup' ? 'backup' : 'primary');
             if (check.awg_custom_build) throw new Error(jobErrors['awg-custom-build']);
             if (check.awg_blocked) throw new Error(jobErrors['awg-profile-too-new']);
             const packages = [...new Set(check.missing || [])];
             return action(cmd, profile, false, {
+                ...dialog,
                 update: state => {
                     const label = jobPhases[state.phase] || jobPhases.preflight;
-                    progress.textContent = state.phase === 'packages' && packages.length
-                        ? label + ' · ' + packages.join(', ') : label;
-                },
-                reconnect: () => { progress.textContent = jobPhases['network-restart']; },
-                fail: showError
+                    dialog.stage(state.phase === 'packages' && packages.length
+                        ? label + ' · ' + packages.join(', ') : label);
+                }
             });
         }
 
@@ -1670,22 +1845,25 @@ return view.extend({
             updateProfileActions();
             dismissError();
             let success = false;
+            const dialog = profileProgress();
             try {
                 if (mode !== 'backup' && (!primary || mode === 'primary' || primary !== current.active_profile)) {
-                    const applied = primary ? await runProfileJob('activate', primary) : await action('clear_primary');
+                    dialog.role(_('Основной профиль'));
+                    const applied = primary ? await runProfileJob('activate', primary, dialog) : await action('clear_primary', '', false, dialog);
                     if (!applied) return;
                     current = await status();
                     preferred = primary || 'none';
                 }
                 if (mode !== 'primary' && ((mode === 'backup' && backup) || backup !== (current.backup_profile || ''))) {
-                    if (!await runProfileJob('backup', backup || 'none')) return;
+                    dialog.role(_('Резервный профиль'));
+                    if (!await runProfileJob('backup', backup || 'none', dialog)) return;
                     current = await status();
                 }
                 success = true;
             } catch (error) {
-                progress.textContent = '';
-                showError(error.message);
+                dialog.fail(error.message);
             } finally {
+                dialog.finish(success);
                 profileBusy = false;
                 updateProfiles(primary, success && mode !== 'primary' ? current.backup_profile : backup);
                 if (success) awgSupport().then(info => { awgHint.textContent = awgSupportText(info); }).catch(() => {});
@@ -1767,7 +1945,7 @@ return view.extend({
                     ])
                 ]),
                 E('p', { class: 'rw-list-hint' }, [
-                    _('Чтобы поменять профили местами, выберите текущий резерв основным и примените оба профиля.')
+                    _('Чтобы поменять профили местами, выберите текущий резерв основным и нажмите «Применить профили».')
                 ])
             ]);
             const controls = servicePanel(result, action, showError, save);
@@ -1797,7 +1975,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=41' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=42' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],

@@ -198,6 +198,10 @@ for service in $services; do
     rm -f "/etc/init.d/$service"
 done
 rm -f /etc/hotplug.d/iface/30-routewolf-route /etc/hotplug.d/net/30-routewolf-route /etc/hotplug.d/iface/30-vpnroute /etc/hotplug.d/net/30-vpnroute
+if [ -f /etc/routewolf/legacy-awg-command ] &&
+    [ "$(readlink /usr/bin/awg 2>/dev/null)" = /usr/bin/amneziawg ]; then
+    rm -f /usr/bin/awg
+fi
 for command in rw rwrt row; do rm -f "/usr/sbin/$command"; done
 for script in routewolf-route routewolf-status routewolf-update routewolf-stable-update routewolf-reliability routewolf-fetch routewolf-apply routewolf-purge routewolf-youtube routewolf-uninstall routewolf-healthcheck routewolf-watchdog routewolf-awg-watchdog routewolf-diagnose routewolf-load routewolf-diagnose-update routewolf-singbox-update domain-routing-route domain-routing-status routing-openwrt-diagnose routing-openwrt-load routing-openwrt-healthcheck routing-openwrt-update routing-openwrt-uninstall; do
     rm -f "/usr/sbin/$script.sh"

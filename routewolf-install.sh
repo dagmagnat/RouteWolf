@@ -1587,6 +1587,31 @@ routewolf_apply_interface_mtu() {
 
 # Configuration compatibility and installed package capability are different:
 # a 3.1 package may serve an older profile without rewriting its parameters.
+routewolf_rd03v2_standard() {
+    local helper="$SCRIPT_DIR/platforms/rd03v2-v1.14-standard/install-deps.sh"
+    [ -r "$helper" ] || return 1
+    if [ "${1:-probe}" = probe ]; then
+        sh "$helper" probe 2>/dev/null
+    else
+        sh "$helper" "$1"
+    fi
+}
+
+routewolf_rd03v2_repo() {
+    local release=/etc/openwrt_release
+    local repo=https://adcds.github.io/openwrt-xiaomi-ax3000t-rd03v2/v2/v2.1.4/packages.adb
+    [ -r /etc/rd03v2-release ] || return 1
+    [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = xiaomi,mi-router-ax3000t-v2 ] || return 1
+    [ "$(uname -r)" = 6.18.55 ] || return 1
+    grep -Fxq "RD03V2_TAG='v2.1.4'" /etc/rd03v2-release &&
+        grep -Fxq "RD03V2_REPO='$repo'" /etc/rd03v2-release &&
+        grep -Fxq "DISTRIB_REVISION='r0+38072-a673900609'" "$release" &&
+        grep -Fxq "DISTRIB_TARGET='qualcommax/ipq50xx'" "$release" &&
+        grep -Fxq "DISTRIB_ARCH='aarch64_cortex-a53'" "$release" &&
+        grep -Fxq "$repo" /etc/apk/repositories.d/distfeeds.list || return 1
+    printf '%s\n' "$repo"
+}
+
 routewolf_xwrt_build() {
     local release distribution target arch board kernel
     release=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'$/\1/p" /etc/openwrt_release)
@@ -1698,6 +1723,23 @@ awg_generation_rank() {
     case "$1" in 1.0) echo 10 ;; 1.5) echo 15 ;; 2.0) echo 20 ;; 3.1) echo 31 ;; *) echo 0 ;; esac
 }
 
+awg_ensure_legacy_command() {
+    # Older official AWG IPKs install /usr/bin/amneziawg, not awg. Only
+    # expose that package-owned binary when its netifd helper selects it.
+    command -v awg >/dev/null 2>&1 && return 0
+    [ ! -e /usr/bin/awg ] && [ ! -L /usr/bin/awg ] || return 1
+    [ -x /usr/bin/amneziawg ] || return 1
+    pkg_is_installed amneziawg-tools || return 1
+    opkg files amneziawg-tools 2>/dev/null | grep -Fxq /usr/bin/amneziawg || return 1
+    grep -Fxq 'WG=/usr/bin/amneziawg' /lib/netifd/proto/amneziawg.sh || return 1
+    mkdir -p /etc/routewolf || return 1
+    ln -s /usr/bin/amneziawg /usr/bin/awg || return 1
+    if ! printf '%s\n' /usr/bin/amneziawg > /etc/routewolf/legacy-awg-command; then
+        rm -f /usr/bin/awg
+        return 1
+    fi
+}
+
 awg_generation_supports() {
     [ "$(awg_generation_rank "$1")" -ge "$(awg_generation_rank "$2")" ] &&
     [ "$(awg_generation_rank "$1")" -gt 0 ]
@@ -1707,7 +1749,12 @@ awg_generation_supports() {
 # still validates the exact target and kernel ABI before installing a build.
 awg_release_generation() {
     case "$1" in
+        SNAPSHOT)
+            routewolf_rd03v2_standard || routewolf_rd03v2_repo >/dev/null || return 1
+            echo 3.1
+            ;;
         26.10_b202611201234) routewolf_xwrt_build "$1" || return 1; echo 3.1 ;;
+        23.05.5) echo 1.0 ;;
         23.05.6|24.10.[3-7]|25.12.[0-3]) echo 2.0 ;;
         24.10.8|25.12.4|25.12.5) echo 3.1 ;;
         *) return 1 ;;
@@ -1851,9 +1898,8 @@ awg_resolve_profile_version() {
     if [ "$AWG_PROFILE_MODE" = auto ]; then
         AWG_PROFILE_VERSION="$AWG_CONFIG_MIN_VERSION"
         if [ "$AWG_PROFILE_AMBIGUOUS" = 1 ]; then
-            AWG_PROFILE_VERSION=1.5
-            msg "Only basic AWG parameters are present; 1.0/1.5 cannot be distinguished. Using 1.5 compatibility." \
-                "В конфиге только базовые параметры: точно отличить 1.0 от 1.5 нельзя. Выбран режим совместимости 1.5."
+            msg "Only basic AWG parameters are present; minimum required compatibility is 1.0. No newer-only fields were found." \
+                "В конфиге только базовые параметры: достаточно совместимости 1.0. Параметры новых версий не обнаружены."
         fi
     else
         AWG_PROFILE_VERSION="$AWG_PROFILE_MODE"
@@ -2641,6 +2687,10 @@ prepare_install_storage() {
 check_repo() {
     prepare_install_storage || return 1
     ROUTEWOLF_OPKG_PARTIAL=0
+    if routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard check
+        return $?
+    fi
     if routewolf_xwrt_build; then
         routewolf_xwrt_base_ready || {
             msg 'The known X-Wrt build has changed files or missing built-in components. Package feeds were not used.' \
@@ -3382,6 +3432,10 @@ add_tunnel() {
 
 install_dnsmasq_full_apk() {
     local memory status
+    if routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard install
+        return $?
+    fi
     memory=$(awk '/^MemAvailable:/ {print $2; exit}' /proc/meminfo)
     if [ "${memory:-0}" -lt 8192 ]; then
         msgc "$C_RED" "Less than 8 MiB RAM available for dnsmasq-full. Free memory and rerun the installer." \
@@ -3389,9 +3443,14 @@ install_dnsmasq_full_apk() {
         return 1
     fi
 
-    # apk add handles replacement. A separate delete would leave DNS and
-    # DHCP unprotected if fetching or installing the replacement fails.
-    if pkg_install dnsmasq-full; then return 0; else status=$?; fi
+    # ADCDS pins dnsmasq in the world file. Adding its unversioned name lets
+    # dnsmasq-full satisfy that dependency in the same APK transaction.
+    # Download the replacement first while the old resolver is still running.
+    set -- dnsmasq-full
+    if routewolf_rd03v2_repo >/dev/null && grep -q '^dnsmasq=' /etc/apk/world; then
+        set -- --cache-packages --cache-predownload dnsmasq dnsmasq-full
+    fi
+    if pkg_install "$@"; then return 0; else status=$?; fi
     if [ "$status" -eq 137 ] || grep -qw Killed /tmp/routewolf-pkg-install.log 2>/dev/null; then
         msgc "$C_RED" "APK was killed while replacing dnsmasq. Check the kernel log for an out-of-memory event and verify DNS/DHCP before retrying." \
             "APK прерван при замене dnsmasq. Проверьте в журнале ядра, хватило ли RAM, и убедитесь, что DNS/DHCP работает, прежде чем повторять установку."
@@ -3669,6 +3728,10 @@ add_packages() {
     # components. Normal OpenWrt images already provide the shell tools needed
     # by the installer, and extra packages can exhaust a 16 MB flash.
     prepare_install_storage || return 1
+    if routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard install
+        return $?
+    fi
 
     if [ -x /bin/uclient-fetch ] || command -v uclient-fetch >/dev/null 2>&1 ||        command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1; then
         msgc "$C_GREEN"             "No additional base packages are required."             "Дополнительные базовые пакеты не требуются."
@@ -5805,12 +5868,15 @@ awg_external_build_required() {
     # cannot be mapped to another kernel by stripping their suffix.
     [ -z "${ROUTEWOLF_AWG_IPK_DIR:-}" ] || return 1
     [ -n "$1" ] || return 1
+    if [ "$1" = SNAPSHOT ] &&
+        { routewolf_rd03v2_standard || routewolf_rd03v2_repo >/dev/null; }; then return 1; fi
     if [ "$1" = 26.10_b202611201234 ] && routewolf_xwrt_build "$1"; then return 1; fi
     printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && return 1
     return 0
 }
 
 install_awg_packages() {
+    local rd03v2_repo
     AWG_FEED_ROOT="https://slava-shchipunov.github.io/awg-openwrt"
     AWG_LOG="/tmp/routewolf-awg-install.log"
 
@@ -5848,7 +5914,7 @@ install_awg_packages() {
     }
 
     awg_verify_install() {
-        command -v awg >/dev/null 2>&1 || return 1
+        awg_ensure_legacy_command || return 1
         pkg_is_installed amneziawg-tools || return 1
         pkg_is_installed kmod-amneziawg || return 1
         [ -f /lib/netifd/proto/amneziawg.sh ] || \
@@ -6178,6 +6244,7 @@ install_awg_packages() {
     }
 
     AWG_UPGRADE_PACKAGES=0
+    awg_ensure_legacy_command || :
     if awg_already_installed; then
         AWG_VERSION="$(awg_installed_generation)"
         if [ "${FORCE_REINSTALL:-0}" != 1 ] && awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}"; then
@@ -6191,6 +6258,22 @@ install_awg_packages() {
         msg 'Selecting the verified Xiaomi R3 / X-Wrt 26.10 AmneziaWG 3.1 package.' \
             'Выбрана проверенная сборка AmneziaWG 3.1 для Xiaomi R3 / X-Wrt 26.10.'
         routewolf_xwrt_install_awg || return 1
+        awg_verify_install || return 1
+        AWG_VERSION=$(awg_installed_generation) || return 1
+        awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}" || return 1
+        return 0
+    fi
+    if [ "$PKG_MANAGER" = apk ] && routewolf_rd03v2_standard; then
+        routewolf_rd03v2_standard install || return 1
+        awg_verify_install || return 1
+        AWG_VERSION=$(awg_installed_generation) || return 1
+        awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}"
+        return $?
+    fi
+    if [ "$PKG_MANAGER" = apk ] && rd03v2_repo=$(routewolf_rd03v2_repo); then
+        msg 'Installing AmneziaWG from the signed ADCDS RD03v2 repository.' \
+            'Устанавливаю AmneziaWG из подписанного репозитория ADCDS для RD03v2.'
+        pkg_install --repositories-file /dev/null --repository "$rd03v2_repo" amneziawg-tools kmod-amneziawg || return 1
         awg_verify_install || return 1
         AWG_VERSION=$(awg_installed_generation) || return 1
         awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}" || return 1
@@ -6438,7 +6521,13 @@ ID_LIKE_SAFE=" ${ID:-} ${ID_LIKE:-} ${NAME:-} ${OPENWRT_RELEASE:-} "
 case "$VERSION_ID" in
     23|24|25|26) ;;
     *)
-        if echo "$ID_LIKE_SAFE" | grep -qiE 'openwrt|x-wrt|xwrt|immortal'; then
+        if routewolf_rd03v2_standard; then
+            msg 'ADCDS v1.14 Standard detected on Xiaomi AX3000T RD03v2.' \
+                'Обнаружена ADCDS v1.14 Standard на Xiaomi AX3000T RD03v2.'
+        elif routewolf_rd03v2_repo >/dev/null; then
+            msg 'ADCDS v2.1.4 firmware detected on Xiaomi AX3000T RD03v2.' \
+                'Обнаружена прошивка ADCDS v2.1.4 на Xiaomi AX3000T RD03v2.'
+        elif echo "$ID_LIKE_SAFE" | grep -qiE 'openwrt|x-wrt|xwrt|immortal'; then
             msgc "$C_YELLOW" "Unknown OpenWrt-compatible version ($VERSION). Continuing in experimental mode." "Неизвестная OpenWrt-совместимая версия ($VERSION). Продолжаю в экспериментальном режиме."
         else
             msgc "$C_RED" "Script supports OpenWrt 23.05, 24.10 and experimental 25.x/26.x compatible builds." "Скрипт поддерживает OpenWrt 23.05, 24.10 и экспериментально совместимые 25.x/26.x сборки."
