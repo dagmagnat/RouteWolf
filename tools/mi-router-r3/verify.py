@@ -83,11 +83,11 @@ def main(target, output, version, kernel_release, image_only=False):
             tproxy = subprocess.check_output(['unsquashfs', '-cat', str(filesystem),
                                               f'lib/modules/{kernel_release}/nft_tproxy.ko'])
             require(f'vermagic={kernel_release} '.encode() in tproxy, 'TPROXY kernel mismatch')
-            sb = Path(work) / 'sing-box'
-            with sb.open('wb') as binary:
-                subprocess.run(['unsquashfs', '-cat', str(filesystem), 'usr/bin/sing-box'], stdout=binary, check=True)
-            sb.chmod(0o755)
-            emu = ['qemu-mipsel', '-cpu', '24Kc', str(sb)]
+            sysroot = Path(work) / 'sysroot'
+            subprocess.run(['unsquashfs', '-no-progress', '-d', str(sysroot), str(filesystem),
+                            'lib', 'usr/lib', 'usr/bin/sing-box'], check=True)
+            sb = sysroot / 'usr/bin/sing-box'
+            emu = ['qemu-mipsel', '-cpu', '24Kc', '-L', str(sysroot), str(sb)]
             info = subprocess.check_output(emu + ['version'], text=True, timeout=60)
             print(info)
             require(tuple(map(int, info.split()[2].split('.'))) >= (1, 12, 4), 'Old sing-box')
