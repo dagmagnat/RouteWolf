@@ -51,6 +51,11 @@ if [[ -n "${CCACHE_DIR:-}" ]]; then
     printf 'CONFIG_CCACHE_DIR="%s"\n' "$CCACHE_DIR" >> .config
 fi
 make defconfig
+if [[ "$version" != 23.05.6 ]]; then
+    for pkg in sing-box jq kmod-nft-tproxy coreutils-base64 bind-dig; do
+        grep -Fxq "CONFIG_PACKAGE_$pkg=y" .config || { echo "Missing Podkop dependency $pkg" >&2; exit 1; }
+    done
+fi
 grep -Fxq 'CONFIG_PACKAGE_kmod-wireguard=m' .config
 package_manager=opkg
 package_extension=ipk

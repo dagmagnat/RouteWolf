@@ -79,6 +79,24 @@ def main(target, output, version, kernel_release, image_only=False):
         read_squashfs(filesystem, 'www/luci-static/resources/view/amneziawg/status.js')
         read_squashfs(filesystem, 'usr/share/rpcd/ucode/luci.amneziawg')
         json.loads(read_squashfs(filesystem, 'usr/share/rpcd/acl.d/luci-amneziawg.json'))
+        if version != '23.05.6':
+            tproxy = subprocess.check_output(['unsquashfs', '-cat', str(filesystem),
+                                              f'lib/modules/{kernel_release}/nft_tproxy.ko'])
+            require(f'vermagic={kernel_release} '.encode() in tproxy, 'TPROXY kernel mismatch')
+            sb = Path(work) / 'sing-box'
+            with sb.open('wb') as binary:
+                subprocess.run(['unsquashfs', '-cat', str(filesystem), 'usr/bin/sing-box'], stdout=binary, check=True)
+            sb.chmod(0o755)
+            emu = ['qemu-mipsel', '-cpu', '24Kc', str(sb)]
+            info = subprocess.check_output(emu + ['version'], text=True, timeout=60)
+            print(info)
+            require(tuple(map(int, info.split()[2].split('.'))) >= (1, 12, 4), 'Old sing-box')
+            for tag in ('with_quic', 'with_utls', 'with_clash_api'):
+                require(tag in info, 'Missing sing-box feature ' + tag)
+            cfg = Path(work) / 'tproxy.json'
+            cfg.write_text(json.dumps({'inbounds': [{'type': 'tproxy', 'listen': '127.0.0.1',
+                                                      'listen_port': 1602}], 'outbounds': [{'type': 'direct'}]}))
+            subprocess.run(emu + ['check', '-c', str(cfg)], check=True, timeout=60)
         xray = Path(work) / 'xray'
         with xray.open('wb') as binary:
             subprocess.run(['unsquashfs', '-cat', str(filesystem), 'usr/bin/xray'], stdout=binary, check=True)
@@ -100,6 +118,8 @@ def main(target, output, version, kernel_release, image_only=False):
     wanted += ['luci-proto-amneziawg', 'luci-i18n-amneziawg-ru', 'kmod-tun', 'curl', 'xray-core']
     if version == '25.12.6':
         wanted += ['kmod-udptunnel4', 'kmod-udptunnel6']
+    if version != '23.05.6':
+        wanted += 'sing-box jq kmod-nft-tproxy coreutils-base64 bind-dig kmod-nf-tproxy kmod-inet-diag'.split()
     for name in wanted:
         require(name in packages, 'Missing package ' + name)
     abi = packages['kernel']['Version']
