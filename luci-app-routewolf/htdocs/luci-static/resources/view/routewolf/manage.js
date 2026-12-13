@@ -905,12 +905,12 @@ function listAddress(kind, address) {
     }
 }
 
-function cleanList(kind, draft) {
+function cleanList(kind, draft, excluded) {
     const retained = [];
     const removed = [];
     const records = [];
     const bits = kind === 'ipv4' ? 32 : 128;
-    const minimum = kind === 'ipv4' ? 16 : 32;
+    const minimum = excluded ? 1 : kind === 'ipv4' ? 16 : 32;
     const seen = new Set();
     for (const line of draft.split(/\r?\n/)) {
         const [entry, comment] = line.split(/#(.*)/);
@@ -994,6 +994,8 @@ function listPanel(result, save, action) {
         E('option', { value: 'local' }, [_('Свои записи')])
     ]);
     let editing = 'default';
+    let libraryDrafts = null;
+    let applying = false;
     let opened = false;
     let previewGeneration = 0;
     const changes = {};
@@ -1002,11 +1004,47 @@ function listPanel(result, save, action) {
         if (editing === 'local')
             localLists.forEach(([key]) => { drafts[key] = fields[key].value; });
     }
+    function listRows(key, value) {
+        return new Map(value.split(/\r?\n/).filter(line => line.trim()).map(line => {
+            const entry = line.split('#', 1)[0].trim();
+            const id = key === 'domains' ? entry.toLowerCase().replace(/\.$/, '') : entry.toLowerCase();
+            return [id || line.trim(), line];
+        }));
+    }
+    function readLibraryPage(key) {
+        const preview = previews[key];
+        if (!libraryDrafts || !preview.rows)
+            return;
+        const excludedKey = 'exclude_' + key;
+        const rows = listRows(key, fields[key].value);
+        const own = listRows(key, libraryDrafts[key]);
+        const excluded = listRows(key, libraryDrafts[excludedKey]);
+        for (const [id, line] of preview.rows) {
+            if (rows.has(id))
+                continue;
+            own.delete(id);
+            if (line.split('#', 1)[0].trim())
+                excluded.set(id, id);
+        }
+        for (const [id, line] of rows) {
+            if (preview.rows.has(id) && !own.has(id))
+                continue;
+            own.set(id, line);
+            if (!preview.rows.has(id))
+                excluded.delete(id);
+        }
+        libraryDrafts[key] = Array.from(own.values()).join('\n');
+        libraryDrafts[excludedKey] = Array.from(excluded.values()).join('\n');
+        preview.rows = rows;
+    }
     async function loadPreview(key, offset) {
         const generation = previewGeneration;
         const preview = previews[key];
         const { previous, next, status } = preview;
+        readLibraryPage(key);
+        preview.rows = null;
         previous.disabled = next.disabled = true;
+        fields[key].readOnly = true;
         fields[key].value = '';
         status.textContent = _('Загрузка…');
         try {
@@ -1016,7 +1054,19 @@ function listPanel(result, save, action) {
             const entries = page.entries || [];
             if (!entries.length && offset > 0)
                 return loadPreview(key, 0);
-            fields[key].value = entries.map(entry => entry.value).join('\n');
+            const current = libraryDrafts || drafts;
+            const own = listRows(key, current[key]);
+            const excluded = listRows(key, current['exclude_' + key]);
+            const rows = listRows(key, entries.map(entry => entry.value).join('\n'));
+            for (const id of rows.keys())
+                if (own.has(id) || excluded.has(id))
+                    rows.delete(id);
+            if (offset === 0)
+                for (const [id, line] of own)
+                    rows.set(id, line);
+            preview.rows = rows;
+            fields[key].value = Array.from(rows.values()).join('\n');
+            fields[key].readOnly = !libraryDrafts || applying;
             fields[key].scrollTop = 0;
             status.textContent = page.total ? (offset + 1) + '–' + (offset + entries.length) + ' / ' + page.total :
                 _('В библиотеке нет записей');
@@ -1035,69 +1085,28 @@ function listPanel(result, save, action) {
             next.disabled = false;
         }
     }
-    function showFields(mode) {
+    function showFields(mode, keepPage = false) {
         ++previewGeneration;
         editing = sourceMode.value = mode;
         const readOnly = mode === 'default';
         for (const [key, , placeholder] of localLists) {
-            fields[key].readOnly = readOnly;
-            fields[key].placeholder = readOnly ? '' : placeholder;
+            fields[key].readOnly = readOnly || applying;
+            fields[key].placeholder = readOnly && !libraryDrafts ? '' : placeholder;
+            if (libraryDrafts)
+                fields[key].removeAttribute('maxlength');
+            else
+                fields[key].maxLength = maxListBytes;
             previews[key].navigation.hidden = !readOnly;
+            previews[key].rows = null;
             if (readOnly) {
-                previews[key].offset = 0;
-                loadPreview(key, 0);
+                loadPreview(key, keepPage ? previews[key].offset : 0);
             } else {
                 fields[key].value = drafts[key];
             }
         }
     }
-    function editLists() {
-        readFields();
-        const inputs = {};
-        const sections = [
-            { prefix: '', title: _('Свои записи'),
-                hint: _('Добавьте свои домены и IP. При включённых списках проекта они дополняют библиотеку и имеют приоритет над исключениями.') },
-            { prefix: 'exclude_', title: _('Исключения из библиотеки'),
-                hint: _('Укажите домены и IP, которые нужно исключить из списков проекта.') }
-        ].map(({ prefix, title, hint }) => {
-            const cards = localLists.map(([key, label, placeholder]) => {
-                const field = prefix + key;
-                const input = E('textarea', { rows: 5, maxlength: maxListBytes, placeholder, spellcheck: false });
-                input.value = drafts[field];
-                inputs[field] = input;
-                return E('label', {}, [label, input]);
-            });
-            return { title, content: E('div', {}, [
-                E('p', {}, [hint]),
-                E('div', { class: 'rw-list-grid' }, cards)
-            ]) };
-        });
-        function selectSection(index) {
-            sections.forEach(({ content }, i) => {
-                content.hidden = i !== index;
-                selectors[i].setAttribute('aria-pressed', String(i === index));
-            });
-        }
-        const selectors = sections.map(({ title }, index) => button(title, () => selectSection(index)));
-        selectSection(0);
-        ui.showModal(_('Редактировать списки'), [
-            E('div', { class: 'rw-list-editor-switch', role: 'group', 'aria-label': _('Раздел редактора списков') }, selectors),
-            ...sections.map(({ content }) => content),
-            E('p', { class: 'rw-list-hint' }, [_('Сохраните правки и нажмите «Применить списки», чтобы загрузить их на роутер.')]),
-            E('div', { class: 'rw-actions rw-activate-actions' }, [
-                button(_('Сохранить правки'), () => {
-                    for (const [field, input] of Object.entries(inputs))
-                        drafts[field] = input.value;
-                    if (editing === 'local')
-                        localLists.forEach(([key]) => { fields[key].value = drafts[key]; });
-                    ui.hideModal();
-                }, true),
-                button(_('Закрыть'), () => ui.hideModal())
-            ])
-        ], 'rw-list-editor-modal');
-    }
     function cleanDraft(key, field, value) {
-        const cleaned = cleanList(key, value);
+        const cleaned = cleanList(key, value, field.startsWith('exclude_'));
         if (new TextEncoder().encode(cleaned.value).length > maxListBytes)
             throw new Error(_('Список превышает 24 КБ. Добавьте меньше записей.'));
         changes[field] = [...(changes[field] || []), ...cleaned.removed].slice(-200);
@@ -1106,6 +1115,23 @@ function listPanel(result, save, action) {
     function refreshListStatus() {
         const count = Object.values(changes).reduce((total, records) => total + records.length, 0);
         checkStatus.textContent = count ? _('Исключено записей в текущем редакторе: %d.').format(count) : '';
+    }
+    async function applyLists(values) {
+        const cleaned = {};
+        for (const [key] of localLists) {
+            cleaned[key] = cleanDraft(key, key, values[key]);
+            const excluded = 'exclude_' + key;
+            cleaned[excluded] = cleanDraft(key, excluded, values[excluded]);
+        }
+        refreshListStatus();
+        uci.set(settings, 'ui', 'project_lists', useProject.checked ? '1' : '0');
+        Object.entries(cleaned).forEach(([key, value]) => uci.set(settings, 'ui', key, value));
+        await save();
+        Object.assign(drafts, cleaned);
+        libraryDrafts = null;
+        const applied = await action('local_lists');
+        showFields(editing, true);
+        return applied;
     }
     async function showListReport() {
         const details = E('p', {}, [_('Загрузка отчёта библиотеки…')]);
@@ -1148,7 +1174,57 @@ function listPanel(result, save, action) {
         readFields();
         showFields(sourceMode.value);
     });
-    const listEditor = button(_('Редактировать списки'), editLists);
+    async function saveAndApply() {
+        localLists.forEach(([key]) => readLibraryPage(key));
+        readFields();
+        applying = true;
+        syncEditor();
+        try {
+            await applyLists(libraryDrafts || drafts);
+        } finally {
+            applying = false;
+            syncEditor();
+        }
+    }
+    const listEditor = button(_('Редактировать списки'), ui.createHandlerFn(null, () => {
+        if (applying)
+            return;
+        if (libraryDrafts)
+            return saveAndApply();
+        readFields();
+        libraryDrafts = { ...drafts };
+        showFields('default', editing === 'default');
+        syncEditor();
+    }));
+    const cancelEdit = button(_('Отмена'), () => {
+        libraryDrafts = null;
+        showFields('default', true);
+        syncEditor();
+    });
+    const editorHint = E('p', { class: 'rw-list-hint', hidden: true }, [
+        _('Удалите ненужные строки или добавьте свои, по одной записи на строку. Правки сохраняются при переходе между страницами.')
+    ]);
+    const browseLibrary = button(_('Загрузить из библиотеки'), () => libraryDialog(addEntries));
+    const importGeo = button(_('Импорт GeoIP / GeoSite'), () => geoDialog(addEntries, result.ipv6_lists));
+    const applyButton = button(_('Применить списки'), ui.createHandlerFn(null, saveAndApply), true);
+    const updateLibrary = button(_('Обновить библиотеку'), ui.createHandlerFn(null, async () => {
+        if (await action('lists') && editing === 'default' && !libraryDrafts)
+            showFields('default');
+    }));
+    function syncEditor() {
+        const active = !!libraryDrafts;
+        listEditor.textContent = active ? _('Сохранить и применить') : _('Редактировать списки');
+        listEditor.classList.toggle('cbi-button-positive', active);
+        listEditor.classList.toggle('cbi-button-action', !active);
+        listEditor.disabled = cancelEdit.disabled = applying;
+        cancelEdit.hidden = editorHint.hidden = !active;
+        for (const control of [sourceMode, useProject, browseLibrary, importGeo, applyButton, updateLibrary])
+            control.disabled = applying || active;
+        for (const [key] of localLists) {
+            previews[key].navigation.inert = applying;
+            fields[key].readOnly = applying || (editing === 'default' && (!active || !previews[key].rows));
+        }
+    }
     const cards = localLists.map(([key, label, placeholder]) => {
         const area = E('textarea', { rows: 6, maxlength: maxListBytes, placeholder, spellcheck: false });
         area.value = drafts[key];
@@ -1166,39 +1242,25 @@ function listPanel(result, save, action) {
     const panel = E('div', {}, [
         E('div', { class: 'rw-list-sources' }, [
             E('label', { class: 'rw-list-checkbox' }, [useProject, _('Использовать списки проекта')]),
-            button(_('Загрузить из библиотеки'), () => libraryDialog(addEntries)),
-            button(_('Импорт GeoIP / GeoSite'), () => geoDialog(addEntries, result.ipv6_lists))
+            browseLibrary,
+            importGeo
         ]),
         result.lists_schedule_available ? actionRow(_('Ночное обновление в 02:00'),
             _('Обновляет библиотеку по времени роутера.'), listSchedule, result.lists_scheduled) : '',
         E('p', { class: 'rw-list-hint' }, [(result.backup_mode || result.mode) === 'inverse' ?
             _('Библиотека и свои списки задают прямой выход через WAN. Исключение убирает запись из библиотеки, а свои записи имеют приоритет.') :
             _('В выборочном режиме исключения отправляются через WAN. Если запись есть и в своих списках, она идёт через туннель. Обновление библиотеки сохраняет свои записи и исключения.')]),
-        E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, listEditor]),
+        E('div', { class: 'rw-list-sources rw-aligned-controls' }, [sourceMode, listEditor, cancelEdit]),
+        editorHint,
         E('div', { class: 'rw-list-grid' }, cards),
         checkStatus,
         E('div', { class: 'rw-list-grid rw-list-actions' }, [
-            button(_('Применить списки'), ui.createHandlerFn(null, async () => {
-                readFields();
-                for (const [key] of localLists) {
-                    drafts[key] = cleanDraft(key, key, drafts[key]);
-                    drafts['exclude_' + key] = cleanDraft(key, 'exclude_' + key, drafts['exclude_' + key]);
-                }
-                if (editing === 'local')
-                    localLists.forEach(([key]) => { fields[key].value = drafts[key]; });
-                refreshListStatus();
-                uci.set(settings, 'ui', 'project_lists', useProject.checked ? '1' : '0');
-                Object.entries(drafts).forEach(([key, value]) => uci.set(settings, 'ui', key, value));
-                await save();
-                return action('local_lists');
-            }), true),
-            button(_('Обновить библиотеку'), ui.createHandlerFn(null, async () => {
-                if (await action('lists') && editing === 'default')
-                    showFields('default');
-            })),
+            applyButton,
+            updateLibrary,
             button(_('Почему записи пропущены?'), ui.createHandlerFn(null, showListReport))
         ])
     ]);
+    syncEditor();
     return {
         panel,
         open() {

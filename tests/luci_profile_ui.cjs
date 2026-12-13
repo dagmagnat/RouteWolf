@@ -58,7 +58,14 @@ const assert = require('assert/strict');
                     else if (window.testJob[0] === 'backup') window.state.backup_profile = window.testJob[1] === 'none' ? '' : window.testJob[1];
                     else if (window.testJob[0] === 'clear_primary') { window.state.active_profile = ''; window.state.tunnel = ''; }
                     return { running: false, result: '0', action: window.testJob[0], phase: 'done' };
-                case 'library': return args[0] === 'domains' ? { entries: [{ value: 'library.example' }], total: 1 } : { entries: [], total: 0 };
+                case 'library': {
+                    if (args[0] === 'ipv4') return { entries: [{ value: '11.0.0.0/8' }], total: 1 };
+                    if (args[0] !== 'domains') return { entries: [], total: 0 };
+                    const records = ['library.example', 'old.example', ...Array.from({ length: 148 }, (_, i) => `domain-${i}.example`),
+                        'second-page.example', 'keep.example'];
+                    const start = Number(args[2]);
+                    return { entries: records.slice(start, start + Number(args[4])).map(value => ({ value })), total: records.length };
+                }
                 default: return {};
                 }
             } };
@@ -90,36 +97,46 @@ const assert = require('assert/strict');
 
         const modal = page.locator('#modal');
         const editor = page.getByRole('button', { name: 'Редактировать списки', exact: true });
-        const own = modal.getByRole('button', { name: 'Свои записи', exact: true });
-        const excluded = modal.getByRole('button', { name: 'Исключения из библиотеки', exact: true });
-        const domains = modal.getByRole('textbox', { name: 'Домены', exact: true });
-        await editor.click();
-        await page.setViewportSize({ width: 390, height: 900 });
-        const editorBox = await modal.boundingBox();
-        assert(editorBox.x >= 0 && editorBox.x + editorBox.width <= 390);
-        await page.setViewportSize({ width: 1280, height: 1000 });
-        assert.equal(await domains.inputValue(), 'existing.example');
-        await domains.fill('existing.example\nnew.example');
-        await modal.getByRole('textbox', { name: 'IPv4 / CIDR', exact: true }).fill('192.0.2.0/24');
-        await excluded.click();
-        assert.equal(await domains.inputValue(), 'old.example');
-        await domains.fill('old.example\nblocked.example');
-        await own.click();
-        assert.equal(await domains.inputValue(), 'existing.example\nnew.example');
-        await modal.getByRole('button', { name: 'Сохранить правки', exact: true }).click();
-        assert.equal(await page.evaluate(() => window.appliedLists), undefined);
+        const domainColumn = page.locator('.rw-list-grid').first().locator(':scope > div').first();
+        const domains = domainColumn.getByRole('textbox', { name: 'Домены', exact: true });
+        await page.waitForFunction(() => document.querySelector('.rw-list-grid textarea').value.includes('library.example'));
+        const initial = await domains.inputValue();
+        assert(initial.includes('existing.example') && !initial.includes('old.example'));
+        assert.equal(await domains.isEditable(), false);
         await editor.click();
         await domains.fill('discarded.example');
-        await modal.getByRole('button', { name: 'Закрыть', exact: true }).click();
-        assert.equal(await page.locator('.rw-list-grid textarea').first().inputValue(), 'library.example');
-        await page.getByRole('button', { name: 'Применить списки', exact: true }).click();
+        await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-list-grid textarea').value.includes('library.example'));
+        assert.equal(await domains.inputValue(), initial);
+        assert.equal(await page.evaluate(() => window.appliedLists), undefined);
+
+        await editor.click();
+        await page.setViewportSize({ width: 390, height: 900 });
+        const saveLists = page.getByRole('button', { name: 'Сохранить и применить', exact: true });
+        const editorBox = await saveLists.boundingBox();
+        assert(editorBox.x >= 0 && editorBox.x + editorBox.width <= 390);
+        await page.setViewportSize({ width: 1280, height: 1000 });
+        await domains.fill(initial.split('\n').filter(line => line !== 'library.example').concat('new.example').join('\n'));
+        await page.getByRole('textbox', { name: 'IPv4 / CIDR', exact: true }).fill('192.0.2.0/24');
+        await page.getByRole('textbox', { name: 'IPv6 / CIDR', exact: true }).fill('2001:db8::/48');
+        await domainColumn.getByRole('button', { name: 'Дальше', exact: true }).click();
+        await domains.fill('keep.example');
+        await domainColumn.getByRole('button', { name: 'Назад', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-list-grid textarea').value.includes('new.example'));
+        assert(!(await domains.inputValue()).split('\n').includes('library.example'));
+        await saveLists.click();
         await page.waitForFunction(() => window.appliedLists &&
             document.querySelector('.rw-job-badge').textContent === 'Готово');
         const lists = await page.evaluate(() => window.appliedLists);
         assert.equal(lists.project_lists, '1');
         assert.equal(lists.domains, 'existing.example\nnew.example');
         assert.equal(lists.ipv4, '192.0.2.0/24');
-        assert.equal(lists.exclude_domains, 'old.example\nblocked.example');
+        assert.equal(lists.exclude_ipv4, '11.0.0.0/8');
+        assert.equal(lists.ipv6, '2001:db8::/48');
+        assert.equal(lists.exclude_domains, 'old.example\nlibrary.example\nsecond-page.example');
+        assert.deepEqual(await page.evaluate(() => window.calls), [['local_lists', '']]);
+        await page.getByRole('combobox', { name: 'Источник списков' }).selectOption('local');
+        assert.equal(await domains.inputValue(), 'existing.example\nnew.example');
         await page.evaluate(() => { window.calls.length = 0; window.modalCount = 0; });
 
         await page.locator('#rw-tab-profiles').click();
@@ -194,6 +211,6 @@ const assert = require('assert/strict');
         await page.setViewportSize({ width: 390, height: 900 }); await page.locator('#rw-tab-lists').click();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         if (process.env.RW_SCREENSHOTS) await page.screenshot({ path: path.join(process.env.RW_SCREENSHOTS, 'lists-mobile.png'), fullPage: true });
-        console.log('PASS: immediate modal, automatic components, swap, reconnect, failure details, preflight failure, clear primary, navigation lock, tabs and mobile width');
+        console.log('PASS: library edits and one-click apply, profile progression and errors, navigation lock, tabs and mobile width');
     } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exit(1); });
