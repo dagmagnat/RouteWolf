@@ -6471,7 +6471,7 @@ validate_routewolf_installation() {
     fi
 
     if [ "${ROUTEWOLF_SETUP_LUCI:-0}" != 1 ] &&
-        ip route show default 2>/dev/null | grep -Eq ' dev (awg0|wg0|tun[0-9]+|sbtun0|rwsub0|outline0)( |$)'; then
+        /usr/sbin/routewolf-watchdog.sh managed-default; then
         msgc "$C_RED" "Unsafe VPN default route found in main table" "В основной таблице найден опасный маршрут по умолчанию через VPN"
         ip route show default 2>/dev/null || true
         return 1

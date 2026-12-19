@@ -46,6 +46,52 @@ ip() { case "$1" in -4) printf '%s\\n' "$route4" ;; -6) printf '%s\\n' "$route6"
                     f"\nup={up}\nfixture_device={device}\nroute4='{route4}'\nroute6='{route6}'\nwan_event provider_connection\n")
                 self.assertEqual(result.returncode, expected, result.stderr)
 
+    def test_provider_devices_and_route_forms(self):
+        functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
+        result = self.run_shell(functions + """
+DEV=awg0
+ubus() { echo mock; }
+jsonfilter() {
+    case "$2" in '@.up') echo true ;; '@.l3_device') echo "$l3" ;; '@.device') echo "$fallback" ;; esac
+}
+ip() {
+    case "$*" in
+        '-4 route get '*) echo "1.1.1.1 dev modem table $policy" ;;
+        '-4 route show table 200 default') echo 'default dev modem' ;;
+        '-4 route show table main default') echo "$v4" ;;
+        '-4 route show table main 0.0.0.0/1') echo "$fixture_low" ;;
+        '-4 route show table main 128.0.0.0/1') echo "$fixture_high" ;;
+        '-6 route show table main default') echo "$v6" ;;
+    esac
+}
+for l3 in eth1 eth0.35 pppoe-isp l2tp-isp pptp-isp phy0-sta0 usb0 wwan0 mbim0 ncm0 ppp0 dslite-wan map-wan 464-wan wg0 tun0; do
+    v4="default dev $l3"
+    wan_event isp || { echo "$l3"; exit 1; }
+done
+l3=wan6
+v4=
+v6='default from 2001:db8::/64 via fe80::1 dev wan6'
+wan_event isp || exit 2
+v6=
+fixture_low='0.0.0.0/1 via 10.1.1.1 dev tun0'
+fixture_high='128.0.0.0/1 via 10.1.1.1 dev tun1'
+wan_ready && exit 3
+fixture_high='128.0.0.0/1 via 10.1.1.1 dev tun0'
+v4='default dev eth0.42'
+[ "$(uplink_devices 4)" = "$(printf 'tun0\\neth0.42')" ] || exit 4
+DEV=tun0
+[ "$(uplink_devices 4)" = eth0.42 ] || exit 5
+[ "$(uplink_devices 4 managed)" = tun0 ] || exit 6
+fixture_low= fixture_high= v4= l3= fallback=modem policy=200
+wan_event isp || exit 7
+policy=99
+wan_ready && exit 8
+v4='default dev rwsub0'
+wan_ready && exit 9
+exit 0
+""")
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
     def test_existing_secondary_exit_detected_after_primary_disconnect(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
         result = self.run_shell(functions+'''

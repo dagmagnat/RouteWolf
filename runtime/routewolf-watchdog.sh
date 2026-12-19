@@ -189,28 +189,57 @@ configured() {
     [ -n "$DEV" ]
 }
 
+# Only inspect the unmarked router's selected table and main. Never use a
+# default from an arbitrary mark-only VPN table as evidence of WAN readiness.
+wan_routes() {
+    local family=$1 sample low high table
+    case "$family" in
+        4) sample=1.1.1.1; low=0.0.0.0/1; high=128.0.0.0/1 ;;
+        6) sample=2606:4700:4700::1111; low=::/1; high=8000::/1 ;;
+        *) return 2 ;;
+    esac
+    # A local FIB lookup sends no packets. BusyBox may omit the table.
+    table=$(ip "-$family" route get "$sample" 2>/dev/null |
+        awk 'NR==1 {for(i=1;i<NF;i++) if($i=="table"){print $(i+1);exit}}')
+    case "$table" in
+        ''|*[!A-Za-z0-9_.-]*|0|99|196|253|254|255|local|default|main|all|vpn|unspec) ;;
+        *) ip "-$family" route show table "$table" default 2>/dev/null ;;
+    esac
+    ip "-$family" route show table main "$low" 2>/dev/null
+    ip "-$family" route show table main "$high" 2>/dev/null
+    ip "-$family" route show table main default 2>/dev/null
+}
+
 uplink_devices() {
     local family=$1 routed
     case "$family" in 4|6) ;; *) return 2 ;; esac
     routed=$(sed -n "s/^VPN_ROUTE_DEV='\([A-Za-z0-9_.-]*\)'$/\1/p" /etc/routewolf/route.conf 2>/dev/null | head -n 1)
-    # Keep kernel order (preferred routes first) and include equal-cost
-    # next hops. Terminal routes and linkdown devices are not uplinks.
-    ip "-$family" route show table main default 2>/dev/null |
-        awk -v managed="$DEV" -v routed="$routed" '
-            function emit() {
-                if (!down && dev ~ /^[A-Za-z0-9_.-]+$/ && dev != "lo" &&
-                    dev != managed && dev != routed && dev != "rwsub0" &&
-                    dev != "rwsubb0" && !seen[dev]++) print dev
-                dev = ""; down = 0
-            }
-            $1 == "default" || $1 == "nexthop" {
-                for (i = 1; i <= NF; i++) {
-                    if ($i == "nexthop") emit()
-                    if ($i == "dev" && i < NF) dev = $(++i)
-                    if ($i == "linkdown" || $i == "dead") down = 1
+    wan_routes "$family" | awk -v managed="$DEV" -v routed="$routed" -v mode="${2:-}" '
+        function emit() {
+            if (!down && dev ~ /^[A-Za-z0-9_.-]+$/ && dev != "lo") {
+                if (kind==1) low[dev]=1
+                if (kind==2) high[dev]=1
+                if (kind==3 || (low[dev] && high[dev])) {
+                    own=(dev==managed || dev==routed || dev=="rwsub0" || dev=="rwsubb0")
+                    if (own==(mode=="managed") && !seen[dev]++) print dev
                 }
-                emit()
-            }'
+            }
+            dev=""; down=0
+        }
+        $1!="nexthop" {
+            kind=0
+            if ($1=="0.0.0.0/1" || $1=="::/1") kind=1
+            if ($1=="128.0.0.0/1" || $1=="8000::/1") kind=2
+            if ($1=="default" || $1=="0.0.0.0/0" || $1=="::/0") kind=3
+        }
+        kind {
+            for (i=1;i<=NF;i++) {
+                if ($i=="nexthop") emit()
+                if ($i=="dev" && i<NF) dev=$(++i)
+                if ($i=="linkdown" || $i=="dead") down=1
+            }
+            emit()
+        }'
 }
 
 wan_ready() {
@@ -223,12 +252,13 @@ wan_event() {
     status=$(ubus call "network.interface.$1" status 2>/dev/null) || return 1
     [ "$(printf '%s\n' "$status" | jsonfilter -e '@.up')" = true ] || return 1
     device=$(printf '%s\n' "$status" | jsonfilter -e '@.l3_device')
-    [ -n "$device" ] || return 1
+    case "$device" in ''|null) device=$(printf '%s\n' "$status" | jsonfilter -e '@.device') ;; esac
+    case "$device" in ''|null|*[!A-Za-z0-9_.-]*) return 1 ;; esac
     { uplink_devices 4; uplink_devices 6; } | grep -Fxq -- "$device"
 }
 
 preferred_uplinks() {
-    printf '4 %s\n6 %s\n' "$(uplink_devices 4 | head -n 1)" "$(uplink_devices 6 | head -n 1)"
+    printf '4 %s\n6 %s\n' "$(uplink_devices 4)" "$(uplink_devices 6)"
 }
 
 remember_uplinks() {
@@ -288,6 +318,7 @@ run_check() {
 case "$1" in
     uplinks) uplink_devices "${2:-}" ;;
     uplink-ready) wan_ready ;;
+    managed-default) [ -n "$(uplink_devices 4 managed)" ] || [ -n "$(uplink_devices 6 managed)" ] ;;
     wan-up)
         configured || exit 0
         wan_event "${2:-}" || exit 0

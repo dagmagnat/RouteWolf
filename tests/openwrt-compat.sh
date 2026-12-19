@@ -75,6 +75,14 @@ ip -4 route add default dev awgtest metric 99
 ip -4 route del default dev pppoe-fiber
 "$watchdog" uplink-ready
 
+# An independent OpenVPN def1 exit is valid only with both halves.
+ip -4 route add 0.0.0.0/1 dev wwan-test
+[ -z "$("$watchdog" uplinks 4)" ]
+ip -4 route add 128.0.0.0/1 dev wwan-test
+[ "$("$watchdog" uplinks 4)" = wwan-test ]
+ip -4 route del 0.0.0.0/1 dev wwan-test
+ip -4 route del 128.0.0.0/1 dev wwan-test
+
 # Use the firmware's dnsmasq and BusyBox nslookup without extra packages.
 dnsmasq --keep-in-foreground --conf-file=/dev/null --no-resolv --bind-interfaces \
     --listen-address=127.0.0.1 --address=/openwrt.org/192.0.2.42 &
