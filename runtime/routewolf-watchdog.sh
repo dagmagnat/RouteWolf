@@ -15,11 +15,25 @@ UPLINK_STATE='/var/run/routewolf-uplinks'
 log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || echo "$LOG_TAG: $*"; }
 
 lock_or_exit() {
-    if mkdir "$LOCK" 2>/dev/null; then
-        trap 'rmdir "$LOCK" 2>/dev/null' EXIT INT TERM
-    else
-        exit 0
+    local remaining=120
+    if ! mkdir "$LOCK" 2>/dev/null; then
+        # Coalesce WAN events into one waiter. A periodic check can skip.
+        [ "${1:-}" = event ] || exit 0
+        mkdir "$LOCK.retry" 2>/dev/null || exit 0
+        trap 'rmdir "$LOCK.retry" 2>/dev/null' EXIT
+        trap 'exit 1' HUP INT TERM
+        until mkdir "$LOCK" 2>/dev/null; do
+            if [ "$remaining" -le 0 ]; then
+                log "timed out waiting for WAN recheck"
+                exit 1
+            fi
+            sleep 1
+            remaining=$((remaining - 1))
+        done
+        rmdir "$LOCK.retry" 2>/dev/null || :
     fi
+    trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+    trap 'exit 1' HUP INT TERM
 }
 
 fail_open_cleanup() {
@@ -240,7 +254,7 @@ defer_without_wan() {
 run_check() {
     # Cron also runs for manual profiles which have no watchdog.
     configured || return 0
-    lock_or_exit
+    lock_or_exit "${1:-}"
     [ "${1:-}" != boot ] || sleep 30
     remember_uplinks || :
     # PPP negotiation can outlast boot or a network restart. A missing WAN
@@ -277,12 +291,12 @@ case "$1" in
     wan-up)
         configured || exit 0
         wan_event "${2:-}" || exit 0
-        run_check
+        run_check event
     ;;
     wan-down)
         # netifd does not always include the former L3 device on ifdown.
         configured && uplink_changed || exit 0
-        run_check
+        run_check event
     ;;
     status) status ;;
     restart)

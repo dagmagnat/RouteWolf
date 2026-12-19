@@ -67,6 +67,37 @@ exit 0
 ''')
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_busy_watchdog_rechecks_wan_once_after_release(self):
+        prefix, dispatch = WATCHDOG.rsplit('\ncase "$1" in\n', 1)
+        fixture = """
+TYPE=awg
+DEV=awg0
+LOCK=lock
+UNHEALTHY=unhealthy
+mkdir lock
+echo awg0 >unhealthy
+wan_event() { return 0; }
+uplink_changed() { return 0; }
+remember_uplinks() { :; }
+wan_ready() { return 0; }
+route_repair() { :; }
+ensure_boot_enabled() { :; }
+check_or_defer() { echo probe; }
+sleep() {
+    [ -d lock.retry ] || exit 3
+    echo waiting
+    rmdir lock || exit 4
+}
+"""
+        for action in ('wan-up', 'wan-down'):
+            for occupied in (False, True):
+                with self.subTest(action=action, occupied=occupied):
+                    code = prefix + fixture + ('mkdir lock.retry\n' if occupied else '')
+                    code += f'set -- {action} fiber\ncase "$1" in\n' + dispatch
+                    result = self.run_shell(code)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), [] if occupied else ['waiting', 'probe'])
+
     def test_wan_missing_defers_without_restarting_vpn(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
         result = self.run_shell(functions+'''
