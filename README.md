@@ -49,6 +49,12 @@ rw uninstall
 
 [Подробнее о Beta, обновлении и возврате на стабильную версию](TESTING.md).
 
+### Xiaomi Mi Router 4A Gigabit Edition RD05 (Realtek RTL8197F)
+
+| Сборка прошивки | Ядро | Пакеты RouteWolf Beta |
+| --- | --- | --- |
+| [OpenWrt 24.10-SNAPSHOT r0-890a150](platforms/rd05-r0-890a150/README.md) | 6.6.114 | dnsmasq с nftset, AmneziaWG 3.1 через TUN |
+
 ### Xiaomi AX3000T RD03v2 (Qualcomm IPQ5018)
 
 | Сборка прошивки | Ядро | Пакеты RouteWolf Beta |

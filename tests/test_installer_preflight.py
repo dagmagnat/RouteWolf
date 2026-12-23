@@ -22,6 +22,26 @@ def run(body, *names):
 
 
 class InstallerPreflightTests(unittest.TestCase):
+    def test_opkg_dnsmasq_dependency_failure_preserves_working_resolver(self):
+        result = run(r'''
+routewolf_rd05_build() { return 1; }
+routewolf_xwrt_base_ready() { return 1; }
+pkg_is_installed() { return 1; }
+detect_pkg_manager() { PKG_MANAGER=opkg; }
+msgc() { :; }
+opkg_package_command() { [ "$*" = "download dnsmasq-full" ]; }
+quiet_cmd() {
+    [ "$*" = "/tmp/routewolf-dnsmasq-preflight.log opkg --noaction install dnsmasq-full --cache /tmp/" ] || return 1
+    echo simulated
+}
+grep() { [ "$2" = 'Collected errors:|Cannot satisfy|cannot find dependency' ]; }
+pkg_remove() { echo "unexpected removal"; }
+pkg_install() { echo "unexpected installation"; }
+if dnsmasqfull; then exit 1; fi
+''', 'dnsmasqfull')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, 'simulated\n')
+
     def test_rd03v2_repo_requires_the_tested_firmware_and_feed(self):
         repo = 'https://adcds.github.io/openwrt-xiaomi-ax3000t-rd03v2/v2/v2.1.4/packages.adb'
         helper = function('routewolf_rd03v2_repo')
