@@ -1587,6 +1587,37 @@ routewolf_apply_interface_mtu() {
 
 # Configuration compatibility and installed package capability are different:
 # a 3.1 package may serve an older profile without rewriting its parameters.
+routewolf_rd05_build() {
+    [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = xiaomi,r4-rd05 ] &&
+        grep -Fxq "DISTRIB_REVISION='r0-890a150'" /etc/openwrt_release &&
+        grep -Fxq "DISTRIB_TARGET='realtek/rtl8197f'" /etc/openwrt_release &&
+        grep -Fxq "DISTRIB_ARCH='mipsel_24kc'" /etc/openwrt_release &&
+        [ "$(opkg status kernel | sed -n 's/^Version: //p')" = '6.6.114~655b45e08d2b8e0a6ef18fdd2c9c495a-r1' ]
+}
+
+routewolf_rd05_install() (
+    routewolf_rd05_build || exit 1
+    local assets work branch file
+    assets="$SCRIPT_DIR/platforms/rd05-r0-890a150"
+    branch=${ROUTEWOLF_BRANCH:-main}
+    case "$branch" in main|testing) ;; *) exit 1 ;; esac
+    work=$(mktemp -d /tmp/routewolf-rd05.XXXXXX) || exit 1
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+    while read -r digest file; do
+        case "$file" in ''|*[!A-Za-z0-9._~-]*) exit 1 ;; esac
+        if [ -f "$assets/$file" ]; then
+            cp "$assets/$file" "$work/$file" || exit 1
+        else
+            (ulimit -f 4096; download_url_to_file \
+                "https://raw.githubusercontent.com/dagmagnat/RouteWolf/$branch/packages/rd05-r0-890a150/$file" \
+                "$work/$file") || exit 1
+        fi
+    done < "$assets/$1.sha256"
+    (cd "$work" && sha256sum -c "$assets/$1.sha256") || exit 1
+    sh "$assets/install-deps.sh" "$1" "$work"
+)
+
 routewolf_rd03v2_standard() {
     local helper="$SCRIPT_DIR/platforms/rd03v2-v1.14-standard/install-deps.sh"
     [ -r "$helper" ] || return 1
@@ -1750,7 +1781,7 @@ awg_generation_supports() {
 awg_release_generation() {
     case "$1" in
         SNAPSHOT)
-            routewolf_rd03v2_standard || routewolf_rd03v2_repo >/dev/null || return 1
+            routewolf_rd05_build || routewolf_rd03v2_standard || routewolf_rd03v2_repo >/dev/null || return 1
             echo 3.1
             ;;
         26.10_b202611201234) routewolf_xwrt_build "$1" || return 1; echo 3.1 ;;
@@ -3462,7 +3493,12 @@ install_dnsmasq_full_apk() {
 }
 
 dnsmasqfull() {
-    if pkg_is_installed dnsmasq-full; then
+    if routewolf_rd05_build; then
+        if dnsmasq --version 2>/dev/null | grep -Eq '(^|[[:space:]])nftset([[:space:]]|$)'; then
+            return 0
+        fi
+        routewolf_rd05_install dns
+    elif pkg_is_installed dnsmasq-full; then
         msgc "$C_GREEN" "dnsmasq-full is already installed" "dnsmasq-full уже установлен"
     elif routewolf_xwrt_base_ready; then
         msg 'The verified X-Wrt dnsmasq already supports nftset; keeping the built-in binary.' \
@@ -3478,6 +3514,13 @@ dnsmasqfull() {
                 msgc "$C_RED" "Failed to download dnsmasq-full. Check internet, DNS and package repository." "Не удалось скачать dnsmasq-full. Проверьте интернет, DNS и репозиторий пакетов."
                 return 1
             }
+            # OPKG may report unresolved dependencies even when simulation returns zero.
+            if ! quiet_cmd /tmp/routewolf-dnsmasq-preflight.log opkg --noaction install dnsmasq-full --cache /tmp/ ||
+                grep -Eq 'Collected errors:|Cannot satisfy|cannot find dependency' /tmp/routewolf-dnsmasq-preflight.log; then
+                msgc "$C_RED" "Cannot install dnsmasq-full with the configured repositories. The current DNS service was kept." \
+                    "Не удаётся установить dnsmasq-full из настроенных репозиториев. Текущая служба DNS сохранена."
+                return 1
+            fi
             pkg_remove dnsmasq && pkg_install dnsmasq-full --cache /tmp/ || {
                 msgc "$C_RED" "Failed to replace dnsmasq with dnsmasq-full." "Не удалось заменить dnsmasq на dnsmasq-full."
                 return 1
@@ -3731,6 +3774,10 @@ add_packages() {
     if routewolf_rd03v2_standard; then
         routewolf_rd03v2_standard install
         return $?
+    fi
+
+    if routewolf_rd05_build && ! awg_installed_generation >/dev/null 2>&1; then
+        routewolf_rd05_install awg || return 1
     fi
 
     if [ -x /bin/uclient-fetch ] || command -v uclient-fetch >/dev/null 2>&1 ||        command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1; then
@@ -6254,6 +6301,12 @@ install_awg_packages() {
         fi
         AWG_UPGRADE_PACKAGES=1
     fi
+    if routewolf_rd05_build; then
+        routewolf_rd05_install awg || return 1
+        AWG_VERSION=$(awg_installed_generation) || return 1
+        awg_generation_supports "$AWG_VERSION" "${AWG_PROFILE_VERSION:-1.0}"
+        return $?
+    fi
     if routewolf_xwrt_build "$(awg_openwrt_version)"; then
         msg 'Selecting the verified Xiaomi R3 / X-Wrt 26.10 AmneziaWG 3.1 package.' \
             'Выбрана проверенная сборка AmneziaWG 3.1 для Xiaomi R3 / X-Wrt 26.10.'
@@ -6382,6 +6435,7 @@ routewolf_runtime_files_present() {
 }
 
 install_luci_mode() {
+    ROUTEWOLF_SETUP_LUCI=1
     INSTALL_STEP=0
     INSTALL_TOTAL_STEPS=1
     local complete_runtime=0 current pending=/etc/routewolf/luci-setup-pending
@@ -6395,13 +6449,12 @@ install_luci_mode() {
             msg "Save pending network, firewall and DNS changes first." "Сначала сохраните ожидающие изменения сети, firewall и DNS."
             return 1
         }
-        ROUTEWOLF_SETUP_LUCI=1
         TUNNEL=0
         complete_runtime=1
         INSTALL_TOTAL_STEPS=12
         run_step "$(prompt "Checking package repositories" "Проверка репозиториев пакетов")" check_repo || return 1
         run_step "$(prompt "Installing base packages" "Установка базовых пакетов")" add_packages || return 1
-        run_step "$(prompt "Installing dnsmasq-full" "Установка dnsmasq-full")" dnsmasqfull || return 1
+        run_step "$(prompt "Preparing DNS and DHCP" "Подготовка DNS и DHCP")" dnsmasqfull || return 1
         run_step "$(prompt "Configuring the routing rule" "Настройка правила маршрутизации")" add_mark || return 1
         run_step "$(prompt "Configuring domain routing" "Настройка маршрутизации по доменам")" add_set || return 1
         run_step "$(prompt "Configuring dnsmasq" "Настройка dnsmasq")" dnsmasqconfdir || return 1
@@ -6416,8 +6469,13 @@ install_luci_mode() {
     fi
     run_step "$(prompt "Installing the LuCI panel" "Установка панели LuCI")" install_luci_panel || return 1
     if [ "$complete_runtime" = 1 ]; then
-        run_step "$(prompt "Restarting network" "Перезапуск сети")" /etc/init.d/network restart || return 1
-        validate_routewolf_installation || return 1
+        if routewolf_rd05_build; then
+            # Initial LuCI setup leaves WAN in place. LuCI brings up the VPN when a profile is selected.
+            run_step "$(prompt "Checking routing and DNS" "Проверка маршрутизации и DNS")" validate_routewolf_installation || return 1
+        else
+            run_step "$(prompt "Restarting network" "Перезапуск сети")" /etc/init.d/network restart || return 1
+            validate_routewolf_installation || return 1
+        fi
         rm -f "$pending" || return 1
     fi
 }
@@ -6464,7 +6522,11 @@ validate_routewolf_installation() {
         return 1
     }
 
-    if ! ip rule show 2>/dev/null | grep -Eq '^100:.*fwmark 0x1(/0x1)?.*lookup (vpn|99)'; then
+    local check_fwmark=1
+    if [ "${ROUTEWOLF_SETUP_LUCI:-0}" = 1 ] && routewolf_rd05_build && [ ! -s /etc/routewolf/route.conf ]; then
+        check_fwmark=0
+    fi
+    if [ "$check_fwmark" = 1 ] && ! ip rule show 2>/dev/null | grep -Eq '^100:.*fwmark 0x1(/0x1)?.*lookup (vpn|99)'; then
         msgc "$C_RED" "Runtime fwmark rule is missing" "В работающей системе отсутствует правило fwmark"
         ip rule show 2>/dev/null || true
         return 1
@@ -6511,7 +6573,12 @@ validate_routewolf_installation() {
         return 1
     }
 
+    if [ "$check_fwmark" = 1 ]; then
     msgc "$C_GREEN" "Persistent rule, runtime rule, WAN default route, dnsmasq and nft set are valid"         "Постоянное и рабочее правила, WAN-маршрут, dnsmasq и nft-набор проверены"
+    else
+        msgc "$C_GREEN" "WAN, DNS and the nft set are ready. Select a VPN profile in LuCI." \
+            "WAN, DNS и nft-набор работают. Выберите профиль VPN в LuCI."
+    fi
     return 0
 }
 
@@ -6521,7 +6588,10 @@ ID_LIKE_SAFE=" ${ID:-} ${ID_LIKE:-} ${NAME:-} ${OPENWRT_RELEASE:-} "
 case "$VERSION_ID" in
     23|24|25|26) ;;
     *)
-        if routewolf_rd03v2_standard; then
+        if routewolf_rd05_build; then
+            msg 'Xiaomi Mi Router 4A Gigabit RD05 (r0-890a150) detected.' \
+                'Обнаружен Xiaomi Mi Router 4A Gigabit RD05 (r0-890a150).'
+        elif routewolf_rd03v2_standard; then
             msg 'ADCDS v1.14 Standard detected on Xiaomi AX3000T RD03v2.' \
                 'Обнаружена ADCDS v1.14 Standard на Xiaomi AX3000T RD03v2.'
         elif routewolf_rd03v2_repo >/dev/null; then
@@ -6580,7 +6650,7 @@ run_step "$(prompt "Configuring policy routing mark" "Настройка пра�
 run_step "$(prompt "Configuring firewall zone" "Настройка firewall-зоны")" add_zone || exit 1
 run_step "$(prompt "Showing tunnel notes" "Показ подсказок по туннелю")" show_manual || exit 1
 run_step "$(prompt "Creating nft set and mark rule" "Создание nft-набора и правила маркировки")" add_set || exit 1
-run_step "$(prompt "Installing dnsmasq-full" "Установка dnsmasq-full")" dnsmasqfull || exit 1
+run_step "$(prompt "Preparing DNS and DHCP" "Подготовка DNS и DHCP")" dnsmasqfull || exit 1
 run_step "$(prompt "Configuring dnsmasq confdir" "Настройка dnsmasq confdir")" dnsmasqconfdir || exit 1
 run_step "$(prompt "Installing RouteWolf management commands" "Установка команд управления RouteWolf")" install_management_commands || exit 1
 run_step "$(prompt "Configuring lists and RouteWolf service" "Настройка списков и сервиса RouteWolf")" add_routewolf || exit 1
