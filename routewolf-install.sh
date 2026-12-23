@@ -6435,6 +6435,7 @@ routewolf_runtime_files_present() {
 }
 
 install_luci_mode() {
+    ROUTEWOLF_SETUP_LUCI=1
     INSTALL_STEP=0
     INSTALL_TOTAL_STEPS=1
     local complete_runtime=0 current pending=/etc/routewolf/luci-setup-pending
@@ -6448,7 +6449,6 @@ install_luci_mode() {
             msg "Save pending network, firewall and DNS changes first." "Сначала сохраните ожидающие изменения сети, firewall и DNS."
             return 1
         }
-        ROUTEWOLF_SETUP_LUCI=1
         TUNNEL=0
         complete_runtime=1
         INSTALL_TOTAL_STEPS=12
@@ -6469,8 +6469,13 @@ install_luci_mode() {
     fi
     run_step "$(prompt "Installing the LuCI panel" "Установка панели LuCI")" install_luci_panel || return 1
     if [ "$complete_runtime" = 1 ]; then
-        run_step "$(prompt "Restarting network" "Перезапуск сети")" /etc/init.d/network restart || return 1
-        validate_routewolf_installation || return 1
+        if routewolf_rd05_build; then
+            # Initial LuCI setup leaves WAN in place. LuCI brings up the VPN when a profile is selected.
+            run_step "$(prompt "Checking routing and DNS" "Проверка маршрутизации и DNS")" validate_routewolf_installation || return 1
+        else
+            run_step "$(prompt "Restarting network" "Перезапуск сети")" /etc/init.d/network restart || return 1
+            validate_routewolf_installation || return 1
+        fi
         rm -f "$pending" || return 1
     fi
 }
@@ -6517,7 +6522,11 @@ validate_routewolf_installation() {
         return 1
     }
 
-    if ! ip rule show 2>/dev/null | grep -Eq '^100:.*fwmark 0x1(/0x1)?.*lookup (vpn|99)'; then
+    local check_fwmark=1
+    if [ "${ROUTEWOLF_SETUP_LUCI:-0}" = 1 ] && routewolf_rd05_build && [ ! -s /etc/routewolf/route.conf ]; then
+        check_fwmark=0
+    fi
+    if [ "$check_fwmark" = 1 ] && ! ip rule show 2>/dev/null | grep -Eq '^100:.*fwmark 0x1(/0x1)?.*lookup (vpn|99)'; then
         msgc "$C_RED" "Runtime fwmark rule is missing" "В работающей системе отсутствует правило fwmark"
         ip rule show 2>/dev/null || true
         return 1
@@ -6564,7 +6573,12 @@ validate_routewolf_installation() {
         return 1
     }
 
+    if [ "$check_fwmark" = 1 ]; then
     msgc "$C_GREEN" "Persistent rule, runtime rule, WAN default route, dnsmasq and nft set are valid"         "Постоянное и рабочее правила, WAN-маршрут, dnsmasq и nft-набор проверены"
+    else
+        msgc "$C_GREEN" "WAN, DNS and the nft set are ready. Select a VPN profile in LuCI." \
+            "WAN, DNS и nft-набор работают. Выберите профиль VPN в LuCI."
+    fi
     return 0
 }
 
