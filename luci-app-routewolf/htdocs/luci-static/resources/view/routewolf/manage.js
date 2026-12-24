@@ -1375,7 +1375,7 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved) {
     option.modalonly = true;
 
     option = section.option(form.DynamicList, 'dns', _('DNS профиля'),
-        _('До четырёх IP-адресов. DNS провайдера остаётся доступным.'));
+        _('До четырёх IP-адресов. Для доменов через VPN используется DNS профиля, для прямых — системный. Если поле пустое или туннель недоступен, используется системный DNS.'));
     option.datatype = 'ipaddr';
     option.rmempty = true;
     option.modalonly = true;

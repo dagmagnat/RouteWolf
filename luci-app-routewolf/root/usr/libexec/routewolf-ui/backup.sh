@@ -135,6 +135,7 @@ recover_primary() {
         release || return 1
         status checking
     fi
+    /usr/libexec/routewolf-ui/dns.sh sync || :
     control_device "$primary" start >/dev/null 2>&1 || return 1
     deadline=$(($(cut -d. -f1 /proc/uptime)+45))
     while [ "$attempt" -lt 45 ]; do
@@ -369,11 +370,27 @@ read_settings() {
     esac
 }
 
+# Keep the same expiring LAN permission when there is no secondary profile.
+# Never start a reserve or suspend the only tunnel from this branch.
+solo_native() {
+    [ -f "$state/profile-dns" ] && [ -z "$(setting backup_profile)" ] &&
+        [ -n "$(uci -q get "routewolf_ui.$(setting active_profile).dns" || :)" ] &&
+        [ ! -e "$state/paused-route.conf" ] && [ ! -e "$state/paused-singbox" ] || return 1
+    selected_primary
+    case "$primary" in awg*|wg*|tunrw0|tunrw1) ;; *) return 1 ;; esac
+    primary_mode=$(setting active_mode)
+    lan=$(ubus call network.interface.lan status | jsonfilter -e '@.l3_device')
+    case "$lan" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
+    mode=routewolf
+    dev=
+    return 0
+}
+
 monitor() {
     . "$subscription_schedule"
     mkdir -p "$run"
     last_policy=
-    trap 'teardown; rm -f "$run/busy"; exit' HUP INT TERM
+    trap '/usr/libexec/routewolf-ui/dns.sh reset || :; teardown; rm -f "$run/busy"; exit' HUP INT TERM
     failed_since=
     next_start=0
     last_refresh=-1
@@ -394,7 +411,17 @@ monitor() {
                 fi
                 ;;
         esac
-        if ! read_settings; then
+        if solo_native; then
+            if ensure_policy && primary_healthy && renew primary_lans; then
+                status waiting
+                failed_since=
+            elif primary_failure_pending; then
+                status checking
+            else
+                clear_lease primary_lans
+                status wan
+            fi
+        elif ! read_settings; then
             teardown
             status idle
             failed_since=
@@ -480,6 +507,6 @@ monitor() {
 
 case "${1:-}" in
     monitor) monitor ;;
-    stop) teardown "${2:-}" && { [ ! -d "$run" ] || status idle; } ;;
+    stop) /usr/libexec/routewolf-ui/dns.sh reset || :; teardown "${2:-}" && { [ ! -d "$run" ] || status idle; } ;;
     *) exit 2 ;;
 esac
