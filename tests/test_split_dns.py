@@ -31,10 +31,13 @@ class SplitDNS(unittest.TestCase):
 
     def test_inverse_and_full(self):
         rules = render('inverse', ' 10.1.1.1@rwsub0')
-        self.assertIn('server=/#/10.1.1.1@rwsub0', rules)
+        self.assertIn('server=/*t/10.1.1.1@rwsub0', rules)
         self.assertIn('server=/stream.test/#', rules)
         self.assertIn('server=/tv.stream.test/10.1.1.1@rwsub0', rules)
-        self.assertEqual(render('full',' 10.1.1.1@tunrwb'), 'server=/#/10.1.1.1@tunrwb\n')
+        full = render('full',' 10.1.1.1@tunrwb').splitlines()
+        self.assertEqual(len(full), 36)
+        self.assertIn('server=/*t/10.1.1.1@tunrwb',full)
+        self.assertIn('server=/*9/10.1.1.1@tunrwb',full)
 
     def test_no_lease_clears_old_rules(self):
         with tempfile.TemporaryDirectory() as d:

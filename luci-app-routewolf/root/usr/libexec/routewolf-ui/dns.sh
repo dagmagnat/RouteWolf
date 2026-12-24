@@ -78,8 +78,14 @@ domains_for_mode() {
     }
     END {
         count=split(upstream,addr," ")
-        if (mode=="inverse" || mode=="full")
-            for (i=1;i<=count;i++) print "server=/#/" addr[i]
+        # /#/ shares the default resolver pool on dnsmasq 2.93. Match
+        # DNS label endings instead, below every explicit domain rule.
+        if (mode=="inverse" || mode=="full") {
+            endings="abcdefghijklmnopqrstuvwxyz0123456789"
+            for (j=1;j<=length(endings);j++)
+                for (i=1;i<=count;i++)
+                    print "server=/*" substr(endings,j,1) "/" addr[i]
+        }
         if (mode=="full") exit
         for (d in names) {
             direct=(d in exclude && !(d in own))
