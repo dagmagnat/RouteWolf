@@ -23,8 +23,21 @@ render() {
     done
 }
 
+# Early list startup uses umask 077. SIGHUP reads servers-file after
+# dnsmasq has dropped root. Grant traversal only, never listing or writes.
+allow_reload() {
+    local dir=$1 gid
+    [ ! -L "$dir" ] || return 1
+    set -- $(ls -nd "$dir")
+    [ "$1" = drwx------ ] && [ "$3" = 0 ] || return 0
+    gid=$(id -g dnsmasq 2>/dev/null) || return 1
+    [ "$4" = 0 ] || [ "$4" = "$gid" ] || return 1
+    chgrp "$gid" "$dir" && chmod g+x "$dir"
+}
+
 files() {
     mkdir -p /tmp/dnsmasq.d
+    allow_reload /tmp/dnsmasq.d || return 1
     if [ ! -f "$servers" ]; then
         : > "$servers"
         chmod 644 "$servers"
@@ -251,6 +264,7 @@ sync_servers() (
     trap 'rm -f "$tmp"' EXIT
     cat "$@" | domains_for_mode "$mode" "$upstream" > "$tmp"
     dnsmasq --test --conf-file="$tmp" >/dev/null 2>&1 || { reset_dns; return 1; }
+    allow_reload /tmp/dnsmasq.d || return 1
     publish "$tmp" && echo "$key" > "$run/key"
 )
 remove_configuration() {

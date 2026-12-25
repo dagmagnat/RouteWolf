@@ -22,6 +22,20 @@ def render(mode, servers=' 10.77.0.1@awgui0 8.8.8.8@awgui0'):
 
 
 class SplitDNS(unittest.TestCase):
+    @unittest.skipUnless(Path('/.routewolf-test-container').exists(), 'isolated Linux only')
+    def test_reload_permissions(self):
+        with tempfile.TemporaryDirectory() as d:
+            fn = SOURCE[SOURCE.index('allow_reload()'):SOURCE.index('files()')]
+            script = fn + """
+id() { echo 453; }
+chmod 700 .
+allow_reload .
+allow_reload .
+"""
+            subprocess.run(['sh','-eu'], cwd=d, input=script, text=True, check=True)
+            self.assertEqual(Path(d).stat().st_mode & 0o777, 0o710)
+            self.assertEqual(Path(d).stat().st_gid, 453)
+
     def test_selective(self):
         rules = render('routewolf').splitlines()
         self.assertEqual(len(rules), 5)
