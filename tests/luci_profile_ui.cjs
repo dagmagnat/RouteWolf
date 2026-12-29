@@ -88,6 +88,13 @@ const assert = require('assert/strict');
             };
             const L = { resource: () => 'data:text/css,', toArray: x => x == null ? [] : Array.isArray(x) ? x : [x] };
             const app = new Function('view', 'form', 'rpc', 'ui', 'uci', 'poll', 'geoCatalog', 'E', 'L', '_', source)({ extend: x => x }, { Map }, rpc, ui, uci, { add() {} }, {}, E, L, x => x);
+            const choice = new Function('E', source.slice(source.indexOf('function serverChoice('),
+                source.indexOf('function subscriptionExpiry(')) + 'return serverChoice;')(E);
+            const named = choice({ label: '🇩🇪 Berlin', named: true, protocol: 'vless', engine: 'vless' });
+            const plain = choice({ label: 'example.org:443', transport: 'hysteria2', protocol: 'hysteria2', engine: 'singbox' });
+            if (!named.querySelector('.rw-server-flag') || named.textContent.trim() !== 'Berlin · VLESS · Xray' ||
+                plain.textContent !== 'example.org:443 · HYSTERIA2 · sing-box' ||
+                !source.includes('choices[node.id] = serverChoice(node);')) throw Error('Server choice rendering failed');
             document.body.append(await app.render([window.state, {}, {}]));
         }, { source, css });
 

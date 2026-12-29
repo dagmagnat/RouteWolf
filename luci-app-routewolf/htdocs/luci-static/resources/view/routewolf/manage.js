@@ -1501,6 +1501,14 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitc
     return map;
 }
 
+function serverChoice(node) {
+    const engine = node.engine === 'vless' ? 'Xray' : 'sing-box';
+    const parts = [node.label];
+    if (!node.named && node.transport && node.transport !== node.protocol) parts.push(node.transport);
+    if (node.protocol) parts.push(node.protocol.toUpperCase(), engine);
+    return serverLabel(parts.join(' · '));
+}
+
 function serverLabel(label) {
     // A pair of Unicode regional indicators indexes the local 26 × 26 sprite.
     const pieces = label.split(/([\u{1F1E6}-\u{1F1FF}]{2})/u);
@@ -1592,10 +1600,8 @@ async function serverDialog(profile, action, save, current) {
         const activeEngine = uci.get(settings, profile, 'protocol');
         const choices = { auto: activeEngine === 'vless' ? _('Автовыбор · Xray') : _('Автовыбор · sing-box') };
         nodes.forEach(node => {
-            const engine = node.engine === 'vless' ? 'Xray' : 'sing-box';
             if (['vless', 'singbox'].includes(node.engine)) engines.set(node.id, node.engine);
-            const prefix = node.protocol ? node.protocol.toUpperCase() + ' · ' + engine + ' · ' : '';
-            choices[node.id] = prefix + serverLabel(node.named ? node.label : node.label + ' · ' + node.transport);
+            choices[node.id] = serverChoice(node);
         });
         const selected = uci.get(settings, profile, 'preferred_node') || '';
         const value = Object.hasOwn(choices, selected) ? selected : 'auto';
