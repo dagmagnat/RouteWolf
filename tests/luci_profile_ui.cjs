@@ -94,12 +94,15 @@ const assert = require('assert/strict');
         await page.locator('#rw-tab-profiles').click();
         const toggle = page.locator('[data-rw-toggle="a"]');
         assert.equal(await toggle.textContent(), 'Отключить');
+        assert.equal(await toggle.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(167, 47, 59)');
         page.once('dialog', d => d.accept());
         await toggle.click();
         await page.waitForFunction(() => document.querySelector('[data-rw-toggle="a"]').textContent === 'Включить');
+        assert.equal(await toggle.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(38, 119, 69)');
         assert.deepEqual(await page.evaluate(() => window.testJob), ['profile_off', 'a']);
         await toggle.click();
         await page.waitForFunction(() => document.querySelector('[data-rw-toggle="a"]').textContent === 'Отключить');
+        assert.equal(await toggle.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(167, 47, 59)');
         assert.deepEqual(await page.evaluate(() => window.testJob), ['profile_on', 'a']);
         await page.evaluate(() => { window.calls.length = 0; });
 

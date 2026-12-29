@@ -135,11 +135,13 @@ const bulkPageSize = 150;
 const maxListBytes = 24576;
 
 function button(label, callback, accent) {
-    return E('button', {
+    const node = E('button', {
         class: 'btn cbi-button ' + (accent === 'danger' ? 'cbi-button-negative' : accent ? 'cbi-button-positive' : 'cbi-button-action'),
         type: 'button',
         click: callback
     }, [label]);
+    if (accent === 'enable' || accent === 'disable') node.dataset.action = accent;
+    return node;
 }
 
 function activateTabs(tabs, title, progress, toggle, feedback) {
@@ -589,7 +591,7 @@ function servicePanel(result, action, showError, save) {
                 !window.confirm(cmd === 'restart' ? _('Перезапустить действующий туннель?') : _('Перезапустить маршрутизацию RouteWolf?')))
                 return;
             return action(cmd);
-        }))), button(_('Удалить компоненты'), ui.createHandlerFn(null, () => componentsDialog(action)), 'danger')])
+        }), cmd === 'dco_on' ? 'enable' : cmd === 'dco_off' ? 'disable' : null)), button(_('Удалить компоненты'), ui.createHandlerFn(null, () => componentsDialog(action)), 'danger')])
     ]);
 }
 
@@ -1955,6 +1957,7 @@ return view.extend({
             switchStatus.hidden = !current.manual_off;
             document.querySelectorAll('.rw-profile-table [data-rw-toggle]').forEach(node => {
                 const id = node.dataset.rwToggle;
+                node.dataset.action = isOff(id) ? 'enable' : 'disable';
                 node.textContent = isOff(id) ? _('Включить') : _('Отключить');
                 node.disabled = !current.project_auth || (id === current.active_profile && !!current.paused);
             });
@@ -1978,6 +1981,7 @@ return view.extend({
                 } catch (error) { showError(error.message); }
             }));
             node.dataset.rwToggle = id;
+            node.dataset.action = isOff(id) ? 'enable' : 'disable';
             node.disabled = !current.project_auth || (id === current.active_profile && !!current.paused);
             return node;
         }

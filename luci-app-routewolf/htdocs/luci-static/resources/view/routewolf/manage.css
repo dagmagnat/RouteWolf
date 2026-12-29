@@ -73,8 +73,8 @@
     flex:0 0 124px; min-height:40px; margin:0; padding:6px; text-align:center;
     color:#fff !important; border:1px solid transparent !important;
 }
-.rw-luci .rw-control-toggle[data-action="enable"] { background:#267745 !important; }
-.rw-luci .rw-control-toggle[data-action="disable"] { background:#a72f3b !important; }
+.rw-luci button[data-action="enable"] { color:#fff !important; border-color:#267745 !important; background:#267745 !important; }
+.rw-luci button[data-action="disable"] { color:#fff !important; border-color:#a72f3b !important; background:#a72f3b !important; }
 .rw-luci .rw-control-toggle:hover:not(:disabled) { filter:brightness(1.12); }
 .rw-luci .rw-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .rw-luci .rw-service-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; }
