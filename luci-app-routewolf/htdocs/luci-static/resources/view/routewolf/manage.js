@@ -77,6 +77,7 @@ const jobErrors = {
     'profile-dns': _('Не удалось подключить DNS профиля. Проверьте IP-адреса и конфигурацию dnsmasq.'),
     'backup-transition': _('Резервный профиль работает или переключается. Дождитесь завершения проверки либо отключите резерв в «Профилях».'),
     'vpn-down': _('Туннель выключен или ещё не поднялся.'),
+    'wan-busy': _('Идёт проверка подключений. Через несколько секунд обновите снимок.'),
     'wan-missing': _('Нет маршрута в интернет. Проверьте подключение провайдера.'),
     'vpn-busy': _('Идёт автоматическая проверка VPN. Повторите через минуту.'),
     'vpn-probe-unavailable': _('Не удалось создать отдельный маршрут для проверки VPN.'),
@@ -441,7 +442,7 @@ const serviceCategories = [
 ];
 const readDiagnostics = rpc.declare({ object: 'routewolf_ui', method: 'diagnostics', reject: true });
 
-function diagnosticsPanel() {
+function diagnosticsPanel(action) {
     const output = E('div', { class: 'rw-diagnostic-output' });
     let report = null;
     const download = button(_('Скачать отчёт'), () => {
@@ -469,6 +470,12 @@ function diagnosticsPanel() {
                     tunnel.link_up ? _('поднят') : _('не поднят'))]),
                 E('p', {}, [_('Интерфейсы выхода: IPv4 — %s · IPv6 — %s').format(
                     (net.ipv4_devices || []).join(', ') || '—', (net.ipv6_devices || []).join(', ') || '—')]),
+                ...(net.provider_checks || []).map(row => E('p', {}, [
+                    [row.interface, row.protocol, row.device, 'IPv' + row.family,
+                        row.selected ? _('выбран OpenWrt') : '',
+                        row.result === 'failed' ? _('нет ответа') : _('есть ответ по %s').format(row.result.toUpperCase()),
+                        _('%d с назад').format(row.age)].filter(Boolean).join(' · ')
+                ])),
                 E('p', {}, [_('DNS-запрос: %s · HTTPS IPv4: %s · HTTPS IPv6: %s').format(
                     probeStatus(net.dns_probe), probeStatus(net.https_ipv4), probeStatus(net.https_ipv6))]),
                 E('p', { class: 'rw-list-hint' }, [_('Проверка HTTPS обращается к openwrt.org через первый интерфейс каждого типа. UDP и скорость видео не проверяются.')]),
@@ -490,7 +497,9 @@ function diagnosticsPanel() {
     };
     return { panel: E('div', {}, [
         E('h3', {}, [_('Диагностика и использование списков')]),
-        E('div', { class: 'rw-actions rw-diagnostic-actions' }, [button(_('Обновить снимок'), ui.createHandlerFn(null, load)), download]), output
+        E('div', { class: 'rw-actions rw-diagnostic-actions' }, [button(_('Проверить интернет'), ui.createHandlerFn(null, async () => {
+            if (await action('scan_wan')) await load();
+        })), button(_('Обновить снимок'), ui.createHandlerFn(null, load)), download]), output
     ]), open: load };
 }
 
@@ -1954,7 +1963,7 @@ return view.extend({
                 ])
             ]);
             const controls = servicePanel(result, action, showError, save);
-            const diagnostics = diagnosticsPanel();
+            const diagnostics = diagnosticsPanel(action);
             const serviceRoutes = serviceRoutesPanel(save, action);
             const liveStatus = E('div', {}, [statusPanel(result)]);
             const badge = statusBadge(result.link_state);

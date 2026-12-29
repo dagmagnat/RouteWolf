@@ -55,6 +55,30 @@ json_add_object connectivity
 json_add_boolean wan_default "$(if [ -n "$uplinks4$uplinks6" ]; then echo 1; else echo 0; fi)"
 add_uplinks ipv4_devices "$uplinks4"
 add_uplinks ipv6_devices "$uplinks6"
+json_add_array provider_checks
+if [ -r /tmp/routewolf-wan-status ]; then
+    now=$(date +%s)
+    while read -r family device kind result stamp; do
+        case "$family" in 4) current=$uplinks4 ;; 6) current=$uplinks6 ;; *) continue ;; esac
+        printf '%s\n' "$current" | grep -Fxq -- "$device" || continue
+        case "$stamp" in ''|*[!0-9]*) continue ;; esac
+        [ "$stamp" -le "$now" ] && [ "$((now - stamp))" -le 1000 ] || continue
+        case "$result" in ping|https|failed) ;; *) continue ;; esac
+        info=$(ubus call network.interface dump 2>/dev/null | jsonfilter \
+            -e "@.interface[@.l3_device=\"$device\"].interface" \
+            -e "@.interface[@.l3_device=\"$device\"].proto" 2>/dev/null)
+        json_add_object ''
+        json_add_int family "$family"
+        json_add_string device "$device"
+        json_add_string interface "$(printf '%s\n' "$info" | head -n 1)"
+        json_add_string protocol "$(printf '%s\n' "$info" | tail -n 1)"
+        json_add_boolean selected "$(if [ "$kind" = selected ]; then echo 1; else echo 0; fi)"
+        json_add_string result "$result"
+        json_add_int age "$((now - stamp))"
+        json_close_object
+    done < /tmp/routewolf-wan-status
+fi
+json_close_array
 json_add_boolean dns_running "$(if /etc/init.d/dnsmasq running >/dev/null 2>&1; then echo 1; else echo 0; fi)"
 json_add_string dns_probe "$(dns_probe)"
 json_add_string https_ipv4 "$(https_probe 4 "$(printf '%s\n' "$uplinks4" | head -n 1)")"

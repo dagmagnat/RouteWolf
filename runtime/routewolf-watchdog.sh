@@ -243,6 +243,57 @@ uplink_devices() {
         }'
 }
 
+# Probe numeric targets on each L3 device. Never infer a provider outage
+# solely from ICMP loss or change netifd's choice of default route.
+probe_provider() {
+    local family=$1 device=$2 target targets
+    case "$family" in
+        4) targets="1.1.1.1 8.8.8.8" ;;
+        6) targets="2606:4700:4700::1111 2001:4860:4860::8888" ;;
+        *) return 2 ;;
+    esac
+    for target in $targets; do
+        if ping "-$family" -I "$device" -c 1 -W 2 "$target" >/dev/null 2>&1; then
+            echo ping
+            return
+        fi
+    done
+    if command -v curl >/dev/null 2>&1 &&
+        curl "-$family" -fsS --noproxy '*' --interface "if!$device" --connect-timeout 2 \
+            --max-time 4 -o /dev/null https://openwrt.org/ 2>/dev/null; then
+        echo https
+    else
+        echo failed
+    fi
+}
+
+scan_providers() (
+    local family device sample primary result kind stage devices
+    umask 077
+    stage=$(mktemp /tmp/routewolf-wan.XXXXXX) || exit 1
+    trap 'rm -f "$stage"' EXIT
+    trap 'exit 1' HUP INT TERM
+    for family in 4 6; do
+        devices=$(uplink_devices "$family")
+        [ -n "$devices" ] || continue
+        if [ "$family" = 4 ]; then sample=1.1.1.1; else sample=2606:4700:4700::1111; fi
+        primary=$(ip "-$family" route get "$sample" 2>/dev/null |
+            awk 'NR==1 {for(i=1;i<NF;i++) if($i=="dev"){print $(i+1);exit}}')
+        for device in $devices; do
+            kind=other
+            [ "$device" != "$primary" ] || kind=selected
+            result=$(probe_provider "$family" "$device")
+            printf '%s %s %s %s %s\n' "$family" "$device" "$kind" "$result" "$(date +%s)" >> "$stage" || exit 1
+        done
+    done
+    mv -f "$stage" /tmp/routewolf-wan-status
+)
+
+schedule_scan() {
+    # Detached so a slow backup link cannot delay VPN recovery.
+    /usr/sbin/routewolf-watchdog.sh wan-scan </dev/null >/dev/null 2>&1 &
+}
+
 wan_ready() {
     [ -n "$(uplink_devices 4)" ] || [ -n "$(uplink_devices 6)" ]
 }
@@ -344,19 +395,26 @@ case "$1" in
         check_awg_connectivity
         exit $?
         ;;
+    wan-scan)
+        if ! mkdir /tmp/routewolf-wan-scan.lock 2>/dev/null; then exit 12; fi
+        trap 'rmdir /tmp/routewolf-wan-scan.lock 2>/dev/null' EXIT
+        trap 'exit 1' HUP INT TERM
+        scan_providers
+        ;;
     recover) recover_pending ;;
     wan-up)
-        configured || exit 0
         if [ -n "$UCI_IFACE" ] && [ "${2:-}" = "$UCI_IFACE" ]; then
-            recover_pending
+            configured && recover_pending
             exit 0
         fi
         wan_event "${2:-}" || exit 0
+        schedule_scan
         run_check event
     ;;
     wan-down)
         # netifd does not always include the former L3 device on ifdown.
-        configured && uplink_changed || exit 0
+        uplink_changed || exit 0
+        schedule_scan
         run_check event
     ;;
     status) status ;;
@@ -367,8 +425,9 @@ case "$1" in
         status
     ;;
     boot)
+        schedule_scan
         run_check boot
     ;;
-    check|test|"") run_check ;;
+    check|test|"") schedule_scan; run_check ;;
     *) echo "Usage: $0 [check|status|restart|boot]"; exit 1 ;;
 esac

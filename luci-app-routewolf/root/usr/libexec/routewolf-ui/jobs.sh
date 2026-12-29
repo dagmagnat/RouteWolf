@@ -367,6 +367,12 @@ if [ "${1:-}" = worker ]; then
                 start_routing_device "$route" "$watchdog" && install_current_route
             fi
             ;;
+        scan_wan)
+            run_runtime /usr/sbin/routewolf-watchdog.sh wan-scan
+            rc=$?
+            if [ "$rc" = 12 ]; then reason wan-busy; fi
+            (exit "$rc")
+            ;;
         probe_vpn)
             if [ -e "$state/paused-route.conf" ] || [ -e "$state/paused-singbox" ]; then
                 reason paused
@@ -444,7 +450,7 @@ case "${1:-}" in
         case "${2:-}" in ''|*[!a-zA-Z0-9_.-]*) exit 2 ;; esac
         [ "${#2}" -le 80 ] || exit 2
         ;;
-    clear_primary|services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|probe_vpn|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
+    clear_primary|services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|probe_vpn|scan_wan|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
     *) exit 2 ;;
 esac
 

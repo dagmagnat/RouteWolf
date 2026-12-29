@@ -92,6 +92,38 @@ exit 0
 """)
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
+    def test_probe_each_provider_including_backup_and_ipv6(self):
+        functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0].replace('/tmp/routewolf-wan', './routewolf-wan')
+        result = self.run_shell(functions + """
+DEV=awgui0
+ip() {
+    case "$*" in
+        '-4 route get '*) echo '1.1.1.1 dev pppoe-main' ;;
+        '-6 route get '*) echo '2606:4700:4700::1111 dev ppp6' ;;
+        '-4 route show table main default')
+            echo 'default dev pppoe-main metric 10'
+            echo 'default via 192.168.1.1 dev eth1 metric 20'
+            echo 'default dev pptp-regional metric 30'
+            echo 'default dev awgui0'
+            echo 'default dev dead0 linkdown' ;;
+        '-6 route show table main default') echo 'default dev ppp6' ;;
+    esac
+}
+ping() {
+    case "$1 $2 $3" in
+        '-4 -I eth1'|'-6 -I ppp6') return 0 ;;
+        *) return 1 ;;
+    esac
+}
+curl() { case "$*" in *'if!pptp-regional '*) return 0 ;; *) return 1 ;; esac; }
+scan_providers || exit 1
+cut -d' ' -f1-4 routewolf-wan-status
+""")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            '4 pppoe-main selected failed', '4 eth1 other ping',
+            '4 pptp-regional other https', '6 ppp6 selected ping'])
+
     def test_existing_secondary_exit_detected_after_primary_disconnect(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
         result = self.run_shell(functions+'''
@@ -122,6 +154,7 @@ LOCK=lock
 UNHEALTHY=unhealthy
 mkdir lock
 echo awg0 >unhealthy
+schedule_scan() { :; }
 wan_event() { return 0; }
 uplink_changed() { return 0; }
 remember_uplinks() { :; }
