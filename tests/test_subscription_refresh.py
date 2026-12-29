@@ -11,6 +11,39 @@ SCHEDULE = ROOT / 'luci-app-routewolf/root/usr/libexec/routewolf-ui/subscription
 
 
 class SubscriptionRefreshTests(unittest.TestCase):
+    def test_waiting_backup_without_runtime_device(self):
+        jobs = (SCHEDULE.parent / "jobs.sh").read_text(encoding="utf-8")
+        fn = jobs.split("request_subscription_refresh() {", 1)[1].split("\n}", 1)[0]
+        fn = fn.replace("/var/run/routewolf-ui-backup", "./runtime").replace("/tmp/routewolf-ui-nodes", "./catalog")
+        fn = fn.replace("/etc/init.d/routewolf-ui-backup", "running")
+        script = "request_subscription_refresh() {" + fn + """
+}
+state=.
+running() { return 0; }
+reason() { echo "$1"; }
+uci() {
+    case "$3" in
+        *.backup_profile) echo aero ;;
+        *.backup_device) echo rwsubb0 ;;
+        *.source) cat backup-proxy/source ;;
+        *.disabled) echo "$disabled" ;;
+    esac
+}
+mkdir backup-proxy catalog
+touch native-active catalog/aero.catalog
+echo https://example.invalid > backup-proxy/source
+disabled=0
+request_subscription_refresh
+test -f runtime/refresh-request
+test ! -f catalog/aero.catalog
+rm runtime/refresh-request
+disabled=1
+if request_subscription_refresh; then exit 1; fi
+test ! -f runtime/refresh-request
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(["sh", "-eu"], input=script, cwd=directory, text=True, check=True, timeout=15)
+
     def test_interval_and_manual_request(self):
         script = SCHEDULE.read_text(encoding='utf-8') + '''
 uci() {

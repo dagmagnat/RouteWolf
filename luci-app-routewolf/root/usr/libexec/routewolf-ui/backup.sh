@@ -468,6 +468,14 @@ monitor() {
             next_recovery=0
         else
             now=$(cut -d. -f1 /proc/uptime)
+            if [ "$dev" = rwsubb0 ] && [ -z "$refresh_pid" ] &&
+                [ ! -d /tmp/routewolf-ui-job/lock ] && grep -q '^https://' "$state/backup-proxy/source" &&
+                subscription_refresh_due "$now" "$last_refresh" "$run/refresh-request"; then
+                rm -f "$run/refresh-request"
+                /usr/libexec/routewolf-ui/backup-proxy.sh refresh >/dev/null 2>&1 &
+                refresh_pid=$!
+                last_refresh=$now
+            fi
             held=$(held_primary)
             if [ -f "$run/manual-return" ]; then
                 rm -f "$run/manual-return"
@@ -515,14 +523,6 @@ monitor() {
                         sleep 4
                         continue
                     fi
-                fi
-                if [ "$dev" = rwsubb0 ] && [ -z "$refresh_pid" ] &&
-                    [ ! -d /tmp/routewolf-ui-job/lock ] && grep -q '^https://' "$state/backup-proxy/source" &&
-                    subscription_refresh_due "$now" "$last_refresh" "$run/refresh-request"; then
-                    rm -f "$run/refresh-request"
-                    /usr/libexec/routewolf-ui/backup-proxy.sh refresh >/dev/null 2>&1 &
-                    refresh_pid=$!
-                    last_refresh=$now
                 fi
                 if link_active "$dev"; then
                     printf '%s\n' "$dev" > "$run/device"

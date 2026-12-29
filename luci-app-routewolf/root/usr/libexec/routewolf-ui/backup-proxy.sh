@@ -177,7 +177,12 @@ refresh() (
     [ ! -d /tmp/routewolf-ui-job/lock ] || return 1
     validate_candidate "$stage/backup.json" "$engine" || return 1
     [ ! -d /tmp/routewolf-ui-job/lock ] || return 1
-    mv "$stage/backup.json" "$dir/config.json"
+    mv "$stage/backup.json" "$dir/config.json" || return 1
+    profile=$(uci -q get routewolf_ui.ui.backup_profile || :)
+    case "$profile" in
+        ''|*[!a-zA-Z0-9_]*) ;;
+        *) rm -f "/tmp/routewolf-ui-nodes/$profile.catalog" ;;
+    esac
     if "$service" running; then "$service" restart; fi
 )
 

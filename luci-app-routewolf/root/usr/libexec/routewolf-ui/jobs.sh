@@ -225,20 +225,33 @@ wait_for_backup_monitor() {
 }
 
 request_subscription_refresh() {
-    local target
-    if [ "$(cat /var/run/routewolf-ui-backup/device 2>/dev/null || :)" = rwsubb0 ] &&
-        /etc/init.d/routewolf-ui-backup running &&
-        grep -q '^https://' "$state/backup-proxy/source"; then
-        target=/var/run/routewolf-ui-backup
-    elif [ ! -e "$state/paused-singbox" ] && [ ! -e "$state/native-active" ] &&
+    local target profile queued=0
+    if [ ! -e "$state/paused-singbox" ] && [ ! -e "$state/native-active" ] &&
         /etc/init.d/routewolf-subscription running &&
         grep -q '^https://' /etc/routewolf-subscription/source; then
         target=/var/run/routewolf-subscription
-    else
+        mkdir -p "$target" && touch "$target/refresh-request" || return 1
+        queued=1
+    fi
+    # The standby tunnel has no runtime device until failover.
+    profile=$(uci -q get routewolf_ui.ui.backup_profile || :)
+    case "$profile" in ''|*[!a-zA-Z0-9_]*) profile= ;; esac
+    if [ -n "$profile" ] && [ "$(uci -q get routewolf_ui.ui.backup_device)" = rwsubb0 ] &&
+        [ "$(uci -q get "routewolf_ui.$profile.disabled" || :)" != 1 ] &&
+        [ ! -e "$state/paused-singbox" ] && [ ! -e "$state/paused-route.conf" ] &&
+        /etc/init.d/routewolf-ui-backup running &&
+        grep -q '^https://' "$state/backup-proxy/source" &&
+        uci -q get "routewolf_ui.$profile.source" | cmp -s - "$state/backup-proxy/source"; then
+        target=/var/run/routewolf-ui-backup
+        mkdir -p "$target" && touch "$target/refresh-request" || return 1
+        queued=1
+    fi
+    if [ "$queued" = 0 ]; then
         reason subscription-unavailable
         return 1
     fi
-    mkdir -p "$target" && touch "$target/refresh-request"
+    # The catalog has its own 30-minute TTL. A manual check must bypass it.
+    rm -f /tmp/routewolf-ui-nodes/*.catalog
 }
 
 toggle_profile() {

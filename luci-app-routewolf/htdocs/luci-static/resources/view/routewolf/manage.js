@@ -51,7 +51,7 @@ const jobErrors = {
     'profile-toggle': _('Не удалось изменить состояние профиля. Проверьте несохранённые изменения.'),
     'reserve-required': _('Нужен включённый и настроенный резерв. Если идёт проверка туннеля, повторите позже.'),
     'manual-hold': _('Перед сменой профилей включите основной профиль в таблице туннелей.'),
-    'subscription-unavailable': _('Нет запущенной HTTPS-подписки для проверки.'),
+    'subscription-unavailable': _('Нет доступной HTTPS-подписки. Проверьте и примените основной или резервный профиль.'),
     'invalid-profile': _('Проверьте адрес, ключи и режим запуска сохранённого профиля.'),
     'service-profile-in-use': _('Этот профиль используется сервисным маршрутом. Сначала уберите его из сервисного пула и примените изменения.'),
     'service-routes': _('Не удалось применить сервисные маршруты. Проверьте отдельные клиентские ключи, категории, свободную память и совместимость профилей.'),
@@ -339,7 +339,7 @@ function subscriptionSchedule(action, save, showError) {
     }));
     return E('section', { class: 'rw-subscription-schedule' }, [
         E('strong', {}, [label]),
-        E('div', { class: 'rw-control-description' }, [_('Для текущей HTTPS-подписки sing-box или Xray. По умолчанию — раз в час.')]),
+        E('div', { class: 'rw-control-description' }, [_('Для основного и резервного профилей с HTTPS-подпиской, включая резерв в ожидании. По умолчанию — раз в час.')]),
         E('div', { class: 'rw-actions rw-aligned-controls' }, [choice, custom, saveSchedule, checkNow]),
         message
     ]);
