@@ -180,6 +180,34 @@ log() { :; }
         for job in result.stdout.splitlines()[1:]:
             self.assertIn(job, INSTALLER)
 
+    def test_upgrade_shortens_only_stock_interval(self):
+        migration = (ROOT/'runtime/routewolf-migrate.sh').read_text(encoding='utf-8')
+        jobs = migration[migration.index('    # Upgrade only'):migration.index('    if ! cmp -s "$stage/cron"')]
+        for old, expected in [(30, 15), (10, 10)]:
+            entry = f'*/{old} * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1'
+            result = self.run_shell(f"stage=.\necho '{entry}' > cron\n" + jobs * 2 + 'cat cron\n')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(len(result.stdout.splitlines()), 2)
+            self.assertEqual(result.stdout.splitlines()[0], entry.replace(str(old), str(expected), 1))
+
+    def test_manual_probe_does_not_restart_or_claim_skipped_checks(self):
+        prefix, dispatch = WATCHDOG.rsplit('\ncase "$1" in\n', 1)
+        fixture = """
+LOCK=lock
+wan_ready() { [ "$status" != 11 ]; }
+check_device() { [ "$DEV" = awgui0 ] && [ "$status" != 13 ]; }
+check_awg_connectivity() { return "$status"; }
+restart_selected() { echo unexpected; }
+route_repair() { echo unexpected; }
+"""
+        for status in (0, 1, 2, 11, 12, 13):
+            code = prefix + fixture + f'status={status}\n'
+            if status == 12:
+                code += 'mkdir lock\nstatus=0\n'
+            result = self.run_shell(code + 'set -- probe awgui0\ncase "$1" in\n' + dispatch)
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertEqual(result.stdout, '')
+
     def test_wan_missing_defers_without_restarting_vpn(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
         result = self.run_shell(functions+'''

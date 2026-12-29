@@ -367,6 +367,28 @@ if [ "${1:-}" = worker ]; then
                 start_routing_device "$route" "$watchdog" && install_current_route
             fi
             ;;
+        probe_vpn)
+            if [ -e "$state/paused-route.conf" ] || [ -e "$state/paused-singbox" ]; then
+                reason paused
+                false
+            else
+                selected=$(route_device "$route")
+                if [ -f /etc/routewolf-subscription/mode ] && [ ! -e "$state/native-active" ]; then
+                    selected=rwsub0
+                fi
+                run_runtime /usr/sbin/routewolf-watchdog.sh probe "$selected"
+                rc=$?
+                case "$rc" in
+                    0|127) : ;;
+                    10|13) reason vpn-down ;;
+                    11) reason wan-missing ;;
+                    12) reason vpn-busy ;;
+                    2) reason vpn-probe-unavailable ;;
+                    *) reason vpn-no-response ;;
+                esac
+                (exit "$rc")
+            fi
+            ;;
         check) run_runtime /usr/sbin/routewolf-reliability.sh check ;;
         pause)
             if [ -x /etc/init.d/routewolf-ui-services ]; then /etc/init.d/routewolf-ui-services stop; fi
@@ -422,7 +444,7 @@ case "${1:-}" in
         case "${2:-}" in ''|*[!a-zA-Z0-9_.-]*) exit 2 ;; esac
         [ "${#2}" -le 80 ] || exit 2
         ;;
-    clear_primary|services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
+    clear_primary|services_apply|local_lists|lists|subscription_refresh|update|reload_project|repair|check|probe_vpn|pause|resume|dns_on|dns_off|restart|dco_on|dco_off) ;;
     *) exit 2 ;;
 esac
 

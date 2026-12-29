@@ -2,7 +2,7 @@
 # Replace project-owned executables in place and carry forward the list cache.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-archive="$here/../releases/runtime-v60-r93.tar.gz"
+archive="$here/../releases/runtime-v60-r94.tar.gz"
 [ -f "$archive" ] || exit 1
 stage=$(mktemp -d /tmp/routewolf-migrate.XXXXXX)
 complete=no
@@ -93,9 +93,11 @@ mkdir -p /etc/crontabs
 touch /etc/crontabs/root
 if [ -f /etc/crontabs/root ]; then
     awk '!/^[[:space:]]*#/ && /\/(getdomains|vpnroute|routewolf-awg-watchdog)([[:space:]]|$)/ {next} {print}' /etc/crontabs/root > "$stage/cron"
+    # Upgrade only the old stock entry. Keep custom schedules.
+    sed -i 's|^\*/30 \* \* \* \* /usr/sbin/routewolf-watchdog\.sh check >/dev/null 2>\&1$|*/15 * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>\&1|' "$stage/cron"
     # LuCI-only installs may never have run the console watchdog setup.
     grep -Fq '/usr/sbin/routewolf-watchdog.sh check' "$stage/cron" ||
-        echo '*/30 * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1' >> "$stage/cron"
+        echo '*/15 * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1' >> "$stage/cron"
     grep -Fq '/usr/sbin/routewolf-watchdog.sh recover' "$stage/cron" ||
         echo '* * * * * [ -s /tmp/routewolf-tunnel-unhealthy ] && /usr/sbin/routewolf-watchdog.sh recover >/dev/null 2>&1' >> "$stage/cron"
     if ! cmp -s "$stage/cron" /etc/crontabs/root; then

@@ -17,6 +17,7 @@ log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || echo "$LOG_TAG: $*"; }
 lock_or_exit() {
     local remaining=120
     if ! mkdir "$LOCK" 2>/dev/null; then
+        [ "${1:-}" != manual ] || exit 12
         # Coalesce WAN events into one waiter. A periodic check can skip.
         [ "${1:-}" = event ] || exit 0
         mkdir "$LOCK.retry" 2>/dev/null || exit 0
@@ -173,7 +174,7 @@ status() {
     echo "service: $SERVICE"
     echo "test: $TEST_URL"
     echo "boot service: enabled by installer"
-    echo "schedule: every ${WATCHDOG_INTERVAL_MIN:-30} minutes"
+    echo "schedule: $(grep -F '/usr/sbin/routewolf-watchdog.sh check' /etc/crontabs/root 2>/dev/null | awk '/^[0-9*]/ {print $1,$2,$3,$4,$5;exit}')"
     echo "=== interface ==="
     ip addr show dev "$DEV" 2>/dev/null || echo "$DEV not found"
     echo "=== main WAN default (must remain available) ==="
@@ -333,6 +334,16 @@ case "$1" in
     uplinks) uplink_devices "${2:-}" ;;
     uplink-ready) wan_ready ;;
     managed-default) [ -n "$(uplink_devices 4 managed)" ] || [ -n "$(uplink_devices 6 managed)" ] ;;
+    probe)
+        # LuCI supplies the selected device from local profile state only.
+        case "${2:-}" in ''|-*|*[!a-zA-Z0-9_.-]*) exit 10 ;; esac
+        DEV=$2
+        lock_or_exit manual
+        wan_ready || exit 11
+        check_device || exit 13
+        check_awg_connectivity
+        exit $?
+        ;;
     recover) recover_pending ;;
     wan-up)
         configured || exit 0

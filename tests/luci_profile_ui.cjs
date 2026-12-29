@@ -89,6 +89,11 @@ const assert = require('assert/strict');
             document.body.append(await app.render([window.state, {}, {}]));
         }, { source, css });
 
+        await page.locator('#rw-tab-service').click();
+        await page.getByRole('button', { name: 'Проверить VPN', exact: true }).click();
+        await page.waitForFunction(() => document.querySelector('.rw-job-badge').textContent === 'VPN отвечает');
+        assert.equal(await page.evaluate(() => window.testJob[0]), 'probe_vpn');
+
         await page.locator('#rw-tab-lists').click();
         const boxes = await page.locator('.rw-list-actions button').evaluateAll(ns => ns.map(n => { const b = n.getBoundingClientRect(); return { text: n.textContent, x: b.x, y: b.y, w: b.width }; }));
         assert.equal(boxes.length, 3); assert.equal(boxes[0].y, boxes[2].y); assert(boxes[2].text.endsWith('?'));
@@ -134,7 +139,7 @@ const assert = require('assert/strict');
         assert.equal(lists.exclude_ipv4, '11.0.0.0/8');
         assert.equal(lists.ipv6, '2001:db8::/48');
         assert.equal(lists.exclude_domains, 'old.example\nlibrary.example\nsecond-page.example');
-        assert.deepEqual(await page.evaluate(() => window.calls), [['local_lists', '']]);
+        assert.deepEqual(await page.evaluate(() => window.calls), [['probe_vpn', ''], ['local_lists', '']]);
         await page.getByRole('combobox', { name: 'Источник списков' }).selectOption('local');
         assert.equal(await domains.inputValue(), 'existing.example\nnew.example');
         await page.evaluate(() => { window.calls.length = 0; window.modalCount = 0; });

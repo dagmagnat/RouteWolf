@@ -76,6 +76,11 @@ const jobErrors = {
     'route-unavailable': _('Туннель поднят, но маршрут через него недоступен.'),
     'profile-dns': _('Не удалось подключить DNS профиля. Проверьте IP-адреса и конфигурацию dnsmasq.'),
     'backup-transition': _('Резервный профиль работает или переключается. Дождитесь завершения проверки либо отключите резерв в «Профилях».'),
+    'vpn-down': _('Туннель выключен или ещё не поднялся.'),
+    'wan-missing': _('Нет маршрута в интернет. Проверьте подключение провайдера.'),
+    'vpn-busy': _('Идёт автоматическая проверка VPN. Повторите через минуту.'),
+    'vpn-probe-unavailable': _('Не удалось создать отдельный маршрут для проверки VPN.'),
+    'vpn-no-response': _('Нет ответа через VPN. Проверьте туннель и доступность контрольных адресов.'),
     'runtime-missing': _('Не хватает файлов RouteWolf. Запустите установщик по SSH и выберите режим LuCI.'),
     'update-failed': _('Не удалось проверить стабильный выпуск. Подробности доступны по SSH через rw updates status.'),
     'update-schedule': _('Обновление завершилось, но восстановить расписание списков не удалось.'),
@@ -557,7 +562,7 @@ function servicePanel(result, action, showError, save) {
         [_('Проверить правила'), 'check']
     ];
     if (result.tunnel && !result.paused) {
-        commands.push([_('Восстановить маршруты'), 'repair'], [_('Перезапустить туннель'), 'restart']);
+        commands.push([_('Проверить VPN'), 'probe_vpn'], [_('Восстановить маршруты'), 'repair'], [_('Перезапустить туннель'), 'restart']);
     }
     if (result.protocol === 'openvpn')
         commands.push([_('Включить DCO'), 'dco_on'], [_('Выключить DCO'), 'dco_off']);
@@ -1600,7 +1605,7 @@ return view.extend({
             }
             dismissError();
             actionRunning = true;
-            progress.textContent = _('Запуск…');
+            progress.textContent = cmd === 'probe_vpn' ? _('Проверяем VPN…') : _('Запуск…');
             try {
                 if (!await jobStart(cmd, profile))
                     throw new Error(_('Действие недоступно или уже выполняется другая операция.'));
@@ -1625,7 +1630,7 @@ return view.extend({
                         throw new Error(_('Роутер уже обрабатывает другую операцию. Проверьте состояние и повторите попытку.'));
                     if (String(state.result) !== '0')
                         throw new Error(jobErrors[state.reason] || _('Операция завершилась ошибкой. Для диагностики запустите rw diag по SSH.'));
-                    progress.textContent = _('Готово');
+                    progress.textContent = cmd === 'probe_vpn' ? _('VPN отвечает') : _('Готово');
                     if (refresh)
                         location.reload();
                     return true;

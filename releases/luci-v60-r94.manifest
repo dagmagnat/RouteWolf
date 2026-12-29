@@ -1,0 +1,5 @@
+format=1
+version=60
+luci_archive=routewolf-luci-v60-r94.tar.gz
+luci_sha256=4d6a4072feed4fb7b50ce98d48a90a798e7bff25e7f0b0b61d4c57119802eb22
+upgrade_agent_sha256=0c9e0c8eff78f79b2e60437125b4f416c537e29d51893de5dcd68f9ab2dffcb9

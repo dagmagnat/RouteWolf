@@ -2803,7 +2803,7 @@ WATCHDOG_DEVICE='$WATCHDOG_DEVICE'
 WATCHDOG_UCI_IFACE='$WATCHDOG_UCI_IFACE'
 WATCHDOG_SERVICE='$WATCHDOG_SERVICE'
 WATCHDOG_URL='https://www.youtube.com/generate_204'
-WATCHDOG_INTERVAL_MIN='30'
+WATCHDOG_INTERVAL_MIN='15'
 EOF
     chmod 600 /etc/routewolf/watchdog.conf 2>/dev/null || true
 
@@ -2840,15 +2840,15 @@ EOF
     /etc/init.d/routewolf-watchdog enable >/dev/null 2>&1 || true
     touch /etc/crontabs/root 2>/dev/null || true
     sed -i '/routewolf-awg-watchdog/d;/routewolf-watchdog/d' /etc/crontabs/root 2>/dev/null || true
-    echo '*/30 * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1' >> /etc/crontabs/root
+    echo '*/15 * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1' >> /etc/crontabs/root
     echo '* * * * * [ -s /tmp/routewolf-tunnel-unhealthy ] && /usr/sbin/routewolf-watchdog.sh recover >/dev/null 2>&1' >> /etc/crontabs/root
     /etc/init.d/cron enable >/dev/null 2>&1 || true
     /etc/init.d/cron restart >/dev/null 2>&1 || true
     /etc/init.d/routewolf-watchdog restart >/dev/null 2>&1 || true
 
     msgc "$C_GREEN" \
-        "Tunnel watchdog enabled: boot recovery and a check every 30 minutes" \
-        "Автоконтроль туннеля включён: восстановление после загрузки и проверка каждые 30 минут"
+        "Tunnel watchdog enabled: boot recovery and a check every 15 minutes" \
+        "Автоконтроль туннеля включён: восстановление после загрузки и проверка каждые 15 минут"
 }
 
 route_vpn () {
