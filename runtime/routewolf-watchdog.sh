@@ -281,6 +281,20 @@ defer_without_wan() {
     return 0
 }
 
+# netifd may publish the WAN before its default route or before the
+# tunnel finishes resolving its endpoint. Retry without restarting either.
+recover_pending() {
+    configured || return 0
+    [ "$(cat "$UNHEALTHY" 2>/dev/null)" = "$DEV" ] || return 0
+    lock_or_exit
+    [ "$(cat "$UNHEALTHY" 2>/dev/null)" = "$DEV" ] || return 0
+    wan_ready && check_device && check_or_defer && wan_ready || return 0
+    remember_uplinks || :
+    rm -f "$UNHEALTHY"
+    route_repair
+    log "connectivity recovered on $DEV; reapplied policy routing"
+}
+
 run_check() {
     # Cron also runs for manual profiles which have no watchdog.
     configured || return 0
@@ -319,8 +333,13 @@ case "$1" in
     uplinks) uplink_devices "${2:-}" ;;
     uplink-ready) wan_ready ;;
     managed-default) [ -n "$(uplink_devices 4 managed)" ] || [ -n "$(uplink_devices 6 managed)" ] ;;
+    recover) recover_pending ;;
     wan-up)
         configured || exit 0
+        if [ -n "$UCI_IFACE" ] && [ "${2:-}" = "$UCI_IFACE" ]; then
+            recover_pending
+            exit 0
+        fi
         wan_event "${2:-}" || exit 0
         run_check event
     ;;

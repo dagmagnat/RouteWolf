@@ -144,6 +144,42 @@ sleep() {
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(result.stdout.splitlines(), [] if occupied else ['waiting', 'probe'])
 
+    def test_late_tunnel_after_missed_modem_event(self):
+        prefix, dispatch = WATCHDOG.rsplit('\ncase "$1" in\n', 1)
+        fixture = """
+TYPE=awg DEV=awgui0 UCI_IFACE=awgui0 LOCK=lock UNHEALTHY=unhealthy
+echo awgui0 > unhealthy
+wan_ready() { [ "$online" = yes ]; }
+check_device() { [ "$device" = yes ]; }
+check_or_defer() { echo probe; [ "$healthy" = yes ]; }
+remember_uplinks() { echo saved; }
+route_repair() { [ -e unhealthy ] || echo restored; }
+restart_selected() { echo unexpected; }
+log() { :; }
+"""
+        for action in ('recover', 'wan-up awgui0'):
+            for online, device, healthy, expected in [
+                ('no', 'yes', 'yes', []), ('yes', 'no', 'yes', []),
+                ('yes', 'yes', 'no', ['probe']),
+                ('yes', 'yes', 'yes', ['probe', 'saved', 'restored']),
+            ]:
+                code = prefix + fixture + f'walk() {{ case "$1" in\n' + dispatch + '\n}\n'
+                code += f'online={online} device={device} healthy={healthy}\n(walk {action}) || exit 3\n'
+                code += 'test -f unhealthy' if 'restored' not in expected else 'test ! -f unhealthy && (walk recover)'
+                result = self.run_shell(code)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_upgrade_restores_missing_watchdog_jobs_once(self):
+        migration = (ROOT/'runtime/routewolf-migrate.sh').read_text(encoding='utf-8')
+        jobs = migration[migration.index('    # LuCI-only'):migration.index('    if ! cmp -s "$stage/cron"')]
+        result = self.run_shell('stage=.\necho unrelated > cron\n' + jobs * 2 + 'cat cron\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[0], 'unrelated')
+        self.assertEqual(len(result.stdout.splitlines()), 3)
+        for job in result.stdout.splitlines()[1:]:
+            self.assertIn(job, INSTALLER)
+
     def test_wan_missing_defers_without_restarting_vpn(self):
         functions = WATCHDOG.rsplit('\ncase "$1" in\n', 1)[0]
         result = self.run_shell(functions+'''

@@ -2,7 +2,7 @@
 # Replace project-owned executables in place and carry forward the list cache.
 set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-archive="$here/../releases/runtime-v60-r92.tar.gz"
+archive="$here/../releases/runtime-v60-r93.tar.gz"
 [ -f "$archive" ] || exit 1
 stage=$(mktemp -d /tmp/routewolf-migrate.XXXXXX)
 complete=no
@@ -89,8 +89,15 @@ for name in domains.raw domains.lst.new; do
 done
 # Legacy names are replaced above with forwarding wrappers. Remove their
 # duplicate scheduled executions after all replacement scripts are installed.
+mkdir -p /etc/crontabs
+touch /etc/crontabs/root
 if [ -f /etc/crontabs/root ]; then
     awk '!/^[[:space:]]*#/ && /\/(getdomains|vpnroute|routewolf-awg-watchdog)([[:space:]]|$)/ {next} {print}' /etc/crontabs/root > "$stage/cron"
+    # LuCI-only installs may never have run the console watchdog setup.
+    grep -Fq '/usr/sbin/routewolf-watchdog.sh check' "$stage/cron" ||
+        echo '*/30 * * * * /usr/sbin/routewolf-watchdog.sh check >/dev/null 2>&1' >> "$stage/cron"
+    grep -Fq '/usr/sbin/routewolf-watchdog.sh recover' "$stage/cron" ||
+        echo '* * * * * [ -s /tmp/routewolf-tunnel-unhealthy ] && /usr/sbin/routewolf-watchdog.sh recover >/dev/null 2>&1' >> "$stage/cron"
     if ! cmp -s "$stage/cron" /etc/crontabs/root; then
         cat "$stage/cron" > /etc/crontabs/root
         /etc/init.d/cron restart
