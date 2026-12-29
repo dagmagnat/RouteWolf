@@ -93,7 +93,7 @@ const assert = require('assert/strict');
             const named = choice({ label: '🇩🇪 Berlin', named: true, protocol: 'vless', engine: 'vless' });
             const plain = choice({ label: 'example.org:443', transport: 'hysteria2', protocol: 'hysteria2', engine: 'singbox' });
             if (!named.querySelector('.rw-server-flag') || named.textContent.trim() !== 'Berlin · VLESS' ||
-                plain.textContent !== 'example.org:443 · Hysteria 2' ||
+                plain.textContent !== 'example.org:443' ||
                 !source.includes('options[node.id] = serverChoice(node);')) throw Error('Server choice rendering failed');
             const modal = E('div');
             const mockUI = {
@@ -115,7 +115,7 @@ const assert = require('assert/strict');
             const tabs = modal.querySelectorAll('.rw-engine-tabs button');
             if (tabs.length !== 2 || tabs[0].textContent !== 'Xray (1)' || !modal.textContent.includes('Rome')) throw Error(modal.textContent);
             tabs[0].click();
-            if (!modal.textContent.includes('Paris · Hysteria 2') || modal.textContent.includes('Rome')) throw Error('engine filter');
+            if (!modal.textContent.includes('Paris') || /hysteria|hy2/i.test(modal.textContent) || modal.textContent.includes('Rome')) throw Error('engine filter');
             document.body.append(await app.render([window.state, {}, {}]));
         }, { source, css });
 

@@ -12,7 +12,7 @@ const protocols = {
     wireguard: 'WireGuard',
     openvpn: 'OpenVPN',
     singbox: 'sing-box',
-    vless: 'Xray (VLESS, Hysteria 2)',
+    vless: 'Xray (VLESS)',
     outline: 'Outline'
 };
 
@@ -1323,7 +1323,7 @@ function awgSupportText(info) {
 function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitch) {
     const map = new form.Map('routewolf_ui');
     const section = map.section(form.GridSection, 'profile', _('Профили туннелей'),
-        _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, Xray (VLESS, Hysteria 2) и Outline.'));
+        _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, Xray (VLESS) и Outline.'));
     section.anonymous = true;
     section.addremove = true;
     section.addbtntitle = _('Добавить профиль');
@@ -1447,7 +1447,7 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitc
         }
         if (protocol === 'vless')
             return (/^(vless|hy2|hysteria2|https):\/\/\S+$/.test(value) && value.length <= 8192) ||
-                _('Введите vless://, hy2://, hysteria2:// или HTTPS-подписку.');
+                _('Введите ссылку на сервер или HTTPS-подписку.');
         return (/^(https|vless|trojan|hysteria2|hy2):\/\/\S+$/.test(value) && value.length <= 8192) ||
             _('Введите HTTPS-ссылку подписки или ссылку на узел.');
     };
@@ -1503,8 +1503,9 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitc
 
 function serverChoice(node) {
     const parts = [node.label];
+    if (/^(hysteria2?|hy2)$/i.test(node.protocol || node.transport)) return serverLabel(node.label);
     if (!node.named && node.transport && node.transport !== node.protocol) parts.push(node.transport);
-    if (node.protocol) parts.push(node.protocol === 'hysteria2' ? 'Hysteria 2' : node.protocol.toUpperCase());
+    if (node.protocol) parts.push(node.protocol.toUpperCase());
     return serverLabel(parts.join(' · '));
 }
 
@@ -1627,10 +1628,8 @@ async function serverDialog(profile, action, save, current) {
             picker.replaceChildren(control);
             message.textContent = previous && previous !== 'auto' && value === 'auto' ? _('Ранее выбранного сервера больше нет в подписке.') : '';
             error.textContent = '';
-            note.textContent = key === 'vless' ? _('Xray поддерживает VLESS и стандартные ссылки Hysteria 2 с TLS. Создание соединения зависит от версии Xray.') :
+            note.textContent = key === 'vless' ? _('Поддержка серверов зависит от установленной версии Xray.') :
                 _('Для подключения нужен установленный sing-box. Поддержка протоколов зависит от сборки.');
-            if (!group.some(n => n.protocol === 'hysteria2'))
-                note.textContent += ' ' + _('В этой группе нет совместимых серверов Hysteria 2.');
             submit.disabled = false;
         }
         for (const [key, group] of groups) {
