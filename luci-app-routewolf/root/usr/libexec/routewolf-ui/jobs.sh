@@ -241,6 +241,38 @@ request_subscription_refresh() {
     mkdir -p "$target" && touch "$target/refresh-request"
 }
 
+toggle_profile() {
+    local id=$2 value=1
+    [ "$1" = profile_off ] || value=0
+    reason profile-toggle
+    [ "$(uci -q get "routewolf_ui.$id")" = profile ] &&
+        [ -z "$(uci changes routewolf_ui)" ] || return 1
+    if [ "$id" = "$(uci -q get routewolf_ui.ui.active_profile)" ]; then
+        if [ "$value" = 0 ]; then
+            "$lib/backup.sh" manual-on "$id"
+            return
+        fi
+        reason reserve-required
+        /etc/init.d/routewolf-ui-backup running &&
+            "$lib/backup.sh" manual-off "$id"
+        return
+    fi
+    if [ "$value" = 1 ]; then
+        if [ "$id" = "$(uci -q get routewolf_ui.ui.backup_profile)" ] &&
+            [ -f /tmp/routewolf-watchdog.lock/routewolf-ui-primary ]; then
+            reason backup-transition
+            return 1
+        fi
+        if [ "$(uci -q get routewolf_ui.ui.services_enabled)" = 1 ] &&
+            grep -Fxq "$id" /etc/routewolf-ui/services/profiles 2>/dev/null; then
+            reason service-profile-in-use
+            return 1
+        fi
+    fi
+    uci set "routewolf_ui.$id.disabled=$value" || return 1
+    uci commit routewolf_ui || { uci -q revert "routewolf_ui.$id.disabled"; return 1; }
+}
+
 remove_profile() {
     local profile=$1
     reason service-profile-in-use
@@ -289,13 +321,29 @@ if [ "${1:-}" = worker ]; then
             ;;
     esac
     case "$1" in
-        backup|activate|clear_primary|remove_profile|pause|resume|restart|repair)
+        profile_off|profile_on|backup|activate|clear_primary|remove_profile|pause|resume|restart|repair)
             if ! wait_for_backup_monitor; then
                 reason backup-transition
                 printf '1\n' > "$work/result"
                 exit 1
             fi
             ;;
+    esac
+    case "$1" in
+        activate|backup)
+            if [ "$2" != none ] && [ "$(uci -q get "routewolf_ui.$2.disabled")" = 1 ]; then
+                reason profile-disabled
+                echo 1 > "$work/result"
+                exit 1
+            fi ;;
+    esac
+    case "$1" in
+        activate|backup|clear_primary|remove_profile)
+            if [ -f /var/run/routewolf-ui-backup/manual-off ]; then
+                reason manual-hold
+                echo 1 > "$work/result"
+                exit 1
+            fi ;;
     esac
     case "$1" in
         activate|pause|backup)
@@ -337,6 +385,7 @@ if [ "${1:-}" = worker ]; then
             ;;
         clear_primary) clear_primary ;;
         nodes) "$lib/singbox.sh" "$2" preview ;;
+        profile_off|profile_on) toggle_profile "$1" "$2" ;;
         remove_profile) remove_profile "$2" ;;
         adopt_interface)
             reason interface-changed
@@ -439,7 +488,7 @@ case "${1:-}" in
         case "${2:-}" in ''|*[!a-zA-Z0-9_]*) exit 2 ;; esac
         [ ! -e "$state/paused-route.conf" ] && [ ! -e "$state/paused-singbox" ] || exit 2
         ;;
-    backup|nodes|remove_profile)
+    profile_off|profile_on|backup|nodes|remove_profile)
         case "${2:-}" in ''|*[!a-zA-Z0-9_]*) exit 2 ;; esac
         ;;
     remove_components)

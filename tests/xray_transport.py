@@ -162,7 +162,7 @@ def verify(directory, xray, helper, network='xhttp'):
     backup = directory / 'backup.json'
     worker = Path(__file__).resolve().parents[1] / 'luci-app-routewolf/root/usr/libexec/routewolf-ui/backup-proxy.sh'
     functions = worker.read_text(encoding='utf-8').rsplit('\ncase "${1:-}"', 1)[0]
-    subprocess.run(['sh', '-ec', functions + '\nprepare_config "$1" "$2" xray',
+    subprocess.run(['sh', '-ec', functions + '\nprepare_config "$1" "$2" xray && validate_candidate "$2" xray',
                     'sh', client, backup], env={**os.environ, 'PATH': str(Path(xray).resolve().parent) +
                                                os.pathsep + os.environ['PATH']}, check=True, timeout=20)
     reserve = json.loads(backup.read_text(encoding='utf-8'))

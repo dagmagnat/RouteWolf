@@ -47,6 +47,10 @@ const jobPhases = {
     done: _('Готово')
 };
 const jobErrors = {
+    'profile-disabled': _('Сначала включите этот профиль в таблице туннелей.'),
+    'profile-toggle': _('Не удалось изменить состояние профиля. Проверьте несохранённые изменения.'),
+    'reserve-required': _('Нужен включённый и настроенный резерв. Если идёт проверка туннеля, повторите позже.'),
+    'manual-hold': _('Перед сменой профилей включите основной профиль в таблице туннелей.'),
     'subscription-unavailable': _('Нет запущенной HTTPS-подписки для проверки.'),
     'invalid-profile': _('Проверьте адрес, ключи и режим запуска сохранённого профиля.'),
     'service-profile-in-use': _('Этот профиль используется сервисным маршрутом. Сначала уберите его из сервисного пула и примените изменения.'),
@@ -118,6 +122,7 @@ const linkStates = {
     none: [_('Без туннеля'), 'off']
 };
 const backupStates = {
+    disabled: _('Резерв отключён'),
     active: _('Резерв подключён'),
     checking: _('Через WAN · проверяется основной профиль'),
     waiting: _('В ожидании'),
@@ -507,7 +512,7 @@ function serviceRoutesPanel(save, action) {
     const enabled = E('input', { type: 'checkbox', checked: uci.get(settings, 'ui', 'services_enabled') === '1' || null });
     const rows = [];
     const targets = [ ['main', _('По общим правилам RouteWolf')], ['wan', _('Напрямую через WAN')], ['pool', _('Отдельный профиль / пул AWG или WG')] ];
-    const profiles = uci.sections(settings, 'profile').filter(p => ['amneziawg', 'wireguard'].includes(p.protocol) && !p.existing_ref);
+    const profiles = uci.sections(settings, 'profile').filter(p => ['amneziawg', 'wireguard'].includes(p.protocol) && p.disabled !== '1' && !p.existing_ref);
     const body = E('div', { class: 'rw-service-categories' });
     for (const [category, label] of serviceCategories) {
         const existing = uci.sections(settings, 'service').find(row => row.category === category);
@@ -1299,7 +1304,7 @@ function awgSupportText(info) {
     return text.join(' ');
 }
 
-function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved) {
+function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitch) {
     const map = new form.Map('routewolf_ui');
     const section = map.section(form.GridSection, 'profile', _('Профили туннелей'),
         _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, VLESS · Xray и Outline.'));
@@ -1351,6 +1356,9 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved) {
             const actions = cell && cell.querySelector('div');
             if (actions) actions.firstElementChild.after(button(_('Серверы'), () => openNodes(id)));
         }
+        const group = cell && cell.querySelector('div');
+        if (group && protocol)
+            group.prepend(rowSwitch(id));
         return cell;
     };
 
@@ -1666,7 +1674,7 @@ return view.extend({
         const availableProfiles = () => uci.sections(settings, 'profile').filter(section =>
             Object.hasOwn(protocols, section.protocol));
         function primaryProfile() {
-            const ids = availableProfiles().map(section => section['.name']);
+            const ids = availableProfiles().filter(p => p.disabled !== '1').map(section => section['.name']);
             if (preferred === 'none' && !current.active_profile) return '';
             const primary = [preferred, current.active_profile].find(id => ids.includes(id));
             return primary || (ids.length === 1 && ids[0] !== current.backup_profile ? ids[0] : '');
@@ -1702,14 +1710,14 @@ return view.extend({
         function updateProfileActions() {
             const primary = profileSelect.value;
             const backup = backupSelect.value;
-            const unavailable = profileBusy || !current.project_auth;
+            const unavailable = profileBusy || !current.project_auth || !!current.manual_off;
             const primaryReady = !unavailable && (primary ? !current.paused : hasPrimary());
             const backupChanged = backup !== (current.backup_profile || '');
             profileSelect.disabled = unavailable;
             backupSelect.disabled = unavailable;
             connect.disabled = !primaryReady;
             connect.textContent = primary || !hasPrimary() ? _('Активировать профиль') : _('Снять основной профиль');
-            saveBackup.disabled = unavailable || (backup ? backup === current.active_profile : !current.backup_profile);
+            saveBackup.disabled = unavailable || (backup && uci.get(settings, backup, 'disabled') === '1') || (backup ? backup === current.active_profile : !current.backup_profile);
             applyBoth.disabled = !primaryReady || (primary === current.active_profile && !backupChanged && !!primary);
             updateTunnelToggle();
         }
@@ -1720,9 +1728,11 @@ return view.extend({
 
         function updateBackupChoices(backup) {
             const primary = profileSelect.value || current.active_profile;
-            const eligible = availableProfiles().filter(section => !section.existing_ref && section['.name'] !== primary);
+            const eligible = availableProfiles().filter(section => !section.existing_ref && section['.name'] !== primary &&
+                (section.disabled !== '1' || section['.name'] === current.backup_profile));
             backupSelect.replaceChildren(E('option', { value: '' }, [_('Без резерва')]), ...eligible.map(section =>
-                E('option', { value: section['.name'] }, [section.name])));
+                E('option', { value: section['.name'], disabled: section.disabled === '1' || null },
+                    [section.disabled === '1' ? _('%s (отключён)').format(section.name) : section.name])));
             backupSelect.value = eligible.some(section => section['.name'] === backup) ? backup : '';
             updateProfileActions();
         }
@@ -1735,7 +1745,7 @@ return view.extend({
                 ? current.active_profile : backup);
         });
         function updateProfiles(primary = primaryProfile(), backup = current.backup_profile) {
-            const profiles = availableProfiles();
+            const profiles = availableProfiles().filter(p => p.disabled !== '1');
             profileSelect.replaceChildren(E('option', { value: '' }, [_('Без основного профиля')]), ...profiles.map(section =>
                 E('option', { value: section['.name'] }, [section.name])));
             profileSelect.value = profiles.some(section => section['.name'] === primary) ? primary : '';
@@ -1936,14 +1946,49 @@ return view.extend({
                 showError(error.message);
             }
         }
-        this.map = profileForm(id => serverDialog(id, action, save, status), deleteProfile, data[2], onProfileSaved);
+        const isOff = id => current.manual_off === id || uci.get(settings, id, 'disabled') === '1';
+        const switchStatus = E('p', { class: 'rw-list-hint', role: 'status' });
+        function refreshSwitches() {
+            switchStatus.textContent = current.manual_off ?
+                _('Основной профиль отключён до включения или перезагрузки. ') +
+                (backupStates[current.backup_state] || _('Проверяем резерв…')) : '';
+            switchStatus.hidden = !current.manual_off;
+            document.querySelectorAll('.rw-profile-table [data-rw-toggle]').forEach(node => {
+                const id = node.dataset.rwToggle;
+                node.textContent = isOff(id) ? _('Включить') : _('Отключить');
+                node.disabled = !current.project_auth || (id === current.active_profile && !!current.paused);
+            });
+        }
+        function rowSwitch(id) {
+            const node = button(isOff(id) ? _('Включить') : _('Отключить'), ui.createHandlerFn(null, async () => {
+                if (actionRunning || profileBusy) return;
+                const off = isOff(id);
+                if (!off && id === current.active_profile) {
+                    if (!current.backup_profile || uci.get(settings, current.backup_profile, 'disabled') === '1')
+                        return showError(jobErrors['reserve-required']);
+                    const name = uci.get(settings, current.backup_profile, 'name') || current.backup_profile;
+                    if (!window.confirm(_('Отключить основной профиль и проверить резерв «%s»? Пока резерв не отвечает, трафик может идти напрямую через провайдера.').format(name))) return;
+                }
+                try {
+                    if (!await action(off ? 'profile_on' : 'profile_off', id)) return;
+                    await reloadProfiles();
+                    refreshSwitches();
+                    if (current.manual_off) progress.textContent = _('Основной отключён');
+                    else if (off && id === current.active_profile) progress.textContent = _('Запрошен возврат на основной');
+                } catch (error) { showError(error.message); }
+            }));
+            node.dataset.rwToggle = id;
+            node.disabled = !current.project_auth || (id === current.active_profile && !!current.paused);
+            return node;
+        }
+        this.map = profileForm(id => serverDialog(id, action, save, status), deleteProfile, data[2], onProfileSaved, rowSwitch);
         return this.map.render().then(node => {
             updateProfiles();
             refreshExisting();
             const listEditor = listPanel(result, save, action);
             const profiles = E('div', {}, [
                 awgHint,
-                E('div', { class: 'rw-compact-table rw-profile-table' }, [node]),
+                E('div', { class: 'rw-compact-table rw-profile-table' }, [node]), switchStatus,
                 E('div', { class: 'rw-profile-section' }, [
                     E('h3', {}, [_('Существующие интерфейсы OpenWrt')]), existing
                 ]),
@@ -1962,6 +2007,7 @@ return view.extend({
                     _('Чтобы поменять профили местами, выберите текущий резерв основным и нажмите «Применить профили».')
                 ])
             ]);
+            refreshSwitches();
             const controls = servicePanel(result, action, showError, save);
             const diagnostics = diagnosticsPanel(action);
             const serviceRoutes = serviceRoutesPanel(save, action);
@@ -1976,6 +2022,7 @@ return view.extend({
                     const snapshot = await status();
                     if (actionRunning || profileBusy) return;
                     current = snapshot;
+                    refreshSwitches();
                     liveStatus.replaceChildren(statusPanel(current));
                     const [label, tone] = linkStates[current.link_state] || linkStates.none;
                     if (badge.textContent !== label)

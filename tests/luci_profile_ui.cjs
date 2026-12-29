@@ -54,6 +54,8 @@ const assert = require('assert/strict');
                     if (window.reconnects > 0) { window.reconnects--; throw new Error('Connection interrupted'); }
                     if (window.holdJob) return { running: true, phase: 'packages' };
                     if (window.failJob) return { running: false, result: '1', reason: 'package-install', action: window.testJob[0] };
+                    if (window.testJob[0] === 'profile_off') window.state.manual_off = window.testJob[1];
+                    if (window.testJob[0] === 'profile_on') window.state.manual_off = '';
                     if (window.testJob[0] === 'activate') window.state.active_profile = window.testJob[1];
                     else if (window.testJob[0] === 'backup') window.state.backup_profile = window.testJob[1] === 'none' ? '' : window.testJob[1];
                     else if (window.testJob[0] === 'clear_primary') { window.state.active_profile = ''; window.state.tunnel = ''; }
@@ -70,8 +72,8 @@ const assert = require('assert/strict');
                 }
             } };
             class Map {
-                section() { return { option() { return { value() {}, depends() {} }; }, handleModalCancel: async () => {} }; }
-                async render() { return E('div', { class: 'cbi-section' }, [E('h3', {}, ['Профили туннелей']), E('table', { class: 'table' }, [E('tr', {}, [E('td', {}, ['AWG A'])])]), E('div', { class: 'cbi-section-create' }, [E('button', { class: 'cbi-button cbi-button-add' }, ['Добавить профиль'])])]); }
+                section() { return this.grid = { renderRowActions() { return E('td', {}, [E('div', {}, [E('button', {}, ['Изменить'])])]); }, option() { return { value() {}, depends() {} }; }, handleModalCancel: async () => {} }; }
+                async render() { return E('div', { class: 'cbi-section' }, [E('h3', {}, ['Профили туннелей']), E('table', { class: 'table' }, [E('tr', {}, [E('td', {}, ['AWG A']), this.grid.renderRowActions('a'), this.grid.renderRowActions('b')])]), E('div', { class: 'cbi-section-create' }, [E('button', { class: 'cbi-button cbi-button-add' }, ['Добавить профиль'])])]); }
             }
             const ui = {
                 createHandlerFn: (obj, fn) => fn.bind(obj),
@@ -88,6 +90,18 @@ const assert = require('assert/strict');
             const app = new Function('view', 'form', 'rpc', 'ui', 'uci', 'poll', 'geoCatalog', 'E', 'L', '_', source)({ extend: x => x }, { Map }, rpc, ui, uci, { add() {} }, {}, E, L, x => x);
             document.body.append(await app.render([window.state, {}, {}]));
         }, { source, css });
+
+        await page.locator('#rw-tab-profiles').click();
+        const toggle = page.locator('[data-rw-toggle="a"]');
+        assert.equal(await toggle.textContent(), 'Отключить');
+        page.once('dialog', d => d.accept());
+        await toggle.click();
+        await page.waitForFunction(() => document.querySelector('[data-rw-toggle="a"]').textContent === 'Включить');
+        assert.deepEqual(await page.evaluate(() => window.testJob), ['profile_off', 'a']);
+        await toggle.click();
+        await page.waitForFunction(() => document.querySelector('[data-rw-toggle="a"]').textContent === 'Отключить');
+        assert.deepEqual(await page.evaluate(() => window.testJob), ['profile_on', 'a']);
+        await page.evaluate(() => { window.calls.length = 0; });
 
         await page.locator('#rw-tab-service').click();
         await page.getByRole('button', { name: 'Проверить VPN', exact: true }).click();

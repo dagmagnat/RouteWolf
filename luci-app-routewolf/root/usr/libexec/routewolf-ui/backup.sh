@@ -194,6 +194,7 @@ clear_primary_probe() {
 
 teardown() {
     local previous
+    rm -f "$run/manual-off" "$run/manual-return"
     release || return 1
     previous=$(held_primary)
     if [ -n "$previous" ]; then
@@ -351,6 +352,7 @@ read_settings() {
     case "$profile" in ''|*[!a-zA-Z0-9_]*) return 1 ;; esac
     case "$dev" in awgrwb|wgrwb|tunrwb|rwsubb0) ;; *) return 1 ;; esac
     [ "$(uci -q get "routewolf_ui.$profile" || :)" = profile ] && owned "$dev" || return 1
+    [ "$(uci -q get "routewolf_ui.$profile.disabled" || :)" != 1 ] || return 1
     if [ "$dev" = rwsubb0 ]; then
         mode=$(cat "$state/backup-proxy/mode" 2>/dev/null || :)
     else
@@ -372,8 +374,40 @@ read_settings() {
 
 # Keep the same expiring LAN permission when there is no secondary profile.
 # Never start a reserve or suspend the only tunnel from this branch.
+reserve_disabled() {
+    local id
+    id=$(setting backup_profile)
+    [ -n "$id" ] && [ "$(uci -q get "routewolf_ui.$id.disabled" || :)" = 1 ]
+}
+
+# Use the monitor's existing watchdog lock. Never move a lease to an
+# untested reserve, and never persist a forced outage across a reboot.
+manual_off() {
+    [ -n "$1" ] && [ "$1" = "$(setting active_profile)" ] || return 1
+    read_settings && ! duplicate_interface || return 1
+    [ -z "$(held_primary)" ] || return 1
+    mkdir -p "$run" || return 1
+    printf '%s
+' "$1" > "$run/manual-off" || return 1
+    if ! suspend_primary; then
+        rm -f "$run/manual-off"
+        if [ "$(held_primary)" = "$primary" ]; then
+            control_device "$primary" start || :
+            unlock_primary
+        fi
+        return 1
+    fi
+    clear_lease primary_lans
+    status checking
+}
+
+manual_on() {
+    [ -n "$1" ] && [ "$(cat "$run/manual-off" 2>/dev/null)" = "$1" ] || return 1
+    mv "$run/manual-off" "$run/manual-return"
+}
+
 solo_native() {
-    [ -f "$state/profile-dns" ] && [ -z "$(setting backup_profile)" ] &&
+    [ -f "$state/profile-dns" ] && { [ -z "$(setting backup_profile)" ] || reserve_disabled; } &&
         [ -n "$(uci -q get "routewolf_ui.$(setting active_profile).dns" || :)" ] &&
         [ ! -e "$state/paused-route.conf" ] && [ ! -e "$state/paused-singbox" ] || return 1
     selected_primary
@@ -403,7 +437,7 @@ monitor() {
         fi
         printf '%s\n' "$$" > "$run/busy"
         case "$(cat /tmp/routewolf-ui-job/action 2>/dev/null || :)" in
-            backup|activate|clear_primary|remove_profile|pause|resume|restart|repair)
+            profile_off|profile_on|backup|activate|clear_primary|remove_profile|pause|resume|restart|repair)
                 if [ -d /tmp/routewolf-ui-job/lock ]; then
                     rm -f "$run/busy"
                     sleep 4
@@ -411,6 +445,7 @@ monitor() {
                 fi
                 ;;
         esac
+        if reserve_disabled && [ -n "$(held_primary)" ]; then teardown; fi
         if solo_native; then
             if ensure_policy && primary_healthy && renew primary_lans; then
                 status waiting
@@ -434,6 +469,11 @@ monitor() {
         else
             now=$(cut -d. -f1 /proc/uptime)
             held=$(held_primary)
+            if [ -f "$run/manual-return" ]; then
+                rm -f "$run/manual-return"
+                next_recovery=1
+            fi
+            if [ -f "$run/manual-off" ] && [ -z "$held" ]; then rm -f "$run/manual-off"; fi
             if [ -n "$held" ] && [ "$held" != "$primary" ]; then
                 teardown
                 status checking
@@ -451,7 +491,7 @@ monitor() {
             elif [ -n "$held" ] && link_active "$primary" && ! suspend_primary; then
                 release || :
                 status conflict
-            elif [ "$next_recovery" -gt 0 ] && [ "$now" -ge "$next_recovery" ] && recover_primary; then
+            elif [ ! -f "$run/manual-off" ] && [ "$next_recovery" -gt 0 ] && [ "$now" -ge "$next_recovery" ] && recover_primary; then
                 unlock_primary
                 status waiting
                 failed_since=
@@ -465,7 +505,7 @@ monitor() {
                 status conflict
             else
                 clear_lease primary_lans
-                if [ "$next_recovery" -eq 0 ] || [ "$now" -ge "$next_recovery" ]; then
+                if [ "$next_recovery" -eq 0 ] || { [ ! -f "$run/manual-off" ] && [ "$now" -ge "$next_recovery" ]; }; then
                     next_recovery=$(($(cut -d. -f1 /proc/uptime)+retry_primary_seconds))
                     next_start=0
                     # Cancel an incomplete netifd/procd start before bringing up the reserve.
@@ -506,6 +546,8 @@ monitor() {
 }
 
 case "${1:-}" in
+    manual-off) manual_off "${2:-}" ;;
+    manual-on) manual_on "${2:-}" ;;
     monitor) monitor ;;
     stop) /usr/libexec/routewolf-ui/dns.sh reset || :; teardown "${2:-}" && { [ ! -d "$run" ] || status idle; } ;;
     *) exit 2 ;;

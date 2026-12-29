@@ -38,6 +38,7 @@ build_plan() {
                 for profile in "$@"; do
                     id_ok "$profile" && [ "$(get "$profile")" = profile ] || return 1
                     [ -z "$(get "$profile.existing_ref")" ] || return 1
+                    [ "$(get "$profile.disabled")" != 1 ] || return 1
                     service_device "$profile" >/dev/null || return 1
                     case " $all " in *" $profile "*) ;; *) all="$all $profile" ;; esac
                 done

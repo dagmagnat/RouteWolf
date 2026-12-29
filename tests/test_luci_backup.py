@@ -178,7 +178,7 @@ primary_failure_pending() { [ "$cycle" -le 3 ]; }
 primary_recovery_ready() { return 0; }
 duplicate_interface() { return 1; }
 status() { printf '%s:%s\n' "$cycle" "$1"; }
-setting() { :; }
+setting() { if [ "$1" = active_profile ]; then echo test; fi; }
 owned() { return 0; }
 clear_primary_probe() { :; }
 ip() { :; }
@@ -208,6 +208,10 @@ sleep() {
     [ "$1" != 1 ] || return 0
     [ "$cycle" -lt 7 ] || exit 0
     cycle=$((cycle+1))
+    if [ "$manual" = 1 ]; then
+        if [ "$cycle" = 2 ]; then manual_off test || exit 32; fi
+        if [ "$cycle" = 7 ]; then manual_on test || exit 33; fi
+    fi
 }
 monitor
 '''
@@ -215,15 +219,15 @@ monitor
                 WORKER.with_name('subscription-refresh.sh').read_bytes())
             engine = Path(directory, 'state', 'backup-proxy', 'engine')
             engine.parent.mkdir(parents=True)
-            for primary, backup, keep_xray in [('rwsub0', 'awgrwb', 0), ('awgui0', 'awgrwb', 0),
-                                              ('awgui0', 'tunrwb', 0), ('awgui0', 'rwsubb0', 0),
-                                              ('awgui0', 'rwsubb0', 1)]:
-                with self.subTest(primary=primary, backup=backup, keep_xray=keep_xray):
+            for primary, backup, keep_xray, manual in [('rwsub0', 'awgrwb', 0, False), ('awgui0', 'awgrwb', 0, False),
+                                              ('awgui0', 'tunrwb', 0, False), ('awgui0', 'rwsubb0', 0, False),
+                                              ('awgui0', 'rwsubb0', 1, False), ('awgui0', 'rwsubb0', 1, True)]:
+                with self.subTest(primary=primary, backup=backup, keep_xray=keep_xray, manual=manual):
                     engine.write_text('xray\n' if keep_xray else 'sing-box\n', encoding='utf-8')
                     # Simulate the optional hourly refresh of a proxy backup.
                     Path(directory, 'backup-proxy.sh').write_text('exit 0\n', encoding='utf-8')
                     script = (f'fixture={work}\nfixture_primary={primary}\nfixture_device={backup}\n'
-                              f'keep_xray={keep_xray}\nblock_stop={0 if keep_xray else 5}\n{worker}\n{fixture}')
+                              f'manual={int(manual)}\nkeep_xray={keep_xray}\nblock_stop={0 if keep_xray else 5}\n{worker}\n{fixture}')
                     result = subprocess.run(['sh'], input=script, text=True,
                                             capture_output=True, timeout=12)
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -243,6 +247,12 @@ monitor
                             '5:active_lans', f'5:start:{primary}', *(['5:active_lans'] * 44), f'5:stop:{primary}', '5:active_lans', '5:active',
                             '6:active_lans', f'6:start:{primary}', *(['6:active_lans'] * 44), f'6:stop:{primary}', '6:active_lans', '6:active',
                             '7:active_lans', f'7:start:{primary}', '7:primary_lans', f'7:stop:{backup}', '7:waiting',
+                        ]
+                    if manual:
+                        expected = [
+                            '1:primary_lans', '1:waiting', '2:stop:awgui0', '2:checking', '2:start:rwsubb0',
+                            *[entry for cycle in range(2, 7) for entry in (f'{cycle}:active_lans', f'{cycle}:active')],
+                            '7:active_lans', '7:start:awgui0', '7:primary_lans', '7:stop:rwsubb0', '7:waiting',
                         ]
                     self.assertEqual(result.stdout.splitlines(), expected)
                     for path in (Path(directory, 'net', primary), Path(directory, 'run')):

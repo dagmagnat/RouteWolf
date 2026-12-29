@@ -16,23 +16,26 @@ prepare_config() {
             -e 's/198\.18\.79\.1\/30/198.18.80.1\/30/' \
             -e 's/fdfe:dcba:9876:79::1\/126/fdfe:dcba:9876:80::1\/126/' "$1" > "$2"
         grep -q '"name": "rwsubb0"' "$2" &&
-            grep -q '"port": 18684' "$2" &&
-            xray run -test -c "$2" >/dev/null 2>&1
+            grep -q '"port": 18684' "$2"
         return
     fi
     sed -e 's/"interface_name": "rwsub0"/"interface_name": "rwsubb0"/' \
         -e 's/"external_controller": "127\.0\.0\.1:19095"/"external_controller": "127.0.0.1:19097"/' "$1" > "$2"
     grep -q '"interface_name": "rwsubb0"' "$2" &&
-        grep -q '"external_controller": "127.0.0.1:19097"' "$2" &&
-        sing-box check -c "$2" >/dev/null 2>&1
+        grep -q '"external_controller": "127.0.0.1:19097"' "$2"
 }
 
 apply_preference() {
     local id
     id=$(uci -q get "routewolf_ui.$2.preferred_node" || :)
     [ "$3" = xray ] || [ -n "$id" ] || return 0
-    /usr/libexec/routewolf-ui/nodes.sh apply "$1" "$2" "$3" reserve || return 1
-    if [ "$3" = xray ]; then
+    /usr/libexec/routewolf-ui/nodes.sh apply "$1" "$2" "$3" reserve
+}
+
+# Validate only the final, transformed candidate. No engine process is
+# needed for an identical refresh and no unchecked file may be installed.
+validate_candidate() {
+    if [ "$2" = xray ]; then
         xray run -test -c "$1" >/dev/null 2>&1
     else
         sing-box check -c "$1" >/dev/null 2>&1
@@ -67,6 +70,7 @@ install() (
     engine=$(backend "$source")
     prepare_config "$source/config.json" "$stage/candidate/config.json" "$engine" || return 1
     apply_preference "$stage/candidate/config.json" "$profile" "$engine" || return 1
+    validate_candidate "$stage/candidate/config.json" "$engine" || return 1
     printf '%s\n' "$engine" > "$stage/candidate/engine"
     for file in token mode source subscription; do cp -p "$source/$file" "$stage/candidate/$file"; done
     cp /etc/config/firewall "$stage/firewall"
@@ -170,6 +174,8 @@ refresh() (
         prepare_config "$stage/config.json" "$stage/backup.json" "$engine" || return 1
     apply_preference "$stage/backup.json" "$(uci -q get routewolf_ui.ui.backup_profile || :)" "$engine" || return 1
     cmp -s "$dir/config.json" "$stage/backup.json" && return 0
+    [ ! -d /tmp/routewolf-ui-job/lock ] || return 1
+    validate_candidate "$stage/backup.json" "$engine" || return 1
     [ ! -d /tmp/routewolf-ui-job/lock ] || return 1
     mv "$stage/backup.json" "$dir/config.json"
     if "$service" running; then "$service" restart; fi

@@ -177,6 +177,8 @@ EOF
     fi
     json_add_string active_profile "$active_profile"
     json_add_string backup_profile "$backup_profile"
+    json_add_string manual_off "$(head -c 64 /var/run/routewolf-ui-backup/manual-off 2>/dev/null)"
+    if [ -n "$backup_profile" ] && [ "$(uci -q get "routewolf_ui.$backup_profile.disabled")" = 1 ]; then backup_state=disabled; fi
     json_add_string backup_state "$backup_state"
     json_add_string backup_mode "$backup_mode"
     json_add_string version "$version"
