@@ -5,8 +5,10 @@ lib=/usr/libexec/routewolf-ui
 cache=/tmp/routewolf-ui-nodes
 
 source_id() {
-    echo catalog-v2
-    for field in source protocol routing input_mode config; do uci -q get "routewolf_ui.$1.$field"; done |
+    {
+        echo catalog-v2
+        for field in source protocol routing input_mode config; do uci -q get "routewolf_ui.$1.$field" || :; done
+    } |
         sha256sum | cut -d ' ' -f1
 }
 
