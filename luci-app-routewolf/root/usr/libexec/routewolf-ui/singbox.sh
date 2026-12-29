@@ -125,7 +125,7 @@ if [ "$reserve" = preview ]; then
     exit
 fi
 if [ "$protocol" = vless ] && [ "$json_input" != yes ]; then
-    case "$(cat "$stage/source")" in https://*|vless://*) ;; *) fail 'Expected a VLESS link or HTTPS subscription.' ;; esac
+    case "$(cat "$stage/source")" in https://*|vless://*|hysteria2://*|hy2://*) ;; *) fail 'Expected a VLESS link or HTTPS subscription.' ;; esac
 fi
 if [ "$protocol" != vless ] && ! check_singbox_requirements subscription; then
     reason "${sb_error:-insufficient-proxy-ram}"

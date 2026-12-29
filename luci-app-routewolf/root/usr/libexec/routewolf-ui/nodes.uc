@@ -8,7 +8,7 @@ let seen = {};
 for (let node in config.outbounds) {
     if (!match(node.tag || '', /^rw-(node|vless)-[0-9]+$/))
         continue;
-    let server = node.protocol == 'vless' ? node.settings.vnext[0] : node;
+    let server = node.protocol == 'vless' ? node.settings.vnext[0] : node.protocol == 'hysteria' ? node.settings : node;
     let address = server.address || server.server;
     let port = server.port || server.server_port;
     let identity = {};
@@ -19,8 +19,8 @@ for (let node in config.outbounds) {
     seen[id] = true;
     push(matches, {
         id,
-        protocol: node.protocol || node.type,
-        engine: node.protocol == 'vless' ? 'vless' : 'singbox',
+        protocol: node.protocol == 'hysteria' ? 'hysteria2' : node.protocol || node.type,
+        engine: node.protocol ? 'vless' : 'singbox',
         tag: node.tag,
         label: names[node.tag] || sprintf('%s:%s', address, port),
         named: !!names[node.tag],

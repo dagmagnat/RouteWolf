@@ -113,6 +113,49 @@ func xrayNode(link string) object {
 		return nil
 	}
 	u, err := url.Parse(link)
+	if err == nil && (u.Scheme == "hy2" || u.Scheme == "hysteria2") {
+		if u.User == nil || !publicServer(u.Hostname()) || (u.Path != "" && u.Path != "/") {
+			return nil
+		}
+		auth := u.User.Username()
+		if password, ok := u.User.Password(); ok {
+			auth += ":" + password
+		}
+		q, err := url.ParseQuery(u.RawQuery)
+		if err != nil || auth == "" {
+			return nil
+		}
+		for k, values := range q {
+			if len(values) != 1 {
+				return nil
+			}
+			switch k {
+			case "sni":
+			case "insecure", "allowInsecure":
+				if values[0] != "0" && values[0] != "false" {
+					return nil
+				}
+			default:
+				return nil
+			}
+		}
+		port := 443
+		if u.Port() != "" {
+			port, err = strconv.Atoi(u.Port())
+			if err != nil || port < 1 || port > 65535 {
+				return nil
+			}
+		}
+		sni := q.Get("sni")
+		if sni == "" {
+			sni = u.Hostname()
+		}
+		return object{"protocol": "hysteria", nodeName: displayName(u.Fragment),
+			"settings": object{"version": 2, "address": u.Hostname(), "port": port},
+			"streamSettings": object{"network": "hysteria", "security": "tls",
+				"tlsSettings":      object{"serverName": sni, "alpn": []string{"h3"}},
+				"hysteriaSettings": object{"version": 2, "auth": auth}}}
+	}
 	if err != nil || u.Scheme != "vless" || u.User == nil || !uuidPattern.MatchString(u.User.Username()) || !publicServer(u.Hostname()) {
 		return nil
 	}

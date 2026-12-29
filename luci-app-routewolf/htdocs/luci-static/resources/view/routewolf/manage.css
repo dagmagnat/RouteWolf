@@ -357,3 +357,7 @@
 .rw-luci .rw-diagnostic-output > p:first-child { margin-top:0; }
 .rw-luci .rw-diagnostic-output table { margin-top:14px; }
 .rw-luci .rw-diagnostic-output th, .rw-luci .rw-diagnostic-output td { padding:7px 10px; text-align:left; }
+
+.rw-engine-tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; }
+.rw-engine-tabs button.cbi-button { margin:0; min-width:0; width:100%; }
+.rw-engine-tabs button.cbi-button[aria-pressed="false"] { background:transparent!important; color:inherit!important; border:1px solid #838894!important; }

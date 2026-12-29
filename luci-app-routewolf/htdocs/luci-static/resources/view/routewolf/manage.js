@@ -12,7 +12,7 @@ const protocols = {
     wireguard: 'WireGuard',
     openvpn: 'OpenVPN',
     singbox: 'sing-box',
-    vless: 'VLESS · Xray',
+    vless: 'Xray (VLESS, Hysteria 2)',
     outline: 'Outline'
 };
 
@@ -1323,7 +1323,7 @@ function awgSupportText(info) {
 function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitch) {
     const map = new form.Map('routewolf_ui');
     const section = map.section(form.GridSection, 'profile', _('Профили туннелей'),
-        _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, VLESS · Xray и Outline.'));
+        _('Из панели можно активировать AmneziaWG, WireGuard, OpenVPN, sing-box, Xray (VLESS, Hysteria 2) и Outline.'));
     section.anonymous = true;
     section.addremove = true;
     section.addbtntitle = _('Добавить профиль');
@@ -1446,8 +1446,8 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitc
             } catch (error) { return _('Проверьте ссылку VLESS.'); }
         }
         if (protocol === 'vless')
-            return (/^(vless|https):\/\/\S+$/.test(value) && value.length <= 8192) ||
-                _('Введите ссылку vless:// или HTTPS-подписку VLESS в формате списка ссылок или JSON Xray.');
+            return (/^(vless|hy2|hysteria2|https):\/\/\S+$/.test(value) && value.length <= 8192) ||
+                _('Введите vless://, hy2://, hysteria2:// или HTTPS-подписку.');
         return (/^(https|vless|trojan|hysteria2|hy2):\/\/\S+$/.test(value) && value.length <= 8192) ||
             _('Введите HTTPS-ссылку подписки или ссылку на узел.');
     };
@@ -1502,10 +1502,9 @@ function profileForm(openNodes, removeProfile, awgInfo, onProfileSaved, rowSwitc
 }
 
 function serverChoice(node) {
-    const engine = node.engine === 'vless' ? 'Xray' : 'sing-box';
     const parts = [node.label];
     if (!node.named && node.transport && node.transport !== node.protocol) parts.push(node.transport);
-    if (node.protocol) parts.push(node.protocol.toUpperCase(), engine);
+    if (node.protocol) parts.push(node.protocol === 'hysteria2' ? 'Hysteria 2' : node.protocol.toUpperCase());
     return serverLabel(parts.join(' · '));
 }
 
@@ -1541,7 +1540,7 @@ async function serverDialog(profile, action, save, current) {
     const input = E('div', { class: 'rw-server-input' });
     const summary = E('p', { class: 'rw-server-summary', hidden: true });
     let dropdown;
-    const engines = new Map();
+    let chosenEngine;
     const observer = { update() {}, fail: text => { error.textContent = text; } };
     const close = button(_('Закрыть'), () => ui.hideModal());
     const submit = button(_('Сохранить'), async () => {
@@ -1549,7 +1548,7 @@ async function serverDialog(profile, action, save, current) {
         const selected = value === 'auto' ? '' : value;
         const previous = uci.get(settings, profile, 'preferred_node') || '';
         const before = uci.get(settings, profile, 'protocol');
-        const engine = engines.get(selected) || before;
+        const engine = chosenEngine;
         if (selected === previous && engine === before) return;
         error.textContent = '';
         message.textContent = _('Сохранение…');
@@ -1580,7 +1579,7 @@ async function serverDialog(profile, action, save, current) {
     }, true);
     submit.disabled = true;
     ui.showModal(_('Серверы подписки'), [
-        E('p', {}, [_('Выбор сервера задаёт движок профиля. Автовыбор и резервирование работают в пределах одного движка. Узлы с неподдерживаемым форматом могут отсутствовать.')]),
+        E('p', {}, [_('Выберите движок и сервер. Изменения вступят в силу после сохранения.')]),
         summary, input, message, error,
         E('div', { class: 'rw-actions rw-activate-actions' }, [submit, close])
     ], 'rw-servers-modal');
@@ -1598,26 +1597,51 @@ async function serverDialog(profile, action, save, current) {
         const nodes = result.nodes || [];
         if (!nodes.length) throw new Error(_('В подписке нет совместимых серверов.'));
         const activeEngine = uci.get(settings, profile, 'protocol');
-        const choices = { auto: activeEngine === 'vless' ? _('Автовыбор · Xray') : _('Автовыбор · sing-box') };
-        nodes.forEach(node => {
-            if (['vless', 'singbox'].includes(node.engine)) engines.set(node.id, node.engine);
-            choices[node.id] = serverChoice(node);
-        });
-        const selected = uci.get(settings, profile, 'preferred_node') || '';
-        const value = Object.hasOwn(choices, selected) ? selected : 'auto';
-        dropdown = new ui.Dropdown(value, choices, {
-            multiple: false,
-            optional: false,
-            sort: ['auto', ...new Set(nodes.map(node => node.id))],
-            select_placeholder: _('Предпочитаемый сервер')
-        });
-        const control = dropdown.render();
-        control.setAttribute('aria-label', _('Предпочитаемый сервер'));
-        input.appendChild(control);
-        summary.textContent = _('Вариантов подключения: %d').format(nodes.length) + ' · ' + subscriptionExpiry(result.expires);
+        const tabs = E('div', { class: 'rw-engine-tabs', role: 'group', 'aria-label': _('Движок') });
+        const picker = E('div');
+        const note = E('p', { class: 'rw-server-summary' });
+        input.append(tabs, picker, note);
+        const saved = uci.get(settings, profile, 'preferred_node') || '';
+        const selections = new Map([[activeEngine, saved]]);
+        const groups = new Map(['vless', 'singbox'].map(key =>
+            [key, nodes.filter(node => (node.engine || activeEngine) === key)]));
+        function choose(key) {
+            if (chosenEngine === key) return;
+            if (dropdown) selections.set(chosenEngine, dropdown.getValue());
+            chosenEngine = key;
+            for (const tab of tabs.children)
+                tab.setAttribute('aria-pressed', String(tab.dataset.engine === key));
+            const group = groups.get(key);
+            const options = { auto: _('Автовыбор') };
+            group.forEach(node => {
+                options[node.id] = serverChoice(node);
+            });
+            const previous = selections.get(key);
+            const value = Object.hasOwn(options, previous) ? previous : 'auto';
+            dropdown = new ui.Dropdown(value, options, {
+                multiple: false, optional: false, sort: ['auto', ...new Set(group.map(n => n.id))],
+                select_placeholder: _('Предпочитаемый сервер')
+            });
+            const control = dropdown.render();
+            control.setAttribute('aria-label', _('Предпочитаемый сервер'));
+            picker.replaceChildren(control);
+            message.textContent = previous && previous !== 'auto' && value === 'auto' ? _('Ранее выбранного сервера больше нет в подписке.') : '';
+            error.textContent = '';
+            note.textContent = key === 'vless' ? _('Xray поддерживает VLESS и стандартные ссылки Hysteria 2 с TLS. Создание соединения зависит от версии Xray.') :
+                _('Для подключения нужен установленный sing-box. Поддержка протоколов зависит от сборки.');
+            if (!group.some(n => n.protocol === 'hysteria2'))
+                note.textContent += ' ' + _('В этой группе нет совместимых серверов Hysteria 2.');
+            submit.disabled = false;
+        }
+        for (const [key, group] of groups) {
+            const tab = button((key === 'vless' ? 'Xray' : 'sing-box') + ' (' + group.length + ')', () => choose(key));
+            tab.dataset.engine = key;
+            tab.disabled = !group.length;
+            tabs.appendChild(tab);
+        }
+        summary.textContent = subscriptionExpiry(result.expires);
         summary.hidden = false;
-        submit.disabled = false;
-        message.textContent = selected && value === 'auto' ? _('Ранее выбранного сервера больше нет в подписке.') : '';
+        choose(groups.get(activeEngine)?.length ? activeEngine : nodes[0].engine);
     } catch (err) {
         error.textContent = err.message;
         message.textContent = '';
@@ -2078,7 +2102,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=98' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=101' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],

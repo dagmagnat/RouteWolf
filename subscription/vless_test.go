@@ -118,3 +118,19 @@ func TestXrayRejectsUnusableOrUnsafeLinks(t *testing.T) {
 		}
 	}
 }
+
+func TestHysteriaLinks(t *testing.T) {
+	for _, scheme := range []string{"hy2", "hysteria2"} {
+		link := scheme + "://user%3Atest@example.org:8443/?sni=example.net"
+		n := xrayNode(link + "#Example")
+		stream := obj(n["streamSettings"])
+		if n["protocol"] != "hysteria" || obj(stream["hysteriaSettings"])["auth"] != "user:test" || obj(stream["tlsSettings"])["serverName"] != "example.net" || obj(n["settings"])["port"] != 8443 {
+			t.Fatal("invalid Hysteria 2 output")
+		}
+		for _, suffix := range []string{"&insecure=1", "&obfs=salamander", "&pinSHA256=test"} {
+			if xrayNode(link+suffix) != nil {
+				t.Fatal("unsupported option ignored")
+			}
+		}
+	}
+}

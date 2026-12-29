@@ -92,9 +92,30 @@ const assert = require('assert/strict');
                 source.indexOf('function subscriptionExpiry(')) + 'return serverChoice;')(E);
             const named = choice({ label: '🇩🇪 Berlin', named: true, protocol: 'vless', engine: 'vless' });
             const plain = choice({ label: 'example.org:443', transport: 'hysteria2', protocol: 'hysteria2', engine: 'singbox' });
-            if (!named.querySelector('.rw-server-flag') || named.textContent.trim() !== 'Berlin · VLESS · Xray' ||
-                plain.textContent !== 'example.org:443 · HYSTERIA2 · sing-box' ||
-                !source.includes('choices[node.id] = serverChoice(node);')) throw Error('Server choice rendering failed');
+            if (!named.querySelector('.rw-server-flag') || named.textContent.trim() !== 'Berlin · VLESS' ||
+                plain.textContent !== 'example.org:443 · Hysteria 2' ||
+                !source.includes('options[node.id] = serverChoice(node);')) throw Error('Server choice rendering failed');
+            const modal = E('div');
+            const mockUI = {
+                showModal: (_, parts) => modal.append(...parts),
+                Dropdown: class {
+                    constructor(value, options) { this.options = options; this.getValue = () => value; }
+                    render() { return E('div', {}, Object.values(this.options)); }
+                }
+            };
+            const sample = async () => ({ nodes: [
+                {id:'b',engine:'singbox',protocol:'vless',label:'Rome',named:true},
+                {id:'a',engine:'vless',protocol:'hysteria2',label:'Paris',named:true}
+            ] });
+            const dialog = new Function('E','ui','uci','settings','listNodes','_',
+                source.slice(source.indexOf('function button('),source.indexOf('function activateTabs(')) +
+                source.slice(source.indexOf('function serverChoice('),source.indexOf('return view.extend(')) +
+                'return serverDialog;')(E,mockUI,{get:()=> 'singbox'},'test',sample,x=>x);
+            await dialog('profile');
+            const tabs = modal.querySelectorAll('.rw-engine-tabs button');
+            if (tabs.length !== 2 || tabs[0].textContent !== 'Xray (1)' || !modal.textContent.includes('Rome')) throw Error(modal.textContent);
+            tabs[0].click();
+            if (!modal.textContent.includes('Paris · Hysteria 2') || modal.textContent.includes('Rome')) throw Error('engine filter');
             document.body.append(await app.render([window.state, {}, {}]));
         }, { source, css });
 

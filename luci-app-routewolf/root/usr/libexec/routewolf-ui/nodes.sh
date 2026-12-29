@@ -6,7 +6,7 @@ cache=/tmp/routewolf-ui-nodes
 
 source_id() {
     {
-        echo catalog-v2
+        echo catalog-v3
         for field in source protocol routing input_mode config; do uci -q get "routewolf_ui.$1.$field" || :; done
     } |
         sha256sum | cut -d ' ' -f1
