@@ -108,12 +108,28 @@ if [ "$reserve" = preview ]; then
     [ "$protocol" != vless ] || render=render-xray
     [ "$mode" != inverse ] || mode=full
     reason subscription-format
-    "$stage/subscription" "$render" "$stage/input" "$stage/token" "$mode" "$stage/config.json" "$stage/names.json"
-    "$lib/nodes.sh" preview "$profile" "$stage/config.json" "$stage/names.json" "$stage/expiry"
+    # Render sequentially. Only redacted node metadata survives each pass.
+    other=render-xray
+    [ "$render" != render-xray ] || other=render
+    extra=
+    if [ "$mode" != json ] && "$stage/subscription" "$other" "$stage/input" "$stage/token" "$mode" "$stage/alt.json" "$stage/alt-names.json" 2>/dev/null; then
+        extra="$stage/extra"
+        ucode "$lib/nodes.uc" list "$stage/alt.json" "$stage/alt-names.json" > "$extra"
+    fi
+    if ! "$stage/subscription" "$render" "$stage/input" "$stage/token" "$mode" "$stage/config.json" "$stage/names.json" 2>/dev/null; then
+        [ -s "$extra" ] || exit 1
+        printf '%s\n' '{"outbounds":[]}' > "$stage/config.json"
+        printf '%s\n' '{}' > "$stage/names.json"
+    fi
+    "$lib/nodes.sh" preview "$profile" "$stage/config.json" "$stage/names.json" "$stage/expiry" "$extra"
     exit
 fi
 if [ "$protocol" = vless ] && [ "$json_input" != yes ]; then
     case "$(cat "$stage/source")" in https://*|vless://*) ;; *) fail 'Expected a VLESS link or HTTPS subscription.' ;; esac
+fi
+if [ "$protocol" != vless ] && ! check_singbox_requirements subscription; then
+    reason "${sb_error:-insufficient-proxy-ram}"
+    exit 1
 fi
 prepare_package_index "$protocol"
 reason package-install

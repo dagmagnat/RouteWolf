@@ -840,38 +840,27 @@ configure_openvpn_menu() {
 
 check_singbox_requirements() {
     require_proxy_ram || return 1
-    DISK_TOTAL_MB=$(df -m / 2>/dev/null | awk 'NR==2 {print $2+0}')
-    DISK_FREE_MB=$(df -m / 2>/dev/null | awk 'NR==2 {print $4+0}')
-    RAM_TOTAL_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
-    [ -n "$DISK_TOTAL_MB" ] || DISK_TOTAL_MB=0
-    [ -n "$DISK_FREE_MB" ] || DISK_FREE_MB=0
-    [ -n "$RAM_TOTAL_MB" ] || RAM_TOTAL_MB=0
-
-    if is_ru; then
-        echo "Ресурсы роутера: flash всего=${DISK_TOTAL_MB}MB, свободно=${DISK_FREE_MB}MB, RAM=${RAM_TOTAL_MB}MB"
-    else
-        echo "Router resources: flash total=${DISK_TOTAL_MB}MB, free=${DISK_FREE_MB}MB, RAM=${RAM_TOTAL_MB}MB"
+    # Use the writable filesystem and live headroom, including reclaimable cache.
+    DISK_FREE_KB=$(df -k / | awk 'END {print $4+0}')
+    RAM_AVAILABLE_KB=$(awk '/^MemAvailable:/ {print $2+0}' /proc/meminfo)
+    RAM_SYSTEM_KB=$(awk '/^MemTotal:/ {print $2+0}' /proc/meminfo)
+    RAM_PHYSICAL_KB=$(awk '$2==":" && $3=="System" && $4=="RAM" {
+        split($1,r,"-"); n+=("0x" r[2])+1-("0x" r[1])
+    } END {printf "%.0f",n/1024}' /proc/iomem 2>/dev/null || echo 0)
+    sb_min_free=40960
+    if command -v sing-box >/dev/null 2>&1; then sb_min_free=12288; fi
+    sb_error=
+    if [ "${RAM_PHYSICAL_KB:-0}" -lt 131072 ] && [ "${RAM_SYSTEM_KB:-0}" -lt 112640 ]; then
+        sb_error=singbox-ram
+    elif [ "${RAM_AVAILABLE_KB:-0}" -lt 16384 ]; then
+        sb_error=singbox-available
+    elif [ "${DISK_FREE_KB:-0}" -lt "$sb_min_free" ]; then
+        sb_error=singbox-install-space
+        [ "$sb_min_free" != 12288 ] || sb_error=singbox-space
     fi
-
-    if [ "${1:-}" = subscription ]; then
-        sb_min_free=40
-        if command -v sing-box >/dev/null 2>&1; then sb_min_free=12; fi
-        if [ "$DISK_FREE_MB" -ge "$sb_min_free" ] && [ "$RAM_TOTAL_MB" -ge 128 ]; then return 0; fi
-        msgc "$C_RED" \
-            "Sing-box subscriptions require 128MB RAM and at least ${sb_min_free}MB free flash on this setup." \
-            "Для подписок sing-box нужно 128 МБ RAM и не менее ${sb_min_free} МБ свободной flash при этой настройке."
-        return 1
-    fi
-
-    # The official sing-box-tiny package is about 10 MB compressed and much larger
-    # after installation. Keep a safety reserve for package extraction and upgrades.
-    if [ "$DISK_TOTAL_MB" -lt 64 ] || [ "$DISK_FREE_MB" -lt 40 ] || [ "$RAM_TOTAL_MB" -lt 128 ]; then
-        msgc "$C_RED" \
-            "Not enough resources for Sing-box/Outline. Required: 64MB flash, 40MB free flash and 128MB RAM." \
-            "Недостаточно памяти для Sing-box/Outline. Требуется: flash от 64MB, свободно от 40MB и RAM от 128MB."
-        msgc "$C_YELLOW" \
-            "Use WireGuard, AmneziaWG or OpenVPN on a 16MB-flash router." \
-            "На роутере с flash 16MB используйте WireGuard, AmneziaWG или OpenVPN."
+    if [ -n "$sb_error" ]; then
+        msgc "$C_RED" "Insufficient resources ($sb_error). Available RAM ${RAM_AVAILABLE_KB:-0} KiB, storage ${DISK_FREE_KB:-0} KiB." \
+            "Недостаточно ресурсов ($sb_error). Доступно ОЗУ ${RAM_AVAILABLE_KB:-0} КиБ из ${RAM_SYSTEM_KB:-0}, нужно 16384 КиБ. Свободно во flash ${DISK_FREE_KB:-0} КиБ, нужно $sb_min_free КиБ."
         return 1
     fi
     return 0

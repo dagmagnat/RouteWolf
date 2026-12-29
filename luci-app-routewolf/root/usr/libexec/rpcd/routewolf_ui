@@ -147,6 +147,38 @@ EOF
     json_add_string link_state "$selected_state"
     json_add_string load "$load"
     json_add_int ram "$mem_used"
+    local total_kb avail_kb mapped_kb flash_kb
+    read -r total_kb avail_kb mapped_kb <<EOF
+$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2}
+    $2==":" && $3=="System" && $4=="RAM" {
+        split($1,r,"-"); n+=("0x" r[2])+1-("0x" r[1])
+    } END {printf "%d %d %.0f",t,a,n/1024}' /proc/meminfo /proc/iomem 2>/dev/null || echo "0 0 0")
+EOF
+    json_add_int ram_total_kb "${total_kb:-0}"
+    json_add_int ram_available_kb "${avail_kb:-0}"
+    json_add_int ram_mapped_kb "${mapped_kb:-0}"
+    read -r total_kb avail_kb <<EOF
+$(df -k / | awk 'END {print $2+0,$4+0}')
+EOF
+    json_add_int disk_total_kb "${total_kb:-0}"
+    json_add_int disk_available_kb "${avail_kb:-0}"
+    if [ -r /proc/mtd ]; then
+        local nand_mb
+        if [ ! -r /var/run/routewolf-ui-nand-mib ]; then
+            nand_mb=$(dmesg 2>/dev/null | awk '/nand: [0-9]+ MiB,/ {for(i=1;i<=NF;i++) if ($i=="nand:") {print $(i+1)+0; exit}}')
+            printf '%s\n' "${nand_mb:-0}" > /var/run/routewolf-ui-nand-mib || :
+        fi
+        read -r nand_mb < /var/run/routewolf-ui-nand-mib || nand_mb=0
+        json_add_int nand_mb "${nand_mb:-0}"
+        # Avoid double counting overlapping firmware partitions.
+        flash_kb=$(for part in /sys/class/mtd/mtd[0-9]*; do
+            [ -r "$part/offset" ] && [ -r "$part/size" ] || continue
+            read -r off < "$part/offset" || continue
+            read -r size < "$part/size" || continue
+            echo "$off $size"
+        done | awk '{if ($1+$2>n) n=$1+$2} END {printf "%.0f",n/1024}')
+        json_add_int flash_extent_kb "${flash_kb:-0}"
+    fi
     json_add_array interfaces
     if [ -n "$tunnel" ]; then
         append_interface "$tunnel" "$proto" "$handshake"

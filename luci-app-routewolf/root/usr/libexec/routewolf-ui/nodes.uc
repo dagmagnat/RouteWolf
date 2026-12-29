@@ -19,6 +19,8 @@ for (let node in config.outbounds) {
     seen[id] = true;
     push(matches, {
         id,
+        protocol: node.protocol || node.type,
+        engine: node.protocol == 'vless' ? 'vless' : 'singbox',
         tag: node.tag,
         label: names[node.tag] || sprintf('%s:%s', address, port),
         named: !!names[node.tag],
@@ -27,6 +29,10 @@ for (let node in config.outbounds) {
 }
 if (ARGV[0] == 'list') {
     for (let node in matches) delete node.tag;
+    if (ARGV[3]) {
+        for (let other in json(readfile(ARGV[3])))
+            if (!seen[other.id]) push(matches, other);
+    }
     print(sprintf('%J', matches), '\n');
     exit(0);
 }

@@ -55,6 +55,10 @@ const jobErrors = {
     'invalid-profile': _('Проверьте адрес, ключи и режим запуска сохранённого профиля.'),
     'service-profile-in-use': _('Этот профиль используется сервисным маршрутом. Сначала уберите его из сервисного пула и примените изменения.'),
     'service-routes': _('Не удалось применить сервисные маршруты. Проверьте отдельные клиентские ключи, категории, свободную память и совместимость профилей.'),
+    'singbox-ram': _('Недостаточно ОЗУ для sing-box. Нужен роутер класса 128 МиБ.'),
+    'singbox-available': _('Недостаточно доступной ОЗУ для sing-box. Освободите память до 16 МиБ.'),
+    'singbox-space': _('Для работы установленного sing-box требуется 12 МиБ свободного места во flash.'),
+    'singbox-install-space': _('Для установки sing-box нужен запас 40 МиБ во flash. Проверьте свободное место в разделе «Система → Пакеты».'),
     'package-install': _('Не удалось установить компоненты. Проверьте DNS, доступ к репозиторию OpenWrt и свободное место.'),
     'awg-custom-build': _('Для этой прошивки нужна отдельная сборка AmneziaWG под точное ядро. Готовый пакет стандартной OpenWrt использовать нельзя.'),
     'awg-version': _('Версия AmneziaWG на роутере не поддерживает параметры этого конфига. После обновления модуля может потребоваться перезагрузка роутера.'),
@@ -232,6 +236,12 @@ function tunnelCommand(state, profile) {
     return profile ? 'activate' : 'choose';
 }
 
+function memoryLine(total, available) {
+    if (!(total > 0 && available >= 0 && available <= total)) return '—';
+    return _('Всего %s · занято %s · доступно %s МиБ').format(
+        (total / 1024).toFixed(1), ((total - available) / 1024).toFixed(1), (available / 1024).toFixed(1));
+}
+
 function statusPanel(result) {
     if (!result.project_auth)
         return E('p', { class: 'alert-message warning' }, [_('Сервис RouteWolf на роутере не найден.')]);
@@ -254,7 +264,11 @@ function statusPanel(result) {
     const facts = [
         [_('Версия'), result.version || '—'],
         [_('Нагрузка за минуту'), result.load || '—'],
-        [_('Оперативная память'), memory],
+        ...(result.ram_mapped_kb >= result.ram_total_kb && result.ram_mapped_kb > 0 ?
+            [[_('ОЗУ по карте памяти'), (result.ram_mapped_kb / 1024).toFixed(1) + ' МиБ']] : []),
+        [_('Оперативная память'), result.ram_total_kb ? memoryLine(result.ram_total_kb, result.ram_available_kb) : memory],
+        ...(result.nand_mb > 0 ? [[_('Flash NAND'), result.nand_mb + ' МиБ']] : result.flash_extent_kb > 0 ? [[_('Flash по разметке MTD'), (result.flash_extent_kb / 1024).toFixed(1) + ' МиБ']] : []),
+        [_('Раздел пакетов'), memoryLine(result.disk_total_kb, result.disk_available_kb)],
         tunnelFact
     ];
     const interfaces = (result.interfaces || []).map(item => E('div', { class: 'rw-interface' }, [
@@ -1519,17 +1533,21 @@ async function serverDialog(profile, action, save, current) {
     const input = E('div', { class: 'rw-server-input' });
     const summary = E('p', { class: 'rw-server-summary', hidden: true });
     let dropdown;
+    const engines = new Map();
     const observer = { update() {}, fail: text => { error.textContent = text; } };
     const close = button(_('Закрыть'), () => ui.hideModal());
     const submit = button(_('Сохранить'), async () => {
         const value = dropdown.getValue();
         const selected = value === 'auto' ? '' : value;
         const previous = uci.get(settings, profile, 'preferred_node') || '';
-        if (selected === previous) return;
+        const before = uci.get(settings, profile, 'protocol');
+        const engine = engines.get(selected) || before;
+        if (selected === previous && engine === before) return;
         error.textContent = '';
         message.textContent = _('Сохранение…');
         submit.disabled = input.inert = close.disabled = true;
         try {
+            if (engine !== before) uci.set(settings, profile, 'protocol', engine);
             if (selected) uci.set(settings, profile, 'preferred_node', selected);
             else uci.unset(settings, profile, 'preferred_node');
             await save();
@@ -1537,7 +1555,11 @@ async function serverDialog(profile, action, save, current) {
             const operation = state.backup_profile === profile ? 'backup'
                 : state.active_profile === profile && !state.paused ? 'activate' : '';
             if (operation && !await action(operation, profile, false, observer)) {
-                message.textContent = _('Выбор сохранён. Он будет применён при следующей активации профиля.');
+                uci.set(settings, profile, 'protocol', before);
+                if (previous) uci.set(settings, profile, 'preferred_node', previous);
+                else uci.unset(settings, profile, 'preferred_node');
+                await save();
+                message.textContent = _('Не удалось применить сервер. Возвращены прежние настройки профиля.');
             } else {
                 message.textContent = _('Выбор сохранён.');
             }
@@ -1550,7 +1572,7 @@ async function serverDialog(profile, action, save, current) {
     }, true);
     submit.disabled = true;
     ui.showModal(_('Серверы подписки'), [
-        E('p', {}, [_('Если выбранный сервер недоступен, RouteWolf использует другой доступный узел подписки и возвращается к выбранному после восстановления.')]),
+        E('p', {}, [_('Выбор сервера задаёт движок профиля. Автовыбор и резервирование работают в пределах одного движка. Узлы с неподдерживаемым форматом могут отсутствовать.')]),
         summary, input, message, error,
         E('div', { class: 'rw-actions rw-activate-actions' }, [submit, close])
     ], 'rw-servers-modal');
@@ -1567,9 +1589,13 @@ async function serverDialog(profile, action, save, current) {
         }
         const nodes = result.nodes || [];
         if (!nodes.length) throw new Error(_('В подписке нет совместимых серверов.'));
-        const choices = { auto: _('Автовыбор') };
+        const activeEngine = uci.get(settings, profile, 'protocol');
+        const choices = { auto: activeEngine === 'vless' ? _('Автовыбор · Xray') : _('Автовыбор · sing-box') };
         nodes.forEach(node => {
-            choices[node.id] = serverLabel(node.named ? node.label : node.label + ' · ' + node.transport);
+            const engine = node.engine === 'vless' ? 'Xray' : 'sing-box';
+            if (['vless', 'singbox'].includes(node.engine)) engines.set(node.id, node.engine);
+            const prefix = node.protocol ? node.protocol.toUpperCase() + ' · ' + engine + ' · ' : '';
+            choices[node.id] = prefix + serverLabel(node.named ? node.label : node.label + ' · ' + node.transport);
         });
         const selected = uci.get(settings, profile, 'preferred_node') || '';
         const value = Object.hasOwn(choices, selected) ? selected : 'auto';
@@ -1582,7 +1608,7 @@ async function serverDialog(profile, action, save, current) {
         const control = dropdown.render();
         control.setAttribute('aria-label', _('Предпочитаемый сервер'));
         input.appendChild(control);
-        summary.textContent = _('Серверов: %d').format(nodes.length) + ' · ' + subscriptionExpiry(result.expires);
+        summary.textContent = _('Вариантов подключения: %d').format(nodes.length) + ' · ' + subscriptionExpiry(result.expires);
         summary.hidden = false;
         submit.disabled = false;
         message.textContent = selected && value === 'auto' ? _('Ранее выбранного сервера больше нет в подписке.') : '';
@@ -1647,8 +1673,14 @@ return view.extend({
                         continue;
                     if (state.action && state.action !== cmd)
                         throw new Error(_('Роутер уже обрабатывает другую операцию. Проверьте состояние и повторите попытку.'));
-                    if (String(state.result) !== '0')
+                    if (String(state.result) !== '0') {
+                        if (String(state.reason).startsWith('singbox-') && jobErrors[state.reason]) {
+                            const stats = await status().catch(() => ({}));
+                            throw new Error(jobErrors[state.reason] + ' ОЗУ — ' + memoryLine(stats.ram_total_kb, stats.ram_available_kb)
+                                + '. Flash — ' + memoryLine(stats.disk_total_kb, stats.disk_available_kb));
+                        }
                         throw new Error(jobErrors[state.reason] || _('Операция завершилась ошибкой. Для диагностики запустите rw diag по SSH.'));
+                    }
                     progress.textContent = cmd === 'probe_vpn' ? _('VPN отвечает') : _('Готово');
                     if (refresh)
                         location.reload();
@@ -2040,7 +2072,7 @@ return view.extend({
             return E('div', { class: 'rw-luci', keydown: event => {
                 if (event.key === 'Escape' && !feedback.hidden) dismissError();
             } }, [
-                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=42' }),
+                E('link', { rel: 'stylesheet', href: L.resource('view/routewolf/manage.css') + '?v=98' }),
                 activateTabs([
                     ['overview', _('Обзор'), liveStatus],
                     ['profiles', _('Профили'), profiles],

@@ -5,6 +5,7 @@ lib=/usr/libexec/routewolf-ui
 cache=/tmp/routewolf-ui-nodes
 
 source_id() {
+    echo catalog-v2
     for field in source protocol routing input_mode config; do uci -q get "routewolf_ui.$1.$field"; done |
         sha256sum | cut -d ' ' -f1
 }
@@ -51,7 +52,7 @@ case "${1:-}" in
             source_id "$2"
             date +%s
             printf '{"expires":%s,"nodes":' "$expiry"
-            ucode "$lib/nodes.uc" list "$3" "$4"
+            ucode "$lib/nodes.uc" list "$3" "$4" "${6:-}" || exit 1
             printf '}\n'
         } > "$cache/$2.new"
         mv "$cache/$2.new" "$cache/$2.catalog"
