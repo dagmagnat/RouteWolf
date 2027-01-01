@@ -9,7 +9,7 @@ state=/etc/routewolf-ui
 tag='# RouteWolf Google DoH'
 
 eligible() {
-    local id mode status
+    local id mode status device
     [ ! -e "$state/paused-route.conf" ] && [ ! -e "$state/paused-singbox" ] || return 1
     id=$(uci -q get routewolf_ui.ui.active_profile || :)
     mode=$(uci -q get routewolf_ui.ui.active_mode || :)
@@ -21,6 +21,11 @@ eligible() {
             mode=$(uci -q get "routewolf_ui.$id.routing") || return 1 ;;
     esac
     case "$mode" in ''|routewolf) ;; *) return 1 ;; esac
+    # Console installs can store DNS on the interface without a LuCI profile.
+    device=$(sed -n "s/^VPN_ROUTE_DEV='\([a-zA-Z0-9_]*\)'$/\1/p" /etc/routewolf/route.conf 2>/dev/null | head -n1)
+    if [ -z "$id" ] && [ -n "$device" ]; then
+        [ -z "$(uci -q get "network.$device.dns" || :)" ] || return 1
+    fi
     if [ -n "$id" ]; then
         [ -z "$(uci -q get "routewolf_ui.$id.dns" || :)" ] || return 1
     fi
