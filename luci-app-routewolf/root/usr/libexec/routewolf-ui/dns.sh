@@ -88,6 +88,7 @@ current_profile() {
 }
 
 sync_servers() (
+    if [ -x /etc/routewolf/doh.sh ] && /etc/routewolf/doh.sh eligible; then return 0; fi
     [ -f "$servers" ] || return 0
     tmp=$(mktemp /tmp/dnsmasq.d/.routewolf-servers.XXXXXX)
     trap 'rm -f "$tmp"' EXIT

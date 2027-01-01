@@ -74,6 +74,17 @@ for service in $services; do
         "/etc/init.d/$service" disable 2>/dev/null || :
     }
 done
+if [ -x /etc/init.d/routewolf-doh ] && [ -x /etc/routewolf/doh.sh ]; then
+    /etc/init.d/routewolf-doh stop || :
+    /etc/init.d/routewolf-doh disable || :
+    /etc/routewolf/doh.sh remove || :
+    rm -f /etc/init.d/routewolf-doh
+    if [ "$(uci -q get https-dns-proxy.routewolf_google.resolver_url)" = https://dns.google/dns-query ] &&
+        [ "$(uci -q show https-dns-proxy | grep -c '=https-dns-proxy$')" = 1 ]; then
+        /etc/init.d/https-dns-proxy stop || :
+        /etc/init.d/https-dns-proxy disable || :
+    fi
+fi
 if [ -x /etc/routewolf-subscription/manage ]; then
     /etc/routewolf-subscription/manage remove || exit 1
 fi

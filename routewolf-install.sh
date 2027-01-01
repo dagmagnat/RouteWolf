@@ -6422,6 +6422,90 @@ install_luci_mode() {
     fi
 }
 
+doh_question() {
+    want_doh=no
+    [ -t 0 ] || return 0
+    [ ! -e /etc/config/https-dns-proxy ] && [ ! -e /etc/init.d/https-dns-proxy ] || {
+        msg "Existing DoH configuration preserved." "Существующие настройки DoH сохранены."
+        return 0
+    }
+    printf '%s' 'Установить Google DNS over HTTPS (DoH) для доменов списка без DNS профиля? / Install Google DoH for listed domains without profile DNS? [y/N]: '
+    read -r choice || choice=
+    case "$choice" in y|Y|yes|YES|Yes|д|Д|да|Да|ДА) want_doh=yes ;; esac
+}
+
+install_google_doh() (
+    local cfg=/etc/config/https-dns-proxy proxy=/etc/init.d/https-dns-proxy
+    local helper=/etc/routewolf/doh.sh service=/etc/init.d/routewolf-doh
+    [ -f "$SCRIPT_DIR/runtime/routewolf-doh.sh" ] || return 1
+    [ ! -e "$cfg" ] && [ ! -e "$proxy" ] && [ ! -e "$service" ] || return 1
+    [ -z "$(uci -q changes dhcp)" ] && [ -z "$(uci -q changes https-dns-proxy)" ] || return 1
+    [ "$(uci -q get 'dhcp.@dnsmasq[0].confdir')" = /tmp/dnsmasq.d ] || return 1
+    command -v timeout >/dev/null && command -v nslookup >/dev/null || return 1
+    if grep -qi ':13BE ' /proc/net/udp /proc/net/udp6 2>/dev/null; then return 1; fi
+    # Stage non-intercepting settings BEFORE OpenWrt starts package services.
+    (set -C; umask 077; cat >"$cfg" <<'RW_DOH_CONFIG'
+config main 'config'
+    option dnsmasq_config_update '-'
+    option force_dns '0'
+    option notrack_dns '0'
+    option canary_domains_icloud '0'
+    option canary_domains_mozilla '0'
+
+config https-dns-proxy 'routewolf_google'
+    option listen_addr '127.0.0.1'
+    option listen_port '5054'
+    option bootstrap_dns '8.8.8.8,8.8.4.4'
+    option resolver_url 'https://dns.google/dns-query'
+RW_DOH_CONFIG
+    ) || return 1
+    if ! pkg_install ca-bundle https-dns-proxy; then
+        [ -e "$proxy" ] || rm -f "$cfg"
+        return 1
+    fi
+    [ "$(uci -q get https-dns-proxy.config.force_dns)" = 0 ] &&
+        [ "$(uci -q get https-dns-proxy.config.dnsmasq_config_update)" = - ] &&
+        [ "$(uci -q get https-dns-proxy.routewolf_google.resolver_url)" = https://dns.google/dns-query ] ||
+        { "$proxy" stop; "$proxy" disable; return 1; }
+    "$proxy" enable && "$proxy" restart || return 1
+    if [ -d /www/luci-static ] || pkg_is_installed luci-base; then
+        if pkg_install luci-app-https-dns-proxy; then
+            if pkg_is_installed luci-i18n-base-ru || [ "$(uci -q get luci.main.lang)" = ru ]; then
+                pkg_install luci-i18n-https-dns-proxy-ru ||
+                    echo 'RouteWolf: русский перевод DoH недоступен / Russian translation unavailable.'
+            fi
+        else
+            echo 'RouteWolf: панель DoH недоступна / DoH UI unavailable.'
+        fi
+    fi
+    cp "$SCRIPT_DIR/runtime/routewolf-doh.sh" "$helper" && chmod 755 "$helper" || return 1
+    cat > "$service" <<'RW_DOH_SERVICE'
+#!/bin/sh /etc/rc.common
+START=98
+STOP=07
+USE_PROCD=1
+start_service() {
+    /etc/routewolf/doh.sh prepare || return 1
+    procd_open_instance
+    procd_set_param command /etc/routewolf/doh.sh monitor
+    procd_set_param respawn 3600 5 0
+    procd_close_instance
+}
+stop_service() { /etc/routewolf/doh.sh stop; }
+RW_DOH_SERVICE
+    chmod 755 "$service" && "$service" enable && "$service" start || return 1
+    if "$helper" probe; then
+        echo 'RouteWolf: Google DoH OK (127.0.0.1:5054).'
+    else
+        echo 'RouteWolf: Google DoH не отвечает, повтор через 30 с / unavailable, retrying in 30s.'
+    fi
+)
+
+finish_doh() {
+    [ "$want_doh" = yes ] || return 0
+    install_google_doh || echo 'RouteWolf: настройка DoH не завершена / DoH setup incomplete.' >&2
+}
+
 # Choose installer language before any interactive menu.
 if [ "${1:-}" = --update ]; then
     shift
@@ -6443,6 +6527,7 @@ if [ "${1:-}" = --console ] || [ "${1:-}" = --reinstall ]; then
     choose_language
 fi
 
+doh_question
 # System Details
 MODEL=$(cat /tmp/sysinfo/model 2>/dev/null)
 . /etc/os-release
@@ -6548,8 +6633,9 @@ echo ""
 
 case "${1:-}" in
 ''|--luci)
-    install_luci_mode
-    exit "$?"
+    install_luci_mode || exit $?
+    finish_doh
+    exit 0
     ;;
 --console|--reinstall) ;;
 *) echo 'Usage: install.sh [--luci|--console|--update]' >&2; exit 2 ;;
@@ -6594,6 +6680,7 @@ if [ -n "${ROUTEWOLF_SUB_STAGE:-}" ] && [ "$TUNNEL" = singbox-subscription ]; th
     msg "Subscription status: /etc/routewolf-subscription/controller status" "Проверка подписки: /etc/routewolf-subscription/controller status"
 fi
 
+finish_doh
 ui_header "$(prompt "Installation completed" "Установка завершена")"
 write_installed_version
 msgc "$C_GREEN" "RouteWolf is ready." "RouteWolf готов к работе."
