@@ -79,6 +79,22 @@ echo wan >status
 if eligible; then exit 1; fi
 """)
 
+    def test_console_interface_dns(self):
+        funcs = SCRIPT.split('\ncase "$1" in')[0].replace('/var/run/routewolf-ui-backup/status','status').replace('state=/etc/routewolf-ui','state=.').replace('/etc/routewolf/route.conf','route.conf')
+        self.shell(funcs+"""
+uci() {
+    case "$3" in
+        network.awg0.dns) echo 10.77.0.1 ;;
+    esac
+}
+echo "VPN_ROUTE_DEV='awg0'" >route.conf
+if eligible; then exit 1; fi
+echo "VPN_ROUTE_DEV='wg0'" >route.conf
+eligible
+touch paused-route.conf
+if eligible; then exit 1; fi
+""")
+
     def test_packages(self):
         fn=INSTALL[INSTALL.index('install_google_doh()'):INSTALL.index('finish_doh()')]
         fn=fn.replace('/etc/','./etc/').replace('/www/','./www/').replace('/proc/net/','./proc/')
