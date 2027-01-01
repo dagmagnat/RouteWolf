@@ -212,6 +212,7 @@ select_path() {
 }
 
 sync_servers() (
+    if [ -x /etc/routewolf/doh.sh ] && /etc/routewolf/doh.sh eligible; then return 0; fi
     [ -f "$servers" ] || return 0
     mkdir -p "$run"
     cut -d. -f1 /proc/uptime > "$run/heartbeat"
@@ -283,6 +284,7 @@ case "${1:-}" in
     guard)
         while sleep 12; do
             [ -s "$servers" ] || continue
+            if [ -x /etc/routewolf/doh.sh ] && /etc/routewolf/doh.sh eligible; then continue; fi
             last=$(cat "$run/heartbeat" 2>/dev/null || echo 0)
             now=$(cut -d. -f1 /proc/uptime)
             if [ "$((now-last))" -gt 36 ] || ! select_path; then reset_dns; fi
