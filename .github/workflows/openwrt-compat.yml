@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - version: '23.05.6'
-            mirror: archive.openwrt.org
+            mirror: downloads.openwrt.org
             sha: 79add2eb647ff03d838cc25cc9d0f923fb9aba1e6e738198034d02ca5a2a8622
           - version: '24.10.8'
             mirror: downloads.openwrt.org
